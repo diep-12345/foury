@@ -1,4 +1,3 @@
-# scripts/seed_products/tiki_client.py
 import asyncio
 import random
 import httpx
@@ -39,7 +38,7 @@ class TikiClient:
                 if r.status_code in (403, 429) or r.status_code >= 500:
                     await asyncio.sleep(2 ** attempt + random.random())
                     continue
-                # 404 hoặc lỗi khác -> không retry
+                # 404 hoặc lỗi khác
                 return None
             except httpx.RequestError:
                 await asyncio.sleep(2 ** attempt + random.random())
