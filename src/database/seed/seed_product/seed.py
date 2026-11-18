@@ -49,16 +49,18 @@ def product_status(inventory_status: str | None) -> str:
     return "active"
 
 # Lấy danh sách ID sản phẩm theo danh mục
-async def crawl_ids_for_category(client: TikiClient, category_id: int) -> list[int]:
+async def crawl_ids_for_category(client: TikiClient, category_id: int, url_key: str) -> list[int]:
     ids = []
     for page in range(1, MAX_PAGES_PER_CATEGORY + 1):
         data = await client.get_json(
             "https://tiki.vn/api/personalish/v1/blocks/listings",
             params={
-                "category": category_id,
-                "limit": 50,
-                "page": page,
+                "limit": 40,          
+                "include": "advertisement",
                 "aggregations": 2,
+                "category": category_id,
+                "urlKey": url_key,
+                "page": page,
             },
         )
         if not data:
