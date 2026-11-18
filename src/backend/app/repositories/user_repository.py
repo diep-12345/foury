@@ -74,3 +74,29 @@ def get_password_hash_by_user_id(db: Session, user_id: int):
     user = get_user_by_id(db, user_id)
 
     return user.password_hash if user else None
+
+def get_all_users(db: Session, skip: int = 0, limit: int = 20):
+    return (
+        db.query(User)
+        .order_by(User.user_id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+def update_user_role(db: Session, user_id: int, role: str):
+    user = get_user_by_id(db, user_id)
+
+    if user is None:
+        return None
+
+    user.role = role
+
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+def count_admins(db: Session):
+    return db.query(User).filter(User.role == "admin").count()

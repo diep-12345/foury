@@ -45,7 +45,7 @@ class UserRegister(BaseModel):
 
 class EmailRequest(BaseModel):
     email: EmailStr
-    
+
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
@@ -82,3 +82,6 @@ class UserUpdate(BaseModel):
 class PasswordChange(BaseModel):
     old_password: str
     new_password: str = Field(min_length=8)
+
+class UserRoleUpdate(BaseModel):
+    role: str = Field(pattern="^(user|admin)$")
