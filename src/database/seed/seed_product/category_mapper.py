@@ -1,9 +1,19 @@
 
 TIKI_CATEGORY_IDS = {
-    "Áo":       [933, 934, 935], 
-    "Quần":     [27600],   
-    "Chân váy": [5404],           
-    "Đầm - Váy liền": [941],              
+    "Áo": [
+        (933, "ao-thun-nu"),
+        (934, "ao-so-mi-nu"),
+        (935, "ao-kieu-nu"),
+    ],
+    "Quần": [
+        (27600, "quan-nu"),
+    ],
+    "Chân váy": [
+        (5404, "chan-vay-nu"),
+    ],
+    "Đầm - Váy liền": [
+        (941, "dam-vay-lien"),
+    ],
 }
 
 KEYWORD_TO_LOCAL = [
