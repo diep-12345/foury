@@ -23,24 +23,40 @@ class TikiClient:
             timeout=25,
             proxy=proxy,
             follow_redirects=True,
+            http2=True
         )
+        
+    # Khởi tạo cookie trang chủ Tiki
+    async def _init_session(self):
+        if self._initialized:
+            return
+        try:
+            await self._client.get("https://tiki.vn/")
+            await asyncio.sleep(1.0)
+        except httpx.RequestError as e:
+            print(f"Không khởi tạo được cookie trang chủ: {e}")
+        self._initialized = True
 
     async def _sleep(self):
         await asyncio.sleep(random.uniform(self.min_delay, self.max_delay))
 
-    async def get_json(self, url: str, params: dict, max_retries=3):
-        """GET có retry exponential backoff cho 403/429/5xx."""
+    # Gọi API và trả về JSON, với retry khi lỗi
+    async def get_json(self, url: str, params: dict | None = None, max_retries=3):
+        await self._init_session()
+
         for attempt in range(max_retries):
             try:
                 r = await self._client.get(url, params=params)
                 if r.status_code == 200:
                     return r.json()
+                
+                print(f"[HTTP {r.status_code}] Lỗi khi gọi {url} (lần {attempt + 1}/{max_retries})")
                 if r.status_code in (403, 429) or r.status_code >= 500:
                     await asyncio.sleep(2 ** attempt + random.random())
                     continue
-                # 404 hoặc lỗi khác
                 return None
-            except httpx.RequestError:
+            except httpx.RequestError as e:
+                print(f"Request Error: {e} (lần {attempt + 1}/{max_retries})")
                 await asyncio.sleep(2 ** attempt + random.random())
         return None
 
