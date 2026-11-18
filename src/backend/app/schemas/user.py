@@ -43,7 +43,9 @@ class UserRegister(BaseModel):
     def check_phone(cls, value):
         return validate_vietnam_phone(value)
 
-
+class EmailRequest(BaseModel):
+    email: EmailStr
+    
 class UserLogin(BaseModel):
     email: EmailStr
     password: str

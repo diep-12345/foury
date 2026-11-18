@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import String, Integer, Text, DateTime, text, func
+from sqlalchemy import String, Integer, Text, DateTime, Boolean, text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -64,6 +64,13 @@ class User(Base):
         Integer,
         nullable=False,
         server_default=text("0")
+    )
+
+    # Trạng thái xác thực email
+    is_email_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("false")
     )
 
     # Quan hệ với bảng revoked_tokens
