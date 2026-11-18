@@ -4,10 +4,7 @@ import os
 import jwt
 from jwt.exceptions import InvalidTokenError
 from fastapi import Depends, HTTPException
-from fastapi.security import (
-    HTTPBearer,
-    HTTPAuthorizationCredentials
-)
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -85,7 +82,7 @@ def get_current_user(
             detail="Người dùng không tồn tại"
         )
 
-    if token_version != user["token_version"]:
+    if token_version != user.token_version:
         raise HTTPException(
             status_code=401,
             detail="Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"
@@ -98,7 +95,7 @@ def get_current_user(
 def require_admin(
     current_user=Depends(get_current_user)
 ):
-    if current_user["role"] != "admin":
+    if current_user.role != "admin":
         raise HTTPException(
             status_code=403,
             detail="Bạn không có quyền truy cập chức năng này"

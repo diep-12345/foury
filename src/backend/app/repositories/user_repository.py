@@ -1,26 +1,15 @@
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from app.models.user import User
 
 
 def get_user_by_email(db: Session, email: str):
-    query = text("""
-        SELECT *
-        FROM users
-        WHERE email = :email
-        LIMIT 1
-    """)
-    return db.execute(query, {"email": email}).mappings().first()
+    return db.query(User).filter(User.email == email).first()
 
 
 def get_user_by_phone(db: Session, phone: str):
-    query = text("""
-        SELECT *
-        FROM users
-        WHERE phone = :phone
-        LIMIT 1
-    """)
-    return db.execute(query, {"phone": phone}).mappings().first()
+    return db.query(User).filter(User.phone == phone).first()
 
 
 def create_user(
@@ -30,75 +19,38 @@ def create_user(
     password_hash: str,
     full_name: str
 ):
-    query = text("""
-        INSERT INTO users (
-            email,
-            phone,
-            password_hash,
-            full_name,
-            role
-        )
-        VALUES (
-            :email,
-            :phone,
-            :password_hash,
-            :full_name,
-            'user'
-        )
-        RETURNING user_id, email, phone, full_name, role, created_at
-    """)
+    new_user = User(
+        email=email,
+        phone=phone,
+        password_hash=password_hash,
+        full_name=full_name
+    )
 
-    result = db.execute(query, {
-        "email": email,
-        "phone": phone,
-        "password_hash": password_hash,
-        "full_name": full_name
-    })
-
+    db.add(new_user)
     db.commit()
-    return result.mappings().first()
+    db.refresh(new_user)
+
+    return new_user
+
 
 def get_user_by_id(db: Session, user_id: int):
-    query = text("""
-        SELECT
-            user_id,
-            email,
-            phone,
-            full_name,
-            avatar_url,
-            role,
-            token_version,
-            created_at
-        FROM users
-        WHERE user_id = :user_id
-        LIMIT 1
-    """)
+    return db.query(User).filter(User.user_id == user_id).first()
 
-    return db.execute(
-        query,
-        {"user_id": user_id}
-    ).mappings().first()
 
 def update_user_profile(db: Session, user_id: int, data: dict):
-    query = text("""
-        UPDATE users
-        SET
-            full_name = :full_name,
-            phone = :phone,
-            avatar_url = :avatar_url
-        WHERE user_id = :user_id
-        RETURNING
-            user_id, email, phone, full_name,
-            avatar_url, role, created_at
-    """)
+    user = get_user_by_id(db, user_id)
 
-    result = db.execute(
-        query,
-        {**data, "user_id": user_id}
-    ).mappings().first()
+    if user is None:
+        return None
+
+    user.full_name = data["full_name"]
+    user.phone = data["phone"]
+    user.avatar_url = data.get("avatar_url")
 
     db.commit()
-    return result
+    db.refresh(user)
+
+    return user
 
 
 def update_user_password(
@@ -106,30 +58,19 @@ def update_user_password(
     user_id: int,
     new_password_hash: str
 ):
-    query = text("""
-        UPDATE users
-        SET
-            password_hash = :password_hash,
-            token_version = token_version + 1
-        WHERE user_id = :user_id
-    """)
+    user = get_user_by_id(db, user_id)
 
-    db.execute(query, {
-        "password_hash": new_password_hash,
-        "user_id": user_id
-    })
+    if user is None:
+        return False
+
+    user.password_hash = new_password_hash
+    user.token_version += 1
 
     db.commit()
+    return True
+
+
 def get_password_hash_by_user_id(db: Session, user_id: int):
-    query = text("""
-        SELECT password_hash
-        FROM users
-        WHERE user_id = :user_id
-        LIMIT 1
-    """)
+    user = get_user_by_id(db, user_id)
 
-    result = db.execute(
-        query, {"user_id": user_id}
-    ).mappings().first()
-
-    return result["password_hash"] if result else None
+    return user.password_hash if user else None
