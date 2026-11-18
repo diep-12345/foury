@@ -7,8 +7,8 @@ import pandas as pd
 from slugify import slugify
 from psycopg2.extras import execute_values
 
-from database.db.db_connect import get_connection
-from utils import batch_insert
+from src.database.db.db_connect import get_connection
+from seed.utils import batch_insert
 from .tiki_client import TikiClient
 from .category_mapper import TIKI_CATEGORY_IDS
 
