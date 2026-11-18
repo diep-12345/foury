@@ -8,7 +8,7 @@ from slugify import slugify
 from psycopg2.extras import execute_values
 
 from src.database.db.db_connect import get_connection
-from seed.utils import batch_insert
+from src.database.seed.utils import batch_insert
 from .tiki_client import TikiClient
 from .category_mapper import TIKI_CATEGORY_IDS
 
@@ -264,7 +264,7 @@ async def async_seed():
     product_ids = await collect_product_ids(client)
     print(f"Tổng ID sẽ crawl chi tiết: {len(product_ids)}")
 
-    print("Bước 2: Crawl chi tiết từng sản phẩm...")
+    print("Crawl chi tiết từng sản phẩm...")
     products_data = []
     for i, (pid, local_cat) in enumerate(product_ids.items(), 1):
         data = await fetch_product_detail(client, pid)
