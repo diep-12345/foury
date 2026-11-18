@@ -1,5 +1,6 @@
 import asyncio
 import random
+from curl_cffi import AsyncSession
 import httpx
 
 HEADERS = {
@@ -14,16 +15,16 @@ HEADERS = {
 }
 
 class TikiClient:
-    def __init__(self, proxy: str | None = None, min_delay=0.6, max_delay=1.4):
+    def __init__(self, proxy: str | None = None, min_delay=0.8, max_delay=1.6):
         self.proxy = proxy
         self.min_delay = min_delay
         self.max_delay = max_delay
-        self._client = httpx.AsyncClient(
+        self._initialized = False
+        self._client = AsyncSession(
+            impersonate="chrome",
             headers=HEADERS,
             timeout=25,
             proxy=proxy,
-            follow_redirects=True,
-            http2=True
         )
         
     # Khởi tạo cookie trang chủ Tiki
