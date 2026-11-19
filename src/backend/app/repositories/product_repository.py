@@ -15,6 +15,9 @@ def get_all_products(
     category_id: int | None = None,
     min_price: Decimal | None = None,
     max_price: Decimal | None = None,
+    size: str | None = None,
+    color: str | None = None,
+    sort: str = "newest",
     status: str = "active",
     page: int = 1,
     limit: int = 12
@@ -41,14 +44,45 @@ def get_all_products(
     if max_price is not None:
         query = query.filter(actual_price <= max_price)
 
-    total = query.count()
+    # Chỉ JOIN bảng biến thể khi có lọc size hoặc màu
+    if size is not None or color is not None:
+        query = query.join(ProductVariant)
+
+        if size is not None:
+            query = query.filter(ProductVariant.size == size)
+
+        if color is not None:
+            query = query.filter(
+                ProductVariant.color.ilike(color)
+            )
+
+    # Đếm số sản phẩm duy nhất, tránh đếm trùng do JOIN
+    total = query.with_entities(
+        Product.product_id
+    ).distinct().count()
+
+    # Sắp xếp sản phẩm
+    if sort == "price_asc":
+        query = query.order_by(
+            actual_price.asc(),
+            Product.product_id.asc()
+        )
+    elif sort == "price_desc":
+        query = query.order_by(
+            actual_price.desc(),
+            Product.product_id.asc()
+        )
+    else:
+        query = query.order_by(
+            Product.created_at.desc()
+        )
 
     products = (
-        query.options(
+        query.distinct()
+        .options(
             selectinload(Product.variants),
             selectinload(Product.images)
         )
-        .order_by(Product.created_at.desc())
         .offset((page - 1) * limit)
         .limit(limit)
         .all()

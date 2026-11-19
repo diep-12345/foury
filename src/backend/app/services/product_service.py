@@ -21,12 +21,16 @@ from app.repositories.product_repository import (
 )
 
 
+
 def get_products(
     db: Session,
     keyword=None,
     category_id=None,
     min_price=None,
     max_price=None,
+    size=None,
+    color=None,
+    sort="newest",
     page=1,
     limit=12
 ):
@@ -36,6 +40,9 @@ def get_products(
         category_id=category_id,
         min_price=min_price,
         max_price=max_price,
+        size=size,
+        color=color,
+        sort=sort,
         status="active",
         page=page,
         limit=limit

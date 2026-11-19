@@ -1,5 +1,6 @@
 
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -35,9 +36,7 @@ router = APIRouter(
 )
 
 
-# =========================
 # GET PRODUCT LIST
-# =========================
 
 @router.get("", response_model=ProductListResponse)
 def get_product_list(
@@ -45,16 +44,33 @@ def get_product_list(
     category_id: int | None = Query(default=None, gt=0),
     min_price: Decimal | None = Query(default=None, ge=0),
     max_price: Decimal | None = Query(default=None, ge=0),
+    size: str | None = None,
+    color: str | None = None,
+    sort: Literal["newest", "price_asc", "price_desc"] = "newest",
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=12, ge=1, le=100),
     db: Session = Depends(get_db)
 ):
+    if (
+        min_price is not None
+        and max_price is not None
+        and min_price > max_price
+    ):
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=422,
+            detail="Giá thấp nhất không được lớn hơn giá cao nhất"
+        )
+
     products, total = get_products(
         db=db,
         keyword=keyword,
         category_id=category_id,
         min_price=min_price,
         max_price=max_price,
+        size=size,
+        color=color,
+        sort=sort,
         page=page,
         limit=limit
     )
@@ -67,9 +83,7 @@ def get_product_list(
     }
 
 
-# =========================
 # GET PRODUCT DETAIL
-# =========================
 
 @router.get("/{product_id}", response_model=ProductResponse)
 def get_product(
@@ -79,9 +93,7 @@ def get_product(
     return get_product_detail(db, product_id)
 
 
-# =========================
 # CREATE PRODUCT (ADMIN)
-# =========================
 
 @router.post(
     "",
@@ -96,9 +108,7 @@ def create_product_api(
     return create_new_product(db, data)
 
 
-# =========================
 # UPDATE PRODUCT (ADMIN)
-# =========================
 
 @router.patch(
     "/{product_id}",
@@ -113,9 +123,7 @@ def update_product_api(
     return update_existing_product(db, product_id, data)
 
 
-# =========================
 # HIDE PRODUCT (ADMIN)
-# =========================
 
 @router.delete(
     "/{product_id}",
@@ -128,9 +136,7 @@ def delete_product_api(
     return hide_existing_product(db, product_id)
 
 
-# =========================
 # ADD PRODUCT VARIANT (ADMIN)
-# =========================
 
 @router.post(
     "/{product_id}/variants",
@@ -146,9 +152,7 @@ def add_product_variant_api(
     return add_product_variant(db, product_id, data)
 
 
-# =========================
 # ADD PRODUCT IMAGE (ADMIN)
-# =========================
 
 @router.post(
     "/{product_id}/images",
