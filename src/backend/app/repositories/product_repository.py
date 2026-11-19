@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
+from app.models.product_image import ProductImage
 
 
 def get_all_products(
@@ -20,19 +21,15 @@ def get_all_products(
 ):
     query = db.query(Product)
 
-    # Lọc theo trạng thái
     if status is not None:
         query = query.filter(Product.status == status)
 
-    # Tìm kiếm theo tên sản phẩm
     if keyword:
         query = query.filter(Product.name.ilike(f"%{keyword}%"))
 
-    # Lọc theo danh mục
     if category_id is not None:
         query = query.filter(Product.category_id == category_id)
 
-    # Lấy giá bán thực tế
     actual_price = func.coalesce(
         Product.sale_price,
         Product.base_price
@@ -98,3 +95,32 @@ def get_variant_by_sku(db: Session, sku: str):
         .filter(ProductVariant.sku == sku)
         .first()
     )
+
+
+def get_variant_by_product_size_color(
+    db: Session,
+    product_id: int,
+    size: str,
+    color: str
+):
+    return (
+        db.query(ProductVariant)
+        .filter(
+            ProductVariant.product_id == product_id,
+            ProductVariant.size == size,
+            ProductVariant.color == color
+        )
+        .first()
+    )
+
+
+def create_variant(db: Session, variant: ProductVariant):
+    db.add(variant)
+    db.flush()
+    return variant
+
+
+def create_image(db: Session, image: ProductImage):
+    db.add(image)
+    db.flush()
+    return image

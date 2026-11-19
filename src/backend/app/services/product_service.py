@@ -14,13 +14,12 @@ from app.repositories.product_repository import (
     create_product,
     update_product,
     hide_product,
-    get_variant_by_sku
+    get_variant_by_sku,
+    get_variant_by_product_size_color,
+    create_variant,
+    create_image
 )
 
-
-# =========================
-# GET PRODUCT LIST
-# =========================
 
 def get_products(
     db: Session,
@@ -43,10 +42,6 @@ def get_products(
     )
 
 
-# =========================
-# GET PRODUCT DETAIL
-# =========================
-
 def get_product_detail(db: Session, product_id: int):
     product = get_product_by_id(db, product_id)
 
@@ -58,10 +53,6 @@ def get_product_detail(db: Session, product_id: int):
 
     return product
 
-
-# =========================
-# CREATE PRODUCT
-# =========================
 
 def create_new_product(db: Session, data):
     category = db.get(Category, data.category_id)
@@ -78,7 +69,6 @@ def create_new_product(db: Session, data):
             detail="Danh mục hiện không hoạt động"
         )
 
-    # Kiểm tra SKU trùng lặp
     skus = [variant.sku for variant in data.variants]
 
     if len(skus) != len(set(skus)):
@@ -127,15 +117,7 @@ def create_new_product(db: Session, data):
         )
 
 
-# =========================
-# UPDATE PRODUCT
-# =========================
-
-def update_existing_product(
-    db: Session,
-    product_id: int,
-    data
-):
+def update_existing_product(db: Session, product_id: int, data):
     product = get_product_by_id(db, product_id)
 
     if product is None:
@@ -146,7 +128,6 @@ def update_existing_product(
 
     update_data = data.model_dump(exclude_unset=True)
 
-    # Kiểm tra danh mục mới
     new_category_id = update_data.get("category_id")
 
     if new_category_id is not None:
@@ -158,7 +139,6 @@ def update_existing_product(
                 detail="Danh mục không tồn tại hoặc không hoạt động"
             )
 
-    # Kiểm tra giá sau cập nhật
     new_base_price = update_data.get(
         "base_price", product.base_price
     )
@@ -189,10 +169,6 @@ def update_existing_product(
         )
 
 
-# =========================
-# HIDE PRODUCT
-# =========================
-
 def hide_existing_product(db: Session, product_id: int):
     product = get_product_by_id(db, product_id)
 
@@ -208,3 +184,94 @@ def hide_existing_product(db: Session, product_id: int):
     return {
         "message": "Đã ẩn sản phẩm thành công"
     }
+
+
+# =========================
+# ADD PRODUCT VARIANT
+# =========================
+
+def add_product_variant(db: Session, product_id: int, data):
+    product = get_product_by_id(db, product_id)
+
+    if product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy sản phẩm"
+        )
+
+    # Kiểm tra SKU đã tồn tại chưa
+    if get_variant_by_sku(db, data.sku):
+        raise HTTPException(
+            status_code=409,
+            detail="SKU này đã tồn tại"
+        )
+
+    # Kiểm tra sản phẩm đã có size và màu này chưa
+    existing_variant = get_variant_by_product_size_color(
+        db,
+        product_id,
+        data.size,
+        data.color
+    )
+
+    if existing_variant:
+        raise HTTPException(
+            status_code=409,
+            detail="Sản phẩm đã có biến thể với size và màu này"
+        )
+
+    variant = ProductVariant(
+        product_id=product_id,
+        **data.model_dump()
+    )
+
+    try:
+        create_variant(db, variant)
+        db.commit()
+        db.refresh(variant)
+        return variant
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Biến thể bị trùng SKU hoặc dữ liệu không hợp lệ"
+        )
+
+
+# =========================
+# ADD PRODUCT IMAGE
+# =========================
+
+def add_product_image(db: Session, product_id: int, data):
+    product = get_product_by_id(db, product_id)
+
+    if product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy sản phẩm"
+        )
+
+    image = ProductImage(
+        product_id=product_id,
+        **data.model_dump()
+    )
+
+    try:
+        # Nếu ảnh mới là ảnh đại diện,
+        # bỏ trạng thái đại diện của các ảnh cũ
+        if data.is_primary:
+            for old_image in product.images:
+                old_image.is_primary = False
+
+        create_image(db, image)
+        db.commit()
+        db.refresh(image)
+        return image
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Không thể thêm hình ảnh sản phẩm"
+        )

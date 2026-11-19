@@ -11,7 +11,11 @@ from app.schemas.product import (
     ProductCreate,
     ProductUpdate,
     ProductResponse,
-    ProductListResponse
+    ProductListResponse,
+    ProductVariantCreate,
+    ProductVariantResponse,
+    ProductImageCreate,
+    ProductImageResponse
 )
 
 from app.services.product_service import (
@@ -19,7 +23,9 @@ from app.services.product_service import (
     get_product_detail,
     create_new_product,
     update_existing_product,
-    hide_existing_product
+    hide_existing_product,
+    add_product_variant,
+    add_product_image
 )
 
 
@@ -120,3 +126,39 @@ def delete_product_api(
     db: Session = Depends(get_db)
 ):
     return hide_existing_product(db, product_id)
+
+
+# =========================
+# ADD PRODUCT VARIANT (ADMIN)
+# =========================
+
+@router.post(
+    "/{product_id}/variants",
+    response_model=ProductVariantResponse,
+    status_code=201,
+    dependencies=[Depends(require_admin)]
+)
+def add_product_variant_api(
+    product_id: int,
+    data: ProductVariantCreate,
+    db: Session = Depends(get_db)
+):
+    return add_product_variant(db, product_id, data)
+
+
+# =========================
+# ADD PRODUCT IMAGE (ADMIN)
+# =========================
+
+@router.post(
+    "/{product_id}/images",
+    response_model=ProductImageResponse,
+    status_code=201,
+    dependencies=[Depends(require_admin)]
+)
+def add_product_image_api(
+    product_id: int,
+    data: ProductImageCreate,
+    db: Session = Depends(get_db)
+):
+    return add_product_image(db, product_id, data)
