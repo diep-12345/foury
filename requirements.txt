@@ -1,0 +1,11 @@
+faker psycopg2-binary
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.6
+psycopg2-binary>=2.9git
+python-dotenv>=1.0
+requests>=2.31
+datasets python-slugify
+pandas 
+pyarrow
+curl_cffi
