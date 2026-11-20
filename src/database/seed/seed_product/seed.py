@@ -79,10 +79,10 @@ async def crawl_ids_for_category(client: TikiClient, category_id: int, url_key: 
 async def collect_product_ids(client: TikiClient) -> dict[int, str]:
     id_to_cat = {}
     for local_cat, tiki_ids in TIKI_CATEGORY_IDS.items():
-        for tid in tiki_ids:
-            print(f"  Đang lấy ID cho {local_cat} (Tiki category {tid})...")
-            ids = await crawl_ids_for_category(client, tid)
-            print(f"    → {len(ids)} ID")
+        for tid, url_key in tiki_ids:
+            print(f"  Đang lấy ID cho {local_cat} (Tiki category {tid} - {url_key})...")
+            ids = await crawl_ids_for_category(client, tid, url_key)
+            print(f"    => {len(ids)} ID")
             for pid in ids:
                 id_to_cat[pid] = local_cat
 
