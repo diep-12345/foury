@@ -1,15 +1,25 @@
-
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
-from sqlalchemy import text
 
+# Đường dẫn đến thư mục C:\Users\ADMIN
+BASE_DIR = Path(__file__).resolve().parents[4]
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+# Đọc file .env nằm bên ngoài fashion_ecommerce
+ENV_PATH = BASE_DIR / ".env"
+load_dotenv(dotenv_path=ENV_PATH, override=True)
+
+print("ENV PATH:", ENV_PATH)
+print("ENV EXISTS:", ENV_PATH.exists())
+
+print("DB_USER:", bool(os.getenv("DB_USER")))
+print("DB_PASSWORD:", bool(os.getenv("DB_PASSWORD")))
+print("DB_HOST:", os.getenv("DB_HOST"))
+print("DB_PORT:", os.getenv("DB_PORT"))
+print("DB_NAME:", bool(os.getenv("DB_NAME")))
 
 DATABASE_URL = URL.create(
     drivername="postgresql+psycopg",
