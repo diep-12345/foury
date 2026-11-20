@@ -1,7 +1,8 @@
 import asyncio
+import json
 import random
-from curl_cffi import AsyncSession
-import httpx
+from urllib.parse import unquote
+from curl_cffi.requests import AsyncSession
 
 HEADERS = {
     "User-Agent": (
@@ -33,8 +34,14 @@ class TikiClient:
             return
         try:
             await self._client.get("https://tiki.vn/")
+            tokens_cookie = self._client.cookies.get("TOKENS")
+            if tokens_cookie:
+                token_data = json.loads(unquote(tokens_cookie))
+                guest_token = token_data.get("guest_token")
+                if guest_token:
+                    self._client.headers.update({"x-guest-token": guest_token})
             await asyncio.sleep(1.0)
-        except httpx.RequestError as e:
+        except Exception as e:
             print(f"Không khởi tạo được cookie trang chủ: {e}")
         self._initialized = True
 
@@ -56,10 +63,10 @@ class TikiClient:
                     await asyncio.sleep(2 ** attempt + random.random())
                     continue
                 return None
-            except httpx.RequestError as e:
+            except Exception as e:
                 print(f"Request Error: {e} (lần {attempt + 1}/{max_retries})")
                 await asyncio.sleep(2 ** attempt + random.random())
         return None
 
     async def close(self):
-        await self._client.aclose()
+        await self._client.close()
