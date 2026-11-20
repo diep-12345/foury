@@ -1,0 +1,47 @@
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from app.repositories.user_repository import (
+    get_all_users,
+    get_user_by_id,
+    update_user_role,
+    count_admins
+)
+
+
+def get_users(db: Session, skip: int = 0, limit: int = 20):
+    return get_all_users(db, skip, limit)
+
+
+def change_user_role(
+    db: Session,
+    user_id: int,
+    role: str,
+    current_admin_id: int
+):
+    # Kiểm tra tài khoản cần thay đổi có tồn tại không
+    target_user = get_user_by_id(db, user_id)
+
+    if target_user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy người dùng"
+        )
+
+    # Không cho Admin tự thay đổi quyền của mình
+    if user_id == current_admin_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Bạn không thể tự thay đổi quyền của mình"
+        )
+
+    # Không cho hạ quyền Admin cuối cùng
+    if target_user.role == "admin" and role == "user":
+        if count_admins(db) <= 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Không thể hạ quyền Admin cuối cùng"
+            )
+
+    return update_user_role(db, user_id, role)
