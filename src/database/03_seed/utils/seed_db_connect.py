@@ -1,9 +1,9 @@
 import os
-from dotenv import load_dotenv
+from dotenv import load_dotenv, find_dotenv
 import psycopg2
 
 # Nạp thông tin từ .env
-load_dotenv()
+load_dotenv(find_dotenv())
 
 DB_CONFIG = {
     "dbname": os.getenv("DB_NAME"),
