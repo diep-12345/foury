@@ -9,3 +9,4 @@ datasets python-slugify
 pandas 
 pyarrow
 curl_cffi
+sqlalchemy

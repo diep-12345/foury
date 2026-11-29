@@ -1,0 +1,102 @@
+
+from sqlalchemy.orm import Session
+
+from app.models.user import User
+
+
+def get_user_by_email(db: Session, email: str):
+    return db.query(User).filter(User.email == email).first()
+
+
+def get_user_by_phone(db: Session, phone: str):
+    return db.query(User).filter(User.phone == phone).first()
+
+
+def create_user(
+    db: Session,
+    email: str,
+    phone: str,
+    password_hash: str,
+    full_name: str
+):
+    new_user = User(
+        email=email,
+        phone=phone,
+        password_hash=password_hash,
+        full_name=full_name
+    )
+
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    return new_user
+
+
+def get_user_by_id(db: Session, user_id: int):
+    return db.query(User).filter(User.user_id == user_id).first()
+
+
+def update_user_profile(db: Session, user_id: int, data: dict):
+    user = get_user_by_id(db, user_id)
+
+    if user is None:
+        return None
+
+    user.full_name = data["full_name"]
+    user.phone = data["phone"]
+    user.avatar_url = data.get("avatar_url")
+
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+
+def update_user_password(
+    db: Session,
+    user_id: int,
+    new_password_hash: str
+):
+    user = get_user_by_id(db, user_id)
+
+    if user is None:
+        return False
+
+    user.password_hash = new_password_hash
+    user.token_version += 1
+
+    db.commit()
+    return True
+
+
+def get_password_hash_by_user_id(db: Session, user_id: int):
+    user = get_user_by_id(db, user_id)
+
+    return user.password_hash if user else None
+
+def get_all_users(db: Session, skip: int = 0, limit: int = 20):
+    return (
+        db.query(User)
+        .order_by(User.user_id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+def update_user_role(db: Session, user_id: int, role: str):
+    user = get_user_by_id(db, user_id)
+
+    if user is None:
+        return None
+
+    user.role = role
+
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+def count_admins(db: Session):
+    return db.query(User).filter(User.role == "admin").count()
