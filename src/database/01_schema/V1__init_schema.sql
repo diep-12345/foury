@@ -5,7 +5,6 @@
 CREATE TABLE users (
     user_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE, -- Email duy nhất
-    is_email_verified BOOLEAN NOT NULL DEFAULT TRUE,
     phone VARCHAR(20) NOT NULL UNIQUE,  -- SĐT duy nhất khi đăng ký
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
@@ -13,7 +12,7 @@ CREATE TABLE users (
     role VARCHAR(10) NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')), -- Phân quyền
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     token_version INTEGER NOT NULL DEFAULT 0,
-    is_email_verified BOOLEAN NOT NULL DEFAULT FALSE
+    is_email_verified BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Bảng xác thực email
