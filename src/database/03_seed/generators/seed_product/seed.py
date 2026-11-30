@@ -1,37 +1,36 @@
 import asyncio
 import random
 import re
+import sys
 from html import unescape
+from pathlib import Path
 
 import pandas as pd
 from slugify import slugify
 from psycopg2.extras import execute_values
 
-from src.database.db.db_connect import get_connection
-from src.database.seed.utils import batch_insert
+DB_DIR = Path(__file__).resolve().parents[3]
+if str(DB_DIR) not in sys.path:
+    sys.path.insert(0, str(DB_DIR))
+
+from utils import batch_insert, random_datetime
 from .tiki_client import TikiClient
 from .category_mapper import TIKI_CATEGORY_IDS
 
-
-MAX_PAGES_PER_CATEGORY = 4        # 4 page
-MAX_PRODUCTS_TOTAL     = 200      # Tổng sản phẩm tối đa sau khi gộp
-FALLBACK_IMG           = "https://picsum.photos/seed/{seed}/600/800"
-DEFAULT_STOCK          = [10, 20, 50, 100]
-
-# Lấy trực tiếp danh sách tên danh mục từ category_mapper.py để đảm bảo khớp 100%
+FALLBACK_IMG = "https://picsum.photos/seed/{seed}/600/800"
+DEFAULT_STOCK = [10, 20, 50, 100]
+# Lấy danh sách từ category_mapper.py
 CATEGORY_VI = list(TIKI_CATEGORY_IDS.keys())
 
-
-# Sử lý dữ liệu
-
-# Loại bỏ toàn bộ thẻ HTML và ký tự đặc biệt trong mô tả sản phẩm 
+# Loại bỏ toàn bộ thẻ HTML và ký tự đặc biệt trong mô tả sản phẩm
 def strip_html(text: str) -> str:
     if not text:
         return ""
     clean = re.sub(r"<[^>]+>", " ", text)
     clean = unescape(clean)
     return re.sub(r"\s+", " ", clean).strip()
-# Ép kiểu giá tiền 
+
+# Ép kiểu giá tiền
 def safe_price(value) -> int | None:
     try:
         if value is None or pd.isna(value):
@@ -41,7 +40,7 @@ def safe_price(value) -> int | None:
     except (TypeError, ValueError):
         return None
 
-# Chuẩn hóa trạng thái tồn kho từ Tiki về 2 trạng thái
+# 2 trạng thái tồn kho từ Tiki
 def product_status(inventory_status: str | None) -> str:
     s = (inventory_status or "").lower()
     if s in ("out_of_stock", "outofstock"):
@@ -49,19 +48,23 @@ def product_status(inventory_status: str | None) -> str:
     return "active"
 
 # Lấy danh sách ID sản phẩm theo danh mục
-async def crawl_ids_for_category(client: TikiClient, category_id: int, url_key: str) -> list[int]:
+async def crawl_ids_for_category(
+    client: TikiClient, category_id: int, url_key: str, max_pages: int
+) -> list[int]:
     ids = []
-    for page in range(1, MAX_PAGES_PER_CATEGORY + 1):
+    category_referer = f"https://tiki.vn/{url_key}/c{category_id}"
+    for page in range(1, max_pages + 1):
         data = await client.get_json(
             "https://tiki.vn/api/personalish/v1/blocks/listings",
             params={
-                "limit": 40,          
+                "limit": 40,
                 "include": "advertisement",
                 "aggregations": 2,
                 "category": category_id,
                 "urlKey": url_key,
                 "page": page,
             },
+            referer=category_referer,
         )
         if not data:
             break
@@ -75,24 +78,24 @@ async def crawl_ids_for_category(client: TikiClient, category_id: int, url_key: 
         await client._sleep()
     return ids
 
+	
 # Thu thập ID sản phẩm theo danh mục
-async def collect_product_ids(client: TikiClient) -> dict[int, str]:
+async def collect_product_ids(
+    client: TikiClient, max_crawl_products: int, max_pages: int
+) -> dict[int, str]:
     id_to_cat = {}
     for local_cat, tiki_ids in TIKI_CATEGORY_IDS.items():
         for tid, url_key in tiki_ids:
-            print(f"  Đang lấy ID cho {local_cat} (Tiki category {tid} - {url_key})...")
-            ids = await crawl_ids_for_category(client, tid, url_key)
-            print(f"    => {len(ids)} ID")
+            print(f"  Đang lấy ID cho {local_cat} (Tiki {tid} - {url_key})...")
+            ids = await crawl_ids_for_category(client, tid, url_key, max_pages)
             for pid in ids:
                 id_to_cat[pid] = local_cat
 
     all_pids = list(id_to_cat.keys())
     random.seed(42)
     random.shuffle(all_pids)
-    selected_pids = all_pids[:MAX_PRODUCTS_TOTAL]
-
+    selected_pids = all_pids[:max_crawl_products]
     return {pid: id_to_cat[pid] for pid in selected_pids}
-
 
 # Gọi API chi tiết sản phẩm để lấy đầy đủ thông tin
 async def fetch_product_detail(client: TikiClient, product_id: int) -> dict | None:
@@ -103,13 +106,13 @@ async def fetch_product_detail(client: TikiClient, product_id: int) -> dict | No
     await client._sleep()
     return data
 
-# Bóc tách biến thể và hình ảnh từ dữ liệu chi tiết sản phẩm
+# Lấy biến thể và hình ảnh từ dữ liệu chi tiết sản phẩm
 def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
-    # 1. Xác định key nào là Màu, key nào là Size
+    # Xác định key Màu và Size
     color_key, size_key = "option1", "option2"
     conf_opts = product.get("configurable_options") or []
     for co in conf_opts:
-        code = co.get("code")  # "option1" hoặc "option2"
+        code = co.get("code")
         name = (co.get("name") or "").lower()
         if "màu" in name or "color" in name:
             color_key = code
@@ -117,7 +120,6 @@ def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
             size_key = code
     if color_key == size_key:
         size_key = "option2" if color_key == "option1" else "option1"
-
     # Duyệt từng biến thể
     options = product.get("configurable_products") or []
     if isinstance(options, dict):
@@ -125,27 +127,27 @@ def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
 
     variants = []
     seen_variants = set()
-    color_images = []          # list (url, is_primary, color)
-    seen_color_urls = set()    # tránh trùng lặp ảnh giữa các size cùng 1 màu
+    color_images = []
+    seen_color_urls = set()
 
     for opt in options:
         raw_color = str(opt.get(color_key) or "").strip()
-        raw_size  = str(opt.get(size_key) or "").strip()
+        raw_size = str(opt.get(size_key) or "").strip()
 
         color = (raw_color or "Mặc định")[:50]
-        size  = (raw_size or "FREE")[:10]
+        size = (raw_size or "FREE")[:10]
 
         if (size, color) not in seen_variants:
             seen_variants.add((size, color))
-            sku = (opt.get("sku") or "").strip()[:50]
-            if not sku:
-                sku = f"SP{product['id']}-{slugify(size)}-{slugify(color)}"[:50]
+            raw_sku = (opt.get("sku") or "").strip()[:35]
+            if not raw_sku:
+                raw_sku = f"SP{product['id']}-{slugify(size)}-{slugify(color)}"[:35]
 
             inv = (opt.get("inventory_status") or "").lower()
             stock = 0 if inv == "out_of_stock" else random.choice(DEFAULT_STOCK)
-            variants.append((size, color, sku, stock))
+            variants.append((size, color, raw_sku, stock))
 
-        # Lấy ảnh riêng theo màu (nếu biến thể có màu cụ thể)
+        # Lấy ảnh riêng theo màu
         if color != "Mặc định":
             opt_imgs = opt.get("images") or []
             if not opt_imgs and opt.get("thumbnail_url"):
@@ -157,12 +159,11 @@ def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
                     seen_color_urls.add((color, url))
                     color_images.append((url, False, color))
 
-    # Fallback nếu sản phẩm không có biến thể nào
     if not variants:
-        sku = (product.get("sku") or f"SP{product['id']}-FREE")[:50]
-        variants.append(("FREE", "Mặc định", sku, random.choice(DEFAULT_STOCK)))
+        raw_sku = (product.get("sku") or f"SP{product['id']}-FREE")[:35]
+        variants.append(("FREE", "Mặc định", raw_sku, random.choice(DEFAULT_STOCK)))
 
-    # Lấy bộ ảnh gallery chung của sản phẩm (color = None, ảnh đầu là is_primary = True)
+    # Lấy bộ ảnh chung của sản phẩm 
     general_imgs = product.get("images") or []
     general_urls = [
         (img.get("base_url") or img.get("large_url"))
@@ -172,32 +173,80 @@ def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
     if not general_urls:
         general_urls = [FALLBACK_IMG.format(seed=product["id"])]
 
+    # Nối thêm danh sách ảnh đã gắn nhãn màu vào sau
     final_images = [(general_urls[0], True, None)]
     for u in general_urls[1:]:
         final_images.append((u, False, None))
-
-    # Nối thêm danh sách ảnh đã gắn nhãn màu vào sau
     final_images.extend(color_images)
 
     return variants, final_images
 
-# Ghi hàng loạt toàn bộ dữ liệu đã chuẩn hóa vào 4 bảng 
-def insert_all(conn, products_data: list[dict]):
-    cur = conn.cursor()
 
-    # Categories
+async def crawl_tiki_products(max_crawl_products: int, max_pages: int) -> list[dict]:
+    client = TikiClient(proxy=None)
+    try:
+        product_ids = await collect_product_ids(client, max_crawl_products, max_pages)
+        products_data = []
+        for i, (pid, local_cat) in enumerate(product_ids.items(), 1):
+            data = await fetch_product_detail(client, pid)
+            if not data:
+                continue
+
+            base_price = safe_price(data.get("original_price")) or safe_price(data.get("price"))
+            if not base_price:
+                continue
+            sale_price = safe_price(data.get("price"))
+            if sale_price is not None and sale_price >= base_price:
+                sale_price = None
+
+            variants, images = parse_variants_and_images(data)
+            products_data.append({
+                "name": data.get("name") or "Sản phẩm",
+                "description": strip_html(data.get("description") or ""),
+                "base_price": base_price,
+                "sale_price": sale_price,
+                "status": product_status(data.get("inventory_status")),
+                "local_category": local_cat,
+                "variants": variants,
+                "images": images,
+            })
+
+            if i % 20 == 0:
+                print(f"  Đã crawl {i}/{len(product_ids)} sản phẩm từ Tiki...")
+        return products_data
+    finally:
+        await client.close()
+
+# Mở rộng danh sách sản phẩm nếu không đủ sản phầm
+def expand_products_if_needed(crawled: list[dict], target_total: int) -> list[dict]:
+    if not crawled or len(crawled) >= target_total:
+        return crawled[:target_total]
+
+    result = list(crawled)
+    batch_num = 2
+    while len(result) < target_total:
+        for item in crawled:
+            if len(result) >= target_total:
+                break
+            cloned = dict(item)
+            cloned["name"] = f"{item['name']} (Mẫu {batch_num})"
+            result.append(cloned)
+        batch_num += 1
+    return result
+
+# Chèn danh mục, sản phẩm, biến thể và hình ảnh vào cơ sở dữ liệu
+def insert_catalog(cur, products_data: list[dict], days_back: int = 730) -> list[dict]:
+    # 1. Categories
     cat_data = [(name, slugify(name), True) for name in CATEGORY_VI]
     batch_insert(
         cur,
-        "INSERT INTO categories (name, slug, is_active) VALUES %s "
-        "ON CONFLICT (slug) DO NOTHING",
+        "INSERT INTO categories (name, slug, is_active) VALUES %s ON CONFLICT (slug) DO NOTHING",
         cat_data,
     )
-    conn.commit()
     cur.execute("SELECT category_id, name FROM categories")
     cat_id_map = {name: cid for cid, name in cur.fetchall()}
 
-    # Products
+    # 2. Products
     prod_rows = []
     meta = []
     for p in products_data:
@@ -211,41 +260,61 @@ def insert_all(conn, products_data: list[dict]):
             p["base_price"],
             p.get("sale_price"),
             p["status"],
+            random_datetime(days_back),
         ))
         meta.append(p)
 
     if not prod_rows:
-        print("Không có sản phẩm hợp lệ để insert.")
-        return
+        return []
 
-    inserted = execute_values(
+    inserted_prods = execute_values(
         cur,
         """INSERT INTO products
-             (category_id, name, description, base_price, sale_price, status)
+             (category_id, name, description, base_price, sale_price, status, created_at)
            VALUES %s RETURNING product_id""",
         prod_rows,
         fetch=True,
     )
-    conn.commit()
-    new_pids = [r[0] for r in inserted]
+    new_pids = [r[0] for r in inserted_prods]
 
-    # Variants + Images (có gắn color cho ảnh biến thể)
+    # 3. Variants và Images
     variant_rows = []
+    variant_meta = []
     image_rows = []
-    for real_pid, p in zip(new_pids, meta):
-        for size, color, sku, stock in p["variants"]:
+    used_skus = set()
+
+    for idx_p, (real_pid, p) in enumerate(zip(new_pids, meta), 1):
+        effective_price = p.get("sale_price") if p.get("sale_price") is not None else p["base_price"]
+        for idx_v, (size, color, raw_sku, stock) in enumerate(p["variants"], 1):
+            # Gắn thêm hậu tố real_pid để đảm bảo SKU không bao giờ trùng UNIQUE dù nhân bản nhiều lần
+            sku = f"{raw_sku}-{real_pid}-{idx_v}"[:50]
+            while sku in used_skus:
+                sku = f"{sku}-{random.randint(10, 99)}"[:50]
+            used_skus.add(sku)
+
             variant_rows.append((real_pid, size, color, sku, stock))
+            variant_meta.append({
+                "product_id": real_pid,
+                "product_name": p["name"][:255],
+                "variant_info": f"{color} - {size}",
+                "unit_price": effective_price,
+                "stock": stock,
+            })
+
         for url, is_primary, color in p["images"]:
             image_rows.append((real_pid, url, is_primary, color))
 
-    if variant_rows:
-        batch_insert(
-            cur,
-            """INSERT INTO product_variants
-                 (product_id, size, color, sku, stock_quantity)
-               VALUES %s""",
-            variant_rows,
-        )
+    inserted_variants = execute_values(
+        cur,
+        """INSERT INTO product_variants
+             (product_id, size, color, sku, stock_quantity)
+           VALUES %s RETURNING variant_id""",
+        variant_rows,
+        fetch=True,
+    )
+    for (vid,), vmeta in zip(inserted_variants, variant_meta):
+        vmeta["variant_id"] = vid
+
     if image_rows:
         batch_insert(
             cur,
@@ -254,65 +323,21 @@ def insert_all(conn, products_data: list[dict]):
                VALUES %s""",
             image_rows,
         )
-    conn.commit()
-    print(f"Đã insert {len(new_pids)} products, "
-          f"{len(variant_rows)} variants, {len(image_rows)} images.")
+
+    print(
+        f"Đã nạp {len(new_pids)} products, "
+        f"{len(variant_meta)} variants, {len(image_rows)} images."
+    )
+    return variant_meta
 
 
-async def async_seed():
-    client = TikiClient(proxy=None)
-
-    print("Thu thập product ID từ 4 category...")
-    product_ids = await collect_product_ids(client)
-    print(f"Tổng ID sẽ crawl chi tiết: {len(product_ids)}")
-
-    print("Crawl chi tiết từng sản phẩm...")
-    products_data = []
-    for i, (pid, local_cat) in enumerate(product_ids.items(), 1):
-        data = await fetch_product_detail(client, pid)
-        if not data:
-            continue
-
-        base_price = safe_price(data.get("original_price")) or safe_price(data.get("price"))
-        if not base_price:
-            continue
-        sale_price = safe_price(data.get("price"))
-        if sale_price is not None and sale_price >= base_price:
-            sale_price = None
-
-        variants, images = parse_variants_and_images(data)
-
-        products_data.append({
-            "name": data.get("name") or "Sản phẩm",
-            "description": strip_html(data.get("description") or ""),
-            "base_price": base_price,
-            "sale_price": sale_price,
-            "status": product_status(data.get("inventory_status")),
-            "local_category": local_cat,
-            "variants": variants,
-            "images": images,
-        })
-
-        if i % 20 == 0:
-            print(f"  Đã crawl {i}/{len(product_ids)}")
-
-    await client.close()
-
-    if not products_data:
-        print("Không crawl được sản phẩm nào.")
-        return
-
-    print(f"Insert {len(products_data)} sản phẩm vào DB...")
-    conn = get_connection()
-    try:
-        insert_all(conn, products_data)
-    finally:
-        conn.close()
-
-
-def seed():
-    asyncio.run(async_seed())
-
-
-if __name__ == "__main__":
-    seed()
+def gen_products(
+    cur,
+    target_products: int = 30,
+    max_crawl_products: int = 30,
+    max_pages: int = 2,
+    days_back: int = 730,
+) -> list[dict]:
+    crawled = asyncio.run(crawl_tiki_products(max_crawl_products, max_pages))
+    final_products = expand_products_if_needed(crawled, target_products)
+    return insert_catalog(cur, final_products, days_back=days_back)
