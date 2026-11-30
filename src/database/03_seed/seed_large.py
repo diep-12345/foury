@@ -1,0 +1,61 @@
+import sys
+from pathlib import Path
+
+import sys
+from pathlib import Path
+
+SEED_DIR = Path(__file__).resolve().parent     
+DB_DIR = SEED_DIR.parent                         
+for p in (str(SEED_DIR), str(DB_DIR)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from db_connect import get_connection
+from generators.seed_users import gen_users
+from generators.seed_products import gen_products
+
+SEED_DIR = Path(__file__).resolve().parent
+TRUNCATE_SQL_PATH = SEED_DIR / "truncate_all.sql"
+
+
+def run_large_seed():
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            # 1. Dọn sạch dữ liệu cũ và reset ID về 1
+            if not TRUNCATE_SQL_PATH.exists():
+                raise FileNotFoundError(f"Không tìm thấy tệp làm sạch dữ liệu: {TRUNCATE_SQL_PATH}")
+
+            truncate_sql = TRUNCATE_SQL_PATH.read_text(encoding="utf-8").strip()
+            if truncate_sql:
+                cur.execute(truncate_sql)
+                print("Đã xóa sạch dữ liệu cũ và reset sequence ID về 1.")
+
+            # 2. Sinh dữ liệu quy mô lớn
+            user_ids = gen_users(
+                cur,
+                num_users=10_000,
+                addresses_per_user=2,
+                days_back=730,
+            )
+
+            variants = gen_products(
+                cur,
+                target_products=10_000,
+                max_crawl_products=200,
+                max_pages=4,
+                days_back=730,
+            )
+
+        conn.commit()
+        print(f"Hoàn tất.")
+    except Exception as e:
+        conn.rollback()
+        print("Lỗi khi chạy, đã rollback:", e)
+        raise
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    run_large_seed()
