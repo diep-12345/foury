@@ -1,4 +1,5 @@
-
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 import os
 
 from fastapi import FastAPI, HTTPException
@@ -11,6 +12,7 @@ from app.routers import admin
 from app.routers import categories
 from app.routers import products
 from app.routers import cart
+from app.routers import reviews
 
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
@@ -34,6 +36,15 @@ app = FastAPI(
     version="1.0.0"
 )
 
+UPLOAD_DIR = Path(__file__).resolve().parents[1] / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount(
+    "/uploads",
+    StaticFiles(directory=UPLOAD_DIR),
+    name="uploads"
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
@@ -49,6 +60,7 @@ app.include_router(admin.router)
 app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(cart.router)
+app.include_router(reviews.router)
 
 @app.get("/")
 def home():
