@@ -14,6 +14,7 @@ from app.routers import products
 from app.routers import cart
 from app.routers import reviews
 from app.routers import blogs
+from app.routers import chatbot
 
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
@@ -63,6 +64,7 @@ app.include_router(products.router)
 app.include_router(cart.router)
 app.include_router(reviews.router)
 app.include_router(blogs.router)
+app.include_router(chatbot.router)
 
 @app.get("/")
 def home():
