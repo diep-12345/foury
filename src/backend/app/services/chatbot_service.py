@@ -280,14 +280,12 @@ def send_chat_message(
         ensure_ascii=False
     )
 
-    llm_messages.append({
-        "role": "user",
-        "content": (
-            f"{message}\n\n"
-            f"Dữ liệu sản phẩm hiện có của Solea:\n{product_data}\n\n"
+    if llm_messages and llm_messages[-1]["role"] == "user":
+        llm_messages[-1]["content"] += (
+            f"\n\nDữ liệu sản phẩm hiện có của Solea:\n"
+            f"{product_data}\n\n"
             "Chỉ tư vấn dựa trên dữ liệu trên."
         )
-    })
 
     try:
         reply = llm_service.generate(
