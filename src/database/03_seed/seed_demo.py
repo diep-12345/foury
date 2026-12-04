@@ -10,6 +10,9 @@ for p in (str(SEED_DIR), str(DB_DIR)):
 from db_connect import get_connection
 from generators.seed_users import gen_users
 from generators.seed_products import gen_products
+from generators.seed_carts_orders import get_carts_orders
+from generators.seed_blogs_chat import gen_blogs_and_chat
+from generators.seed_reviews_returns import gen_reviews_and_returns
 
 SEED_DIR = Path(__file__).resolve().parent
 TRUNCATE_SQL_PATH = SEED_DIR / "truncate_all.sql"
@@ -45,7 +48,23 @@ def run_demo_seed():
                 max_crawl_products=30,
                 max_pages=2,
                 days_back=30,
-)
+            )
+            
+            carts_orders_info = get_carts_orders(cur, num_orders=30)
+            
+            blogs_and_chat_info = gen_blogs_and_chat(
+                cur,
+                user_ids=users_info["user_ids"],
+                admin_ids=users_info["admin_ids"],
+                num_blogs=8,
+                num_chat_sessions=15
+            )
+            
+            reviews_and_returns_info = gen_reviews_and_returns(
+                cur,
+                delivered_items=carts_orders_info["delivered_items"],
+                returnable_orders=carts_orders_info["returnable_orders"]
+            )
 
         conn.commit()
         print("Hoàn tất.")
