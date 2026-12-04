@@ -1,4 +1,5 @@
 import random
+import re
 import string
 import unicodedata
 import datetime
@@ -21,41 +22,64 @@ VN_PHONE_PREFIXES = [
     '090','091','092','093','094','095','096','097','098','099',
 ]
 
-# Thành phố
-VN_CITIES = [
-    'Hà Nội','Hồ Chí Minh','Đà Nẵng','Hải Phòng','Cần Thơ',
-    'Biên Hòa','Huế','Nha Trang','Buôn Ma Thuột','Vũng Tàu',
-    'Đà Lạt','Quy Nhơn','Thái Nguyên','Nam Định','Vinh',
-    'Bắc Ninh','Hạ Long','Thanh Hóa','Pleiku','Mỹ Tho',
-    'Phan Thiết','Rạch Giá','Thủ Dầu Một','Long Xuyên',
-]
+VN_LOCATIONS = {
+    'Hà Nội': {
+        'Quận Hoàn Kiếm': ['Phường Hàng Bạc', 'Phường Hàng Bông', 'Phường Tràng Tiền', 'Phường Cửa Nam'],
+        'Quận Đống Đa': ['Phường Láng Hạ', 'Phường Ô Chợ Dừa', 'Phường Trung Liệt', 'Phường Khâm Thiên'],
+        'Quận Cầu Giấy': ['Phường Dịch Vọng', 'Phường Trung Hòa', 'Phường Nghĩa Tân', 'Phường Mai Dịch'],
+        'Quận Ba Đình': ['Phường Điện Biên', 'Phường Kim Mã', 'Phường Ngọc Hà', 'Phường Giảng Võ'],
+        'Quận Hai Bà Trưng': ['Phường Bách Khoa', 'Phường Minh Khai', 'Phường Lê Đại Hành', 'Phường Vĩnh Tuy'],
+        'Quận Thanh Xuân': ['Phường Nhân Chính', 'Phường Khương Trung', 'Phường Thanh Xuân Trung'],
+        'Quận Hà Đông': ['Phường Mộ Lao', 'Phường Văn Quán', 'Phường Quang Trung'],
+    },
+    'Hồ Chí Minh': {
+        'Quận 1': ['Phường Bến Nghé', 'Phường Bến Thành', 'Phường Đa Kao', 'Phường Tân Định'],
+        'Quận 3': ['Phường Võ Thị Sáu', 'Phường 1', 'Phường 5', 'Phường 9'],
+        'Quận 7': ['Phường Tân Phong', 'Phường Tân Phú', 'Phường Phú Mỹ'],
+        'Quận Bình Thạnh': ['Phường 19', 'Phường 22', 'Phường 25', 'Phường 26'],
+        'Quận Tân Bình': ['Phường 2', 'Phường 4', 'Phường 12', 'Phường 14'],
+        'Quận Phú Nhuận': ['Phường 7', 'Phường 9', 'Phường 11', 'Phường 15'],
+        'Thành phố Thủ Đức': ['Phường Thảo Điền', 'Phường An Phú', 'Phường Linh Trung', 'Phường Hiệp Bình Chánh'],
+    },
+    'Đà Nẵng': {
+        'Quận Hải Châu': ['Phường Thạch Thang', 'Phường Hải Châu 1', 'Phường Hòa Thuận Đông'],
+        'Quận Thanh Khê': ['Phường Vĩnh Trung', 'Phường Tân Chính', 'Phường Chính Gián'],
+        'Quận Sơn Trà': ['Phường An Hải Bắc', 'Phường Phước Mỹ', 'Phường Mân Thái'],
+    },
+    'Hải Phòng': {
+        'Quận Ngô Quyền': ['Phường Lạch Tray', 'Phường Cầu Đất', 'Phường Gia Viên'],
+        'Quận Lê Chân': ['Phường An Biên', 'Phường Trần Nguyên Hãn', 'Phường Kênh Dương'],
+    },
+    'Cần Thơ': {
+        'Quận Ninh Kiều': ['Phường Tân An', 'Phường Xuân Khánh', 'Phường An Hòa'],
+        'Quận Cái Răng': ['Phường Lê Bình', 'Phường Hưng Phú', 'Phường Hưng Thạnh'],
+    },
+    'Bình Dương': {
+        'Thành phố Thủ Dầu Một': ['Phường Phú Cường', 'Phường Hiệp Thành', 'Phường Chánh Nghĩa'],
+        'Thành phố Dĩ An': ['Phường Dĩ An', 'Phường Đông Hòa', 'Phường An Bình'],
+    },
+    'Đồng Nai': {
+        'Thành phố Biên Hòa': ['Phường Tân Hiệp', 'Phường Quyết Thắng', 'Phường Trảng Dài'],
+    },
+    'Khánh Hòa': {
+        'Thành phố Nha Trang': ['Phường Lộc Thọ', 'Phường Phước Tiến', 'Phường Vĩnh Hải'],
+    },
+}
 
-# Đường
+# Giữ lại các list phẳng để tương thích ngược nếu module khác có import
+VN_CITIES = list(VN_LOCATIONS.keys())
+VN_DISTRICTS = [d for districts in VN_LOCATIONS.values() for d in districts.keys()]
+VN_WARDS = [w for districts in VN_LOCATIONS.values() for wards in districts.values() for w in wards]
+
+# Tên đường
 VN_STREETS = [
-    'Nguyễn Trãi','Trần Hưng Đạo','Lê Lợi','Hai Bà Trưng',
-    'Lý Tự Trọng','Nguyễn Huệ','Điện Biên Phủ','Võ Văn Tần',
-    'Phan Đình Phùng','Bà Triệu','Trường Chinh','Giải Phóng',
-    'Nguyễn Văn Linh','Lê Văn Việt','Đinh Tiên Hoàng','Pasteur',
-    'Nguyễn Thị Minh Khai','Cách Mạng Tháng 8','Hoàng Diệu',
-    'Lê Duẩn','Nguyễn Tri Phương','Xô Viết Nghệ Tĩnh',
-    'Phạm Văn Đồng','Quang Trung','Tôn Đức Thắng',
-]
-
-# Quận
-VN_DISTRICTS = [
-    'Quận 1','Quận 3','Quận 5','Quận 7','Quận 10','Quận 11',
-    'Quận Bình Thạnh','Quận Tân Bình','Quận Phú Nhuận','Quận Gò Vấp',
-    'Quận Hoàn Kiếm','Quận Đống Đa','Quận Ba Đình','Quận Cầu Giấy',
-    'Quận Thanh Xuân','Quận Hai Bà Trưng','Quận Hà Đông',
-    'Quận Hải Châu','Quận Thanh Khê','Quận Sơn Trà',
-    'Huyện Nhà Bè','Huyện Củ Chi','Huyện Hóc Môn',
-]
-
-# Phường
-VN_WARDS = [
-    'Phường Bến Nghé', 'Phường Bến Thành', 'Phường Thảo Điền', 'Phường 1',
-    'Phường Dịch Vọng', 'Phường Trung Hòa', 'Phường Láng Hạ', 'Phường Hàng Bạc',
-    'Phường Thạch Thang', 'Phường An Hải Bắc',
+    'Nguyễn Trãi', 'Trần Hưng Đạo', 'Lê Lợi', 'Hai Bà Trưng',
+    'Lý Tự Trọng', 'Nguyễn Huệ', 'Điện Biên Phủ', 'Võ Văn Tần',
+    'Phan Đình Phùng', 'Bà Triệu', 'Trường Chinh', 'Giải Phóng',
+    'Nguyễn Văn Linh', 'Lê Văn Việt', 'Đinh Tiên Hoàng', 'Pasteur',
+    'Nguyễn Thị Minh Khai', 'Cách Mạng Tháng 8', 'Hoàng Diệu',
+    'Lê Duẩn', 'Nguyễn Tri Phương', 'Xô Viết Nghệ Tĩnh',
+    'Phạm Văn Đồng', 'Quang Trung', 'Tôn Đức Thắng',
 ]
 
 # Miền email
@@ -93,16 +117,22 @@ def random_email(full_name: str = None, index: int | None = None) -> str:
 
 def random_vn_address() -> tuple[str, str, str, str]:
     # Sinh địa chỉ
+    # Tăng trọng số cho Hà Nội và TP.HCM
+    cities = list(VN_LOCATIONS.keys())
+    weights = [0.35 if c in ('Hà Nội', 'Hồ Chí Minh') else 0.05 for c in cities]
+    province = random.choices(cities, weights=weights, k=1)[0]
+
+    districts_map = VN_LOCATIONS[province]
+    district = random.choice(list(districts_map.keys()))
+    ward = random.choice(districts_map[district])
+
     house = random.randint(1, 999)
-    if random.random() < 0.3:   # 30% có hẻm
-        house = f"{house}/{random.randint(1, 50)}"
+    if random.random() < 0.3:  # 30% có ngõ/hẻm
+        alley_label = 'ngõ' if province == 'Hà Nội' else 'hẻm'
+        house = f"{house}/{random.randint(1, 50)} {alley_label} {random.randint(1, 30)}"
     street_address = f"Số {house} đường {random.choice(VN_STREETS)}"
-    return (
-        random.choice(VN_CITIES),
-        random.choice(VN_DISTRICTS),
-        random.choice(VN_WARDS),
-        street_address,
-    )
+
+    return (province, district, ward, street_address)
 
 
 def fake_bcrypt_hash() -> str:
@@ -122,9 +152,38 @@ def batch_insert(cur, sql, data_list, batch_size=1000):
     for i in range(0, len(data_list), batch_size):
         batch = data_list[i:i + batch_size]
         execute_values(cur, sql, batch)
+        
+def batch_insert_returning(cur, sql, data_list, batch_size=2000) -> list:
+    """Insert theo batch và trả về toàn bộ kết quả của mệnh đề RETURNING."""
+    results = []
+    for i in range(0, len(data_list), batch_size):
+        batch = data_list[i:i + batch_size]
+        rows = execute_values(cur, sql, batch, page_size=batch_size, fetch=True)
+        results.extend(rows)
+    return results
 
 
 def random_datetime(days_back: int = 730) -> datetime.datetime:
     # Sinh ngày ngẫu nhiên trong N ngày về trước.
     dt = fake.date_time_between(start_date=f'-{days_back}d', end_date='now')
     return dt.replace(tzinfo=datetime.timezone.utc)
+
+def weighted_choice(dist: list[tuple]):
+    # Chọn ngẫu nhiên 1 giá trị từ danh sách có trọng số.
+    values = [item[0] for item in dist]
+    weights = [item[1] for item in dist]
+    return random.choices(values, weights=weights, k=1)[0]
+
+def random_after(
+    base_time: datetime.datetime,
+    min_hours: int = 1,
+    max_hours: int = 168,
+) -> datetime.datetime:
+    # Sinh thời gian ngẫu nhiên sau base_time, nhưng không quá hiện tại.
+    now = datetime.datetime.now(datetime.timezone.utc)
+    if base_time.tzinfo is None:
+        base_time = base_time.replace(tzinfo=datetime.timezone.utc)
+    delta_seconds = random.randint(min_hours * 3600, max(min_hours * 3600 + 1, max_hours * 3600))
+    candidate = base_time + datetime.timedelta(seconds=delta_seconds)
+    upper_bound = now - datetime.timedelta(seconds=random.randint(30, 600))
+    return min(candidate, upper_bound) if upper_bound > base_time else base_time
