@@ -13,6 +13,9 @@ for p in (str(SEED_DIR), str(DB_DIR)):
 from db_connect import get_connection
 from generators.seed_users import gen_users
 from generators.seed_products import gen_products
+from generators.seed_carts_orders import get_carts_orders
+from generators.seed_blogs_chat import gen_blogs_and_chat
+from generators.seed_reviews_returns import gen_reviews_and_returns
 
 SEED_DIR = Path(__file__).resolve().parent
 TRUNCATE_SQL_PATH = SEED_DIR / "truncate_all.sql"
@@ -45,6 +48,23 @@ def run_large_seed():
                 max_crawl_products=200,
                 max_pages=4,
                 days_back=730,
+            )
+            
+            carts_orders_info = get_carts_orders(cur, num_orders=10_000)
+            
+            blogs_and_chat_info = gen_blogs_and_chat(
+                cur,
+                user_ids=user_ids["user_ids"],
+                admin_ids=user_ids["admin_ids"],
+                num_blogs=2_000,
+                num_chat_sessions=5_000,
+            )
+            
+            reviews_and_returns_info = gen_reviews_and_returns(
+                cur,
+                user_ids=user_ids["user_ids"],
+                num_reviews=5_000,
+                num_returns=2_000,
             )
 
         conn.commit()
