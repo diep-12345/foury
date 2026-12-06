@@ -18,6 +18,7 @@ class Order(Base):
     payment_method: Mapped[str] = mapped_column(String(20), nullable=False, default="COD")
     payment_status: Mapped[str] = mapped_column(String(20), nullable=False, default="unpaid")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -41,3 +42,9 @@ class Order(Base):
 
     user = relationship("User")
     items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
+    status_history = relationship(
+        "OrderStatusHistory",
+        back_populates="order",
+        cascade="all, delete-orphan",
+        order_by="OrderStatusHistory.created_at"
+    )
