@@ -226,3 +226,30 @@ CREATE TABLE revoked_tokens (
         FOREIGN KEY (user_id)
         REFERENCES users(user_id)
 );
+
+ALTER TABLE chat_sessions
+ADD COLUMN title VARCHAR(255);
+
+
+-- 1. Bổ sung ghi chú cho đơn hàng
+ALTER TABLE orders
+ADD COLUMN IF NOT EXISTS note TEXT;
+
+-- 2. Tạo bảng lưu lịch sử trạng thái đơn hàng
+CREATE TABLE IF NOT EXISTS order_status_history (
+    history_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id INT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+    old_status VARCHAR(20),
+    new_status VARCHAR(20) NOT NULL,
+    changed_by INT REFERENCES users(user_id) ON DELETE SET NULL,
+    note TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3. Index hỗ trợ truy vấn lịch sử theo đơn hàng
+CREATE INDEX IF NOT EXISTS idx_order_status_history_order_id
+ON order_status_history(order_id);
+
+-- 4. Index hỗ trợ truy vấn đơn hàng của người dùng
+CREATE INDEX IF NOT EXISTS idx_orders_user_created
+ON orders(user_id, created_at DESC);
