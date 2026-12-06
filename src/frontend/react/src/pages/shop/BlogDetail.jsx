@@ -19,7 +19,7 @@ import { getAuthToken } from '../../services/apiClient.js'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 
 function getId(item) {
-  return item?.comment_id ?? item?.id ?? item?.blog_id
+  return item?.comment_id ?? item?.blog_id ?? item?.id
 }
 
 function getItems(response) {
@@ -28,7 +28,7 @@ function getItems(response) {
 }
 
 export default function BlogDetail({ blogId, onBack }) {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const [blog, setBlog] = useState(null)
   const [comments, setComments] = useState([])
   const [content, setContent] = useState('')
@@ -181,7 +181,7 @@ export default function BlogDetail({ blogId, onBack }) {
 
   const authorId = blog.author_id ?? blog.user_id
   const currentUserId = blog.current_user_id ?? blog.viewer_id
-  const isOwner = currentUserId && String(authorId) === String(currentUserId)
+  const isOwner = (currentUserId || user?.user_id) && String(authorId) === String(currentUserId ?? user?.user_id)
 
   return (
     <main className="page-container blog-detail">
@@ -322,27 +322,25 @@ export default function BlogDetail({ blogId, onBack }) {
               )}
 
               <div className="comment-actions">
-                {getAuthToken() && (
-                  <button onClick={() => setReplyTo(commentId)}>
-                    Trả lời
+                <button onClick={() => setReplyTo(commentId)}>
+                  Trả lời
+                </button>
+
+                {user?.user_id === comment.user_id && (
+                  <button
+                    onClick={() => {
+                      setEditingComment(commentId)
+                      setEditContent(comment.content || '')
+                    }}
+                  >
+                    Sửa
                   </button>
                 )}
 
-                {user && String(user.user_id) === String(comment.user_id) && (
-                  <>
-                    <button
-                      onClick={() => {
-                        setEditingComment(commentId)
-                        setEditContent(comment.content || '')
-                      }}
-                    >
-                      Sửa
-                    </button>
-
-                    <button onClick={() => handleDeleteComment(commentId)}>
-                      Xóa
-                    </button>
-                  </>
+                {(user?.user_id === comment.user_id || isAdmin) && (
+                  <button onClick={() => handleDeleteComment(commentId)}>
+                    Xóa
+                  </button>
                 )}
               </div>
 

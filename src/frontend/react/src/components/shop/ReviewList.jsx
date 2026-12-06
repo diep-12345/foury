@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext.jsx'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 import {
   getProductReviews,
+  getEligibleOrderItems,
   createProductReview,
   updateReview,
   uploadReviewImages,
@@ -37,7 +39,7 @@ function getReviewImages(review) {
       typeof image === 'string'
         ? image
         : image.image_url || image.url
-    ).filter(Boolean)
+    ).filter(Boolean).map(resolveMediaUrl)
   }
 
   if (Array.isArray(review.image_urls)) {
@@ -88,6 +90,7 @@ export default function ReviewList({ productId }) {
   const [submitting, setSubmitting] = useState(false)
 
   const [orderItemId, setOrderItemId] = useState('')
+  const [eligibleItems, setEligibleItems] = useState([])
   const [rating, setRating] = useState(5)
   const [content, setContent] = useState('')
   const [files, setFiles] = useState([])
@@ -139,6 +142,26 @@ export default function ReviewList({ productId }) {
     loadReviews()
   }, [loadReviews])
 
+  // Lấy các lần mua đã giao thành công, chưa đánh giá, để người dùng chọn thay vì tự gõ ID
+  const loadEligibleItems = useCallback(async () => {
+    if (!isAuthenticated || !productId) {
+      setEligibleItems([])
+      return
+    }
+
+    try {
+      const items = await getEligibleOrderItems(productId)
+      setEligibleItems(Array.isArray(items) ? items : [])
+      setOrderItemId((current) => current || String(items?.[0]?.order_item_id ?? ''))
+    } catch {
+      setEligibleItems([])
+    }
+  }, [isAuthenticated, productId])
+
+  useEffect(() => {
+    loadEligibleItems()
+  }, [loadEligibleItems])
+
   async function handleSubmit(event) {
     event.preventDefault()
     setNotice('')
@@ -150,7 +173,7 @@ export default function ReviewList({ productId }) {
     }
 
     if (!orderItemId.trim()) {
-      setError('Vui lòng nhập mã sản phẩm trong đơn hàng (order_item_id).')
+      setError('Bạn cần mua và nhận hàng thành công trước khi đánh giá sản phẩm này.')
       return
     }
 
@@ -181,7 +204,7 @@ export default function ReviewList({ productId }) {
       setFiles([])
       setNotice('Đánh giá của bạn đã được gửi.')
       setPage(1)
-      await loadReviews()
+      await Promise.all([loadReviews(), loadEligibleItems()])
     } catch (err) {
       setError(err.message || 'Không thể gửi đánh giá.')
     } finally {
@@ -462,17 +485,27 @@ export default function ReviewList({ productId }) {
           </p>
         ) : (
           <form className="review-form" onSubmit={handleSubmit}>
-            <label>
-              Mã sản phẩm trong đơn hàng (order_item_id)
-              <input
-                type="number"
-                min="1"
-                value={orderItemId}
-                onChange={(event) => setOrderItemId(event.target.value)}
-                placeholder="Nhập order_item_id"
-                required
-              />
-            </label>
+            {eligibleItems.length === 0 ? (
+              <p className="review-login-note">
+                Bạn chỉ có thể đánh giá sản phẩm đã mua và đã nhận hàng.
+                Hiện chưa có đơn hàng nào đủ điều kiện (hoặc bạn đã đánh giá hết).
+              </p>
+            ) : (
+              <label>
+                Đơn hàng cần đánh giá
+                <select
+                  value={orderItemId}
+                  onChange={(event) => setOrderItemId(event.target.value)}
+                  required
+                >
+                  {eligibleItems.map((item) => (
+                    <option key={item.order_item_id} value={item.order_item_id}>
+                      Đơn #{item.order_id} — {item.product_name} ({item.variant_info})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <div className="review-form-rating">
               <span>Mức độ hài lòng</span>
@@ -509,7 +542,7 @@ export default function ReviewList({ productId }) {
             <button
               type="submit"
               className="primary-button"
-              disabled={submitting}
+              disabled={submitting || eligibleItems.length === 0}
             >
               {submitting ? 'Đang gửi...' : 'Gửi đánh giá'}
             </button>

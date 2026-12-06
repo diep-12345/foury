@@ -4,6 +4,7 @@ import { getProductDetail } from '../../services/productService.js'
 import { useCart } from '../../contexts/CartContext.jsx'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import ReviewList from '../../components/shop/ReviewList.jsx'
+import SizeRecommender from '../../components/shop/SizeRecommender.jsx'
 
 function extractProduct(response) {
   return (
@@ -257,6 +258,18 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 ))}
               </div>
             </div>
+          )}
+
+          {sizes.length > 0 && (
+            <SizeRecommender
+              productId={productId}
+              onPick={(size) => {
+                if (sizes.includes(size)) {
+                  setSelectedSize(size)
+                  setQuantity(1)
+                }
+              }}
+            />
           )}
 
           {variants.length > 0 && variant && (

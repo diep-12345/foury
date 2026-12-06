@@ -204,3 +204,26 @@ CREATE TABLE chat_messages (
     content TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS is_email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE revoked_tokens (
+    -- Khóa chính
+    id SERIAL PRIMARY KEY,
+    -- JWT bị thu hồi
+    token TEXT NOT NULL UNIQUE,
+    -- Thời gian hết hạn của token
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    -- Thời gian thu hồi
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    -- Khóa ngoại liên kết với users
+    user_id INTEGER,
+    CONSTRAINT fk_revoked_tokens_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+);
