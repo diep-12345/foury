@@ -6,6 +6,21 @@ from app.models.category import Category
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.product_image import ProductImage
+from app.models.cart import Cart
+from app.models.cart_item import CartItem
+from app.models.user_address import UserAddress
+from app.models.admin_log import AdminLog
+from app.models.order import Order
+from app.models.order_item import OrderItem
+from app.models.return_request import ReturnRequest
+from app.models.review import Review
+from app.models.review_image import ReviewImage
+from app.models.blog import Blog
+from app.models.blog_comment import BlogComment
+from app.models.blog_like import BlogLike
+from app.models.chat_session import ChatSession
+from app.models.chat_message import ChatMessage
+from app.models.order_status_history import OrderStatusHistory
 
 __all__ = [
     "User",
@@ -14,5 +29,20 @@ __all__ = [
     "Category",
     "Product",
     "ProductVariant",
-    "ProductImage"
+    "ProductImage",
+    "Cart",
+    "CartItem",
+    "UserAddress",
+    "AdminLog",
+    "Order",
+    "OrderItem",
+    "ReturnRequest",
+    "Review",
+    "ReviewImage",
+    "Blog",
+    "BlogComment",
+    "BlogLike",
+    "ChatSession",
+    "ChatMessage",
+    "OrderStatusHistory"
 ]
