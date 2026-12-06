@@ -102,3 +102,16 @@ def require_admin(
         )
 
     return current_user
+
+# Xác thực tùy chọn: khách chưa đăng nhập được phép tiếp tục
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db)
+):
+    if credentials is None:
+        return None
+
+    return get_current_user(
+        credentials=credentials,
+        db=db
+    )
