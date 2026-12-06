@@ -20,6 +20,7 @@ from app.models.blog_comment import BlogComment
 from app.models.blog_like import BlogLike
 from app.models.chat_session import ChatSession
 from app.models.chat_message import ChatMessage
+from app.models.order_status_history import OrderStatusHistory
 
 __all__ = [
     "User",
@@ -42,5 +43,6 @@ __all__ = [
     "BlogComment",
     "BlogLike",
     "ChatSession",
-    "ChatMessage"
+    "ChatMessage",
+    "OrderStatusHistory"
 ]
