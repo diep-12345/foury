@@ -5,13 +5,14 @@
 CREATE TABLE users (
     user_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE, -- Email duy nhất
-    is_email_verified BOOLEAN NOT NULL DEFAULT TRUE,
     phone VARCHAR(20) NOT NULL UNIQUE,  -- SĐT duy nhất khi đăng ký
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
     avatar_url TEXT,
     role VARCHAR(10) NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')), -- Phân quyền
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    token_version INTEGER NOT NULL DEFAULT 0,
+    is_email_verified BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Bảng xác thực email
@@ -22,6 +23,15 @@ CREATE TABLE email_verification_tokens (
     expires_at TIMESTAMPTZ NOT NULL,
     used_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE revoked_tokens (
+    id SERIAL PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    user_id INTEGER,
+    CONSTRAINT fk_revoked_tokens_user FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
 -- Bảng 2: Địa chỉ nhận hàng
@@ -205,6 +215,8 @@ CREATE TABLE chat_messages (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+<<<<<<< HEAD:src/database/01_schema/V1__init_schema.sql
+=======
 ALTER TABLE users
 ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
 
@@ -253,3 +265,4 @@ ON order_status_history(order_id);
 -- 4. Index hỗ trợ truy vấn đơn hàng của người dùng
 CREATE INDEX IF NOT EXISTS idx_orders_user_created
 ON orders(user_id, created_at DESC);
+>>>>>>> origin/develop:src/database/db/schema.sql
