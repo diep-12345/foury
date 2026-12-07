@@ -2,29 +2,23 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
-# Sản phẩm khách muốn đặt
 class OrderItemCreate(BaseModel):
     variant_id: int = Field(gt=0)
     quantity: int = Field(gt=0, le=100)
 
 
-# Dữ liệu dùng chung khi checkout và tạo đơn
-class OrderCreate(BaseModel):
-    address_id: int = Field(gt=0)
-    delivery_phone: str = Field(min_length=9, max_length=20)
-    items: list[OrderItemCreate] = Field(min_length=1)
-    note: str | None = Field(default=None, max_length=1000)
-    payment_method: str = "COD"
-
-
-# Kiểm tra trước khi đặt hàng
 class CheckoutRequest(BaseModel):
     address_id: int = Field(gt=0)
     delivery_phone: str = Field(min_length=9, max_length=20)
     items: list[OrderItemCreate] = Field(min_length=1)
+
+
+class OrderCreate(CheckoutRequest):
+    note: str | None = Field(default=None, max_length=1000)
+    payment_method: str = "COD"
 
 
 class CheckoutItemResponse(BaseModel):
@@ -44,18 +38,10 @@ class CheckoutResponse(BaseModel):
     payment_method: str
 
 
-# Hủy đơn
 class OrderCancelRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
-# Cập nhật trạng thái đơn hàng
-class OrderStatusUpdate(BaseModel):
-    status: str
-    note: str | None = Field(default=None, max_length=500)
-
-
-# Thông tin sản phẩm trong đơn hàng
 class OrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -67,7 +53,6 @@ class OrderItemResponse(BaseModel):
     unit_price: Decimal
 
 
-# Thông tin lịch sử trạng thái
 class OrderStatusHistoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -79,7 +64,6 @@ class OrderStatusHistoryResponse(BaseModel):
     created_at: datetime
 
 
-# Chi tiết đơn hàng
 class OrderDetailResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -99,7 +83,6 @@ class OrderDetailResponse(BaseModel):
     status_history: list[OrderStatusHistoryResponse]
 
 
-# Thông tin tóm tắt trong danh sách đơn hàng
 class OrderListItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
