@@ -211,25 +211,29 @@ def seed_blogs_chat(
 
 # Chat sessions (chat_sessions) và tin nhắn (chat_messages)
     sessions_rows = []
-    session_starts = []
+    selected_scripts = []
     for _ in range(num_chat_sessions):
         # 85% user đã đăng nhập, 15% khách vãng lai (user_id IS NULL)
         uid = random.choice(user_ids) if (user_ids and random.random() < 0.85) else None
         started_at = random_datetime(days_back=60)
-        sessions_rows.append((uid, started_at))
-        session_starts.append(started_at)
+        script = random.choice(CHAT_SCENARIOS)
+        first_user_msg = script[0][1]
+        title = first_user_msg[:77] + "..." if len(first_user_msg) > 80 else first_user_msg
+
+        sessions_rows.append((uid, title, started_at))
+        selected_scripts.append((script, started_at))
 
     inserted_session_ids = []
     if sessions_rows:
         sql_sessions = """
-            INSERT INTO chat_sessions (user_id, started_at)
+            INSERT INTO chat_sessions (user_id, title, started_at)
             VALUES %s
             RETURNING session_id
         """
         inserted_session_ids = [r[0] for r in batch_insert_returning(cur, sql_sessions, sessions_rows)]
 
     messages_rows = []
-    for sess_id, s_start in zip(inserted_session_ids, session_starts):
+    for sess_id, s_start in zip(inserted_session_ids, selected_scripts):
         script = random.choice(CHAT_SCENARIOS)
         curr_time = s_start
         for role, text in script:
