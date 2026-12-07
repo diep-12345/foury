@@ -100,12 +100,15 @@ def gen_blogs_chat(
     num_blogs: int = 8,
     num_chat_sessions: int = 15,
 ) -> dict:
-    if user_ids is None or admin_ids is None:
-        cur.execute("SELECT user_id, role FROM users WHERE is_active = TRUE")
-        all_users = cur.fetchall()
-        user_ids = [uid for uid, role in all_users if role == "user"]
-        admin_ids = [uid for uid, role in all_users if role == "admin"]
+    cur.execute("SELECT user_id, role, is_active, created_at FROM users")
+    all_users = cur.fetchall()
+    user_created_map = {uid: created_at for uid, _, _, created_at in all_users}
 
+    if user_ids is None:
+        user_ids = [uid for uid, role, active, _ in all_users if role == "user" and active]
+    if admin_ids is None:
+        admin_ids = [uid for uid, role, active, _ in all_users if role == "admin" and active]
+        
     all_account_ids = (admin_ids or []) + (user_ids or [])
     if not all_account_ids:
         raise ValueError("Không có user nào trong bảng users. Hãy chạy seed_users trước.")
@@ -122,6 +125,10 @@ def gen_blogs_chat(
         author_id = random.choice(author_pool)
         status = "hidden" if (i > 0 and random.random() < 0.08) else "published"
         created_at = random_datetime(days_back=150)
+        
+        a_created = user_created_map.get(author_id)
+        if a_created and created_at <= a_created:
+            created_at = random_after(a_created, min_hours=1, max_hours=72)
 
         blogs_rows.append((
             author_id,
@@ -150,7 +157,8 @@ def gen_blogs_chat(
         n_comments = random.randint(2, 6)
         for _ in range(n_comments):
             commenter_id = random.choice(all_account_ids)
-            c_time = random_after(b_created, min_hours=1, max_hours=240)
+            base_c_time = max(b_created, user_created_map[commenter_id])
+            c_time = random_after(base_c_time, min_hours=1, max_hours=240)
             c_status = "hidden" if random.random() < 0.08 else "visible"
             root_comment_rows.append((
                 blog_id,
@@ -176,7 +184,8 @@ def gen_blogs_chat(
     for root_id, (blog_id, root_time) in zip(inserted_root_ids, root_comment_meta):
         if random.random() < 0.45:
             replier_id = random.choice(author_pool) if random.random() < 0.7 else random.choice(all_account_ids)
-            r_time = random_after(root_time, min_hours=1, max_hours=48)
+            base_r_time = max(root_time, user_created_map[replier_id])
+            r_time = random_after(base_r_time, min_hours=1, max_hours=48)
             reply_rows.append((
                 blog_id,
                 replier_id,
@@ -219,6 +228,10 @@ def gen_blogs_chat(
         # 85% user đã đăng nhập, 15% khách vãng lai (user_id IS NULL)
         uid = random.choice(user_ids) if (user_ids and random.random() < 0.85) else None
         started_at = random_datetime(days_back=60)
+        if uid is not None:
+            u_created = user_created_map.get(uid)
+            if u_created and started_at <= u_created:
+                started_at = random_after(u_created, min_hours=1, max_hours=24)
         script = random.choice(CHAT_SCENARIOS)
         first_user_msg = script[0][1]
         title = first_user_msg[:77] + "..." if len(first_user_msg) > 80 else first_user_msg
