@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS vouchers (
     CONSTRAINT chk_voucher_usage CHECK (usage_limit IS NULL OR used_count <= usage_limit)
 );
 
--- 4. Cập nhật bảng orders: thêm ghi chú, voucher áp dụng, tiền giảm giá & updated_at
+-- 4. Cập nhật bảng orders: thêm ghi chú, voucher áp dụng, tiền giảm giá, updated_at
 ALTER TABLE orders
     ADD COLUMN IF NOT EXISTS voucher_id INT REFERENCES vouchers(voucher_id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(14, 0) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
