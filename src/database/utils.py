@@ -94,14 +94,14 @@ def remove_vn_accents(text: str) -> str:
 
 
 def random_vn_phone(index: int | None = None) -> str:
-    # Sinh SĐT 
-    prefix = random.choice(VN_PHONE_PREFIXES)
+    # Sinh SĐT 10 số
     if index is not None:
-        suffix = f"{index % 10_000_000:07d}"
+        prefix = VN_PHONE_PREFIXES[index % len(VN_PHONE_PREFIXES)]
+        suffix = f"{(index // len(VN_PHONE_PREFIXES)) % 10_000_000:07d}"
     else:
+        prefix = random.choice(VN_PHONE_PREFIXES)
         suffix = ''.join(random.choices(string.digits, k=7))
-    return prefix + suffix                                # tổng 10 số
-
+    return prefix + suffix
 
 def random_email(full_name: str = None, index: int | None = None) -> str:
     # Sinh email từ họ tên
@@ -187,3 +187,8 @@ def random_after(
     candidate = base_time + datetime.timedelta(seconds=delta_seconds)
     upper_bound = now - datetime.timedelta(seconds=random.randint(30, 600))
     return min(candidate, upper_bound) if upper_bound > base_time else base_time
+
+def make_voucher_code(index: int, prefix: str = "SALE") -> str:
+    # Sinh mã giảm giá duy nhất
+    rand_tag = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
+    return f"{prefix.upper()}{index:03d}-{rand_tag}"
