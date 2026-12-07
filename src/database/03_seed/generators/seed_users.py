@@ -102,15 +102,16 @@ def gen_users(
     """, users_data)
 
     # Phân tách danh sách ID vừa tạo theo vai trò
-    cur.execute("SELECT user_id, role, is_active, full_name, phone FROM users ORDER BY user_id")
+    cur.execute("SELECT user_id, role, is_active, full_name, phone, created_at FROM users ORDER BY user_id")
     rows = cur.fetchall()
-    admin_ids = [r[0] for r in rows if r[1] == "admin"]
+    admin_rows = [(r[0], r[5]) for r in rows if r[1] == "admin"]
+    admin_ids = [r[0] for r in admin_rows]
     user_rows = [r for r in rows if r[1] == "user"]
     user_ids = [r[0] for r in user_rows if r[2]]  # Chỉ trả về user đang active để đặt đơn mới
 
     # 3. Sinh địa chỉ nhận hàng
     addr_data = []
-    for uid, _, _, u_fullname, u_phone in user_rows:
+    for uid, _, _, u_fullname, u_phone, _ in user_rows:
         for j in range(addresses_per_user):
             province, district, ward, street_address = random_vn_address()
             addr_data.append((
@@ -140,17 +141,19 @@ def gen_users(
 
     # 4. Sinh nhật ký quản trị (admin_logs)
     logs_data = []
-    if admin_ids and num_admin_logs > 0:
+    if admin_rows and num_admin_logs > 0:
         for _ in range(num_admin_logs):
             action, target_table, old_obj, new_obj = random.choice(ADMIN_LOG_TEMPLATES)
+            chosen_admin_id, admin_created = random.choice(admin_rows)
+            log_time = random_after(admin_created, min_hours=1, max_hours=720)
             logs_data.append((
-                random.choice(admin_ids),
+                chosen_admin_id,
                 action,
                 target_table,
                 random.randint(1, max(1, num_users)),
                 json.dumps(old_obj, ensure_ascii=False),
                 json.dumps(new_obj, ensure_ascii=False),
-                random_datetime(days_back),
+                log_time,
             ))
 
         batch_insert(cur, """
