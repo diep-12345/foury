@@ -213,13 +213,15 @@ def gen_carts_orders(
 ) -> dict:
 
     # Chuẩn bị danh sách user_ids (chỉ lấy user đang hoạt động) và admin_ids
+    cur.execute("SELECT user_id, role, is_active, created_at FROM users")
+    all_user_rows = cur.fetchall()
+    user_created_map = {r[0]: r[3] for r in all_user_rows}
+
     if not user_ids:
-        cur.execute("SELECT user_id FROM users WHERE role = 'user' AND is_active = TRUE")
-        user_ids = [r[0] for r in cur.fetchall()]
+        user_ids = [r[0] for r in all_user_rows if r[1] == "user" and r[2]]
 
     if not admin_ids:
-        cur.execute("SELECT user_id FROM users WHERE role = 'admin'")
-        admin_ids = [r[0] for r in cur.fetchall()]
+        admin_ids = [r[0] for r in all_user_rows if r[1] == "admin"]
 
     if not user_ids:
         raise ValueError("Không có user hoạt động nào trong bảng users. Hãy chạy seed_users trước.")
@@ -266,10 +268,13 @@ def gen_carts_orders(
     # Giỏ hàng (carts & cart_items)
     cart_users = random.sample(user_ids, max(1, int(len(user_ids) * 0.8)))
     now_utc = datetime.now(timezone.utc)
-    carts_rows = [
-        (uid, now_utc - timedelta(seconds=random.randint(60, 30 * 24 * 3600)))
-        for uid in cart_users
-    ]
+    carts_rows = []
+    for uid in cart_users:
+        c_time = now_utc - timedelta(seconds=random.randint(60, 30 * 24 * 3600))
+        u_created = user_created_map.get(uid)
+        if u_created and c_time < u_created:
+            c_time = random_after(u_created, min_hours=1, max_hours=48)
+        carts_rows.append((uid, c_time))
 
     inserted_carts = batch_insert_returning(
         cur,
@@ -324,6 +329,14 @@ def gen_carts_orders(
         payment_method = weighted_choice(PAYMENT_METHOD_DIST)
         payment_status = resolve_payment_status(status, payment_method)
         created_at = order_timestamp_by_status(status)
+        u_created = user_created_map.get(uid)
+        if u_created and created_at <= u_created:
+            created_at = random_after(u_created, min_hours=1, max_hours=48)
+            # Nếu đơn bị đẩy về quá sát hiện tại (< 24h), chuyển về trạng thái mới đặt cho hợp lý
+            if (datetime.now(timezone.utc) - created_at).total_seconds() < 24 * 3600:
+                status = random.choice(["pending", "confirmed"])
+                payment_status = resolve_payment_status(status, payment_method)
+                
         status_steps = build_status_steps(status, created_at)
         updated_at = status_steps[-1][2]
 
