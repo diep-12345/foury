@@ -1,3 +1,4 @@
+""" Sinh dữ liệu cho: carts, cart_items, orders, order_items, order_status_history."""
 import os
 import sys
 import random
@@ -9,9 +10,16 @@ if DATABASE_DIR not in sys.path:
     sys.path.insert(0, DATABASE_DIR)
 
 from db_connect import get_connection
-from utils import batch_insert, batch_insert_returning, random_vn_address, random_vn_phone, _weighted_choice
+from utils import (
+    batch_insert,
+    batch_insert_returning,
+    random_vn_address,
+    random_vn_phone,
+    weighted_choice,
+    random_after,
+)
 
-# Phân phối trạng thái đơn hàng thực tế trên sàn TMĐT thời trang
+# Phân phối trạng thái đơn hàng thực tế trên sàn TMĐT
 ORDER_STATUS_DIST = [
     ("pending", 0.08),
     ("confirmed", 0.10),
@@ -29,32 +37,45 @@ PAYMENT_METHOD_DIST = [
     ("CREDIT_CARD", 0.04),
 ]
 
+ORDER_NOTES = [
+    "Giao giờ hành chính giúp mình nhé.",
+    "Gọi điện trước khi giao 15 phút.",
+    "Nhờ shipper gửi bảo vệ tòa nhà nếu mình không nghe máy.",
+    "Đóng gói cẩn thận giúp mình vì mua làm quà tặng.",
+    "Giao ngoài giờ hành chính sau 18h.",
+]
 
+# Lộ trình chuyển trạng thái chuẩn để sinh bảng order_status_history (V2)
+STATUS_FLOW_MAP = {
+    "pending": ["pending"],
+    "confirmed": ["pending", "confirmed"],
+    "shipping": ["pending", "confirmed", "shipping"],
+    "delivered": ["pending", "confirmed", "shipping", "delivered"],
+    "cancelled": ["pending", "cancelled"],
+    "returned": ["pending", "confirmed", "shipping", "delivered", "returned"],
+}
 
-def _order_timestamp_by_status(status: str) -> datetime:
-    """Sinh thời gian đặt hàng hợp lý theo trạng thái hiện tại của đơn."""
+# Sinh thời gian đặt hàng theo trạng thái hiện tại của đơn.
+def order_timestamp_by_status(status: str) -> datetime:
     now = datetime.now(timezone.utc)
     if status == "pending":
-        delta_seconds = random.randint(60, 48 * 3600)  # Trong vòng 2 ngày qua
+        delta_seconds = random.randint(60, 48 * 3600)
     elif status == "confirmed":
-        delta_seconds = random.randint(3600, 72 * 3600)  # 1 giờ - 3 ngày qua
+        delta_seconds = random.randint(3600, 72 * 3600)
     elif status == "shipping":
-        delta_seconds = random.randint(24 * 3600, 7 * 24 * 3600)  # 1 - 7 ngày qua
+        delta_seconds = random.randint(24 * 3600, 7 * 24 * 3600)
     else:
-        # delivered, cancelled, returned: trải đều 3 - 180 ngày trước
-        delta_seconds = random.randint(3 * 24 * 3600, 180 * 24 * 3600)
+        delta_seconds = random.randint(7 * 24 * 3600, 180 * 24 * 3600)
     return now - timedelta(seconds=delta_seconds)
 
-
-def _resolve_payment_status(order_status: str, payment_method: str) -> str:
-    """Đảm bảo tính nhất quán nghiệp vụ giữa trạng thái đơn và trạng thái thanh toán."""
+# Xác định trạng thái thanh toán dựa trên trạng thái đơn hàng và phương thức thanh toán.
+def resolve_payment_status(order_status: str, payment_method: str) -> str:
     if order_status == "delivered":
         return "paid"
 
     if order_status in ("pending", "confirmed", "shipping"):
         if payment_method == "COD":
             return "unpaid"
-        # Đơn online: pending có tỉ lệ nhỏ chưa thanh toán, đã xác nhận/đang giao thì 100% đã thanh toán
         if order_status == "pending":
             return "paid" if random.random() < 0.75 else "unpaid"
         return "paid"
@@ -69,9 +90,8 @@ def _resolve_payment_status(order_status: str, payment_method: str) -> str:
 
     return "unpaid"
 
-
-def _calc_shipping_fee(subtotal: int, province: str) -> int:
-    """Freeship đơn >= 300k; nội thành HN/HCM phí ship rẻ hơn ngoại tỉnh."""
+# Tính phí vận chuyển dựa trên tổng tiền hàng và tỉnh,thành phố nhận hàng.
+def calc_shipping_fee(subtotal: int, province: str) -> int:
     if subtotal >= 300_000:
         return 0
     is_major_city = any(k in province.lower() for k in ("hà nội", "hồ chí minh"))
@@ -80,8 +100,7 @@ def _calc_shipping_fee(subtotal: int, province: str) -> int:
     return random.choice([28_000, 30_000, 35_000])
 
 
-def _load_variants_from_db(cur) -> list[dict]:
-    """Fallback: load danh sách variant + thông tin sản phẩm trong 1 query duy nhất."""
+def load_variants_from_db(cur) -> list[dict]:
     cur.execute("""
         SELECT
             pv.variant_id,
@@ -107,27 +126,107 @@ def _load_variants_from_db(cur) -> list[dict]:
         })
     return variants
 
+# Danh sách voucher đang hoạt động.
+def load_active_vouchers(cur) -> list[dict]:
+    cur.execute("""
+        SELECT
+            voucher_id, discount_type, discount_value,
+            min_order_amount, max_discount_amount,
+            usage_limit, used_count, start_at, end_at
+        FROM vouchers
+        WHERE is_active = TRUE
+    """)
+    vouchers = []
+    for vid, dtype, dval, min_amt, max_disc, u_limit, u_count, start_at, end_at in cur.fetchall():
+        vouchers.append({
+            "voucher_id": vid,
+            "discount_type": dtype,
+            "discount_value": int(dval),
+            "min_order_amount": int(min_amt),
+            "max_discount_amount": int(max_disc) if max_disc is not None else None,
+            "usage_limit": int(u_limit) if u_limit is not None else None,
+            "used_count": int(u_count),
+            "start_at": start_at,
+            "end_at": end_at,
+        })
+    return vouchers
 
-def get_carts_orders(
+# Chọn 1 voucher hợp lệ và tính số tiền giảm giá chính xác.
+def pick_and_apply_voucher(
+    vouchers: list[dict],
+    subtotal: int,
+    order_time: datetime,
+    order_status: str,
+) -> tuple[int | None, int]:
+    
+    if not vouchers or random.random() > 0.25:
+        return None, 0
+
+    eligible = []
+    for v in vouchers:
+        if subtotal < v["min_order_amount"]:
+            continue
+        if not (v["start_at"] <= order_time <= v["end_at"]):
+            continue
+        if v["usage_limit"] is not None and v["used_count"] >= v["usage_limit"]:
+            continue
+        eligible.append(v)
+
+    if not eligible:
+        return None, 0
+
+    chosen = random.choice(eligible)
+    if chosen["discount_type"] == "percent":
+        discount = int(subtotal * chosen["discount_value"] / 100)
+        if chosen["max_discount_amount"] is not None:
+            discount = min(discount, chosen["max_discount_amount"])
+    else:
+        discount = chosen["discount_value"]
+
+    discount = min(discount, subtotal)
+    if order_status != "cancelled":
+        chosen["used_count"] += 1
+
+    return chosen["voucher_id"], discount
+
+# Sinh chuỗi mốc thời gian cho lịch sử trạng thái đơn hàng
+def build_status_steps(final_status: str, created_at: datetime) -> list[tuple[str | None, str, datetime]]:
+    flow = STATUS_FLOW_MAP[final_status]
+    steps = []
+    curr_time = created_at
+    prev_status = None
+
+    for idx, st in enumerate(flow):
+        if idx > 0:
+            curr_time = random_after(curr_time, min_hours=1, max_hours=36)
+        steps.append((prev_status, st, curr_time))
+        prev_status = st
+
+    return steps
+
+def gen_carts_orders(
     cur,
     user_ids: list[int] | None = None,
+    admin_ids: list[int] | None = None,
     variant_meta: list[dict] | None = None,
     num_orders: int = 25,
 ) -> dict:
-    """
-    Sinh dữ liệu cho: carts, cart_items, orders, order_items.
-    Trả về metadata các đơn hàng (đặc biệt là các item thuộc đơn 'delivered' / 'returned')
-    để bước 4 (seed_reviews_returns.py) tái sử dụng trực tiếp.
-    """
-    # 1. Chuẩn bị danh sách user_ids
-    if not user_ids:
-        cur.execute("SELECT user_id FROM users WHERE role = 'user'")
-        user_ids = [r[0] for r in cur.fetchall()]
+
+    # Chuẩn bị danh sách user_ids (chỉ lấy user đang hoạt động) và admin_ids
+    cur.execute("SELECT user_id, role, is_active, created_at FROM users")
+    all_user_rows = cur.fetchall()
+    user_created_map = {r[0]: r[3] for r in all_user_rows}
 
     if not user_ids:
-        raise ValueError("Không có user nào trong bảng users. Hãy chạy seed_users trước.")
+        user_ids = [r[0] for r in all_user_rows if r[1] == "user" and r[2]]
 
-    # 2. Load địa chỉ nhận hàng của tất cả user (1 query duy nhất)
+    if not admin_ids:
+        admin_ids = [r[0] for r in all_user_rows if r[1] == "admin"]
+
+    if not user_ids:
+        raise ValueError("Không có user hoạt động nào trong bảng users. Hãy chạy seed_users trước.")
+
+    # Load địa chỉ nhận hàng và vouchers đang hoạt động
     cur.execute("""
         SELECT user_id, receiver_name, receiver_phone, province, district, ward, street_address, is_default
         FROM user_addresses
@@ -143,14 +242,15 @@ def get_carts_orders(
             "is_default": is_def,
         })
 
-    # 3. Chuẩn bị danh sách biến thể sản phẩm
+    active_vouchers = load_active_vouchers(cur)
+
+    # Chuẩn bị danh sách biến thể sản phẩm
     if not variant_meta:
-        variant_meta = _load_variants_from_db(cur)
+        variant_meta = load_variants_from_db(cur)
 
     if not variant_meta:
         raise ValueError("Không có biến thể sản phẩm nào. Hãy chạy seed_products trước.")
 
-    # Chuẩn hóa key phòng trường hợp dict truyền vào hơi khác tên
     normalized_variants = []
     for v in variant_meta:
         v_info = v.get("variant_info") or f"{v.get('color', 'Mặc định')} - Size {v.get('size', 'F')}"
@@ -165,34 +265,32 @@ def get_carts_orders(
 
     in_stock_variants = [v for v in normalized_variants if v["stock"] > 0] or normalized_variants
 
-    # =========================================================================
-    # PHẦN A: GIỎ HÀNG (carts & cart_items)
-    # =========================================================================
-    # Khoảng 80% người dùng đã từng khởi tạo giỏ hàng
+    # Giỏ hàng (carts & cart_items)
     cart_users = random.sample(user_ids, max(1, int(len(user_ids) * 0.8)))
     now_utc = datetime.now(timezone.utc)
-    carts_rows = [
-        (uid, now_utc - timedelta(seconds=random.randint(60, 30 * 24 * 3600)))
-        for uid in cart_users
-    ]
+    carts_rows = []
+    for uid in cart_users:
+        c_time = now_utc - timedelta(seconds=random.randint(60, 30 * 24 * 3600))
+        u_created = user_created_map.get(uid)
+        if u_created and c_time < u_created:
+            c_time = random_after(u_created, min_hours=1, max_hours=48)
+        carts_rows.append((uid, c_time))
 
     inserted_carts = batch_insert_returning(
-    cur,
-    "INSERT INTO carts (user_id, updated_at) VALUES %s RETURNING cart_id, user_id",
-    carts_rows,
-)
+        cur,
+        "INSERT INTO carts (user_id, updated_at) VALUES %s RETURNING cart_id, user_id",
+        carts_rows,
+    )
 
     cart_item_rows = []
     for cart_id, _ in inserted_carts:
-        # 30% giỏ trống (đã checkout hoặc chưa thêm), 70% có 1-4 sản phẩm khác nhau
         if random.random() < 0.30:
             continue
         k_items = random.choices([1, 2, 3, 4], weights=[0.45, 0.30, 0.15, 0.10], k=1)[0]
         chosen_vars = random.sample(in_stock_variants, min(k_items, len(in_stock_variants)))
         for v in chosen_vars:
             max_qty = min(3, max(1, v["stock"]))
-            qty = random.choices([1, 2, 3], weights=[0.75, 0.20, 0.05], k=1)[0]
-            qty = min(qty, max_qty)
+            qty = min(random.choices([1, 2, 3], weights=[0.75, 0.20, 0.05], k=1)[0], max_qty)
             cart_item_rows.append((cart_id, v["variant_id"], qty))
 
     if cart_item_rows:
@@ -203,16 +301,12 @@ def get_carts_orders(
             batch_size=2000,
         )
 
-    # =========================================================================
-    # PHẦN B: ĐƠN HÀNG & CHI TIẾT ĐƠN HÀNG (orders & order_items)
-    # =========================================================================
-    # Phân phối hành vi mua hàng (Pareto: một số user mua nhiều đơn, có user mua 1 đơn)
+    # Đơn hàng (orders, order_items, order_status_history)
     active_buyers = random.sample(user_ids, max(1, int(len(user_ids) * 0.85)))
     buyer_weights = [1.0 / ((i + 1) ** 0.6) for i in range(len(active_buyers))]
     sampled_buyers = random.choices(active_buyers, weights=buyer_weights, k=num_orders)
 
     orders_rows = []
-    # Lưu tạm cấu trúc item của từng đơn để map với order_id trả về
     pending_order_items: list[list[dict]] = []
     order_meta_list: list[dict] = []
 
@@ -231,14 +325,24 @@ def get_carts_orders(
             s_phone = random_vn_phone(uid)
             s_address = f"{street}, {ward}, {district}, {province}"
 
-        status = _weighted_choice(ORDER_STATUS_DIST)
-        payment_method = _weighted_choice(PAYMENT_METHOD_DIST)
-        payment_status = _resolve_payment_status(status, payment_method)
-        created_at = _order_timestamp_by_status(status)
+        status = weighted_choice(ORDER_STATUS_DIST)
+        payment_method = weighted_choice(PAYMENT_METHOD_DIST)
+        payment_status = resolve_payment_status(status, payment_method)
+        created_at = order_timestamp_by_status(status)
+        u_created = user_created_map.get(uid)
+        if u_created and created_at <= u_created:
+            created_at = random_after(u_created, min_hours=1, max_hours=48)
+            # Nếu đơn bị đẩy về quá sát hiện tại (< 24h), chuyển về trạng thái mới đặt cho hợp lý
+            if (datetime.now(timezone.utc) - created_at).total_seconds() < 24 * 3600:
+                status = random.choice(["pending", "confirmed"])
+                payment_status = resolve_payment_status(status, payment_method)
+                
+        status_steps = build_status_steps(status, created_at)
+        updated_at = status_steps[-1][2]
 
-        # Số dòng sản phẩm trong 1 đơn (trung bình ~2.3-2.5 items/đơn -> 42k đơn ~ 105k order_items)
+        item_pool = in_stock_variants if status in ("pending", "confirmed", "shipping") else normalized_variants
         n_items = random.choices([1, 2, 3, 4, 5], weights=[0.28, 0.34, 0.22, 0.11, 0.05], k=1)[0]
-        chosen_variants = random.sample(normalized_variants, min(n_items, len(normalized_variants)))
+        chosen_variants = random.sample(item_pool, min(n_items, len(item_pool)))
 
         subtotal = 0
         items_for_order = []
@@ -255,43 +359,65 @@ def get_carts_orders(
                 "unit_price": unit_price,
             })
 
-        shipping_fee = _calc_shipping_fee(subtotal, province)
-        total_amount = subtotal + shipping_fee
+        voucher_id, discount_amount = pick_and_apply_voucher(active_vouchers, subtotal, created_at, status)
+        shipping_fee = calc_shipping_fee(subtotal, province)
+        total_amount = subtotal - discount_amount + shipping_fee
+        note = random.choice(ORDER_NOTES) if random.random() < 0.20 else None
 
         orders_rows.append((
             uid,
             s_name,
             s_phone,
             s_address,
+            voucher_id,
+            discount_amount,
             total_amount,
             shipping_fee,
             payment_method,
             payment_status,
             status,
+            note,
             created_at,
+            updated_at,
         ))
         pending_order_items.append(items_for_order)
         order_meta_list.append({
             "user_id": uid,
             "status": status,
             "created_at": created_at,
+            "status_steps": status_steps,
         })
 
-    # Insert orders theo batch 2000 dòng và lấy lại order_id
     sql_insert_orders = """
         INSERT INTO orders (
             user_id, shipping_name, shipping_phone, shipping_address,
-            total_amount, shipping_fee, payment_method, payment_status, status, created_at
+            voucher_id, discount_amount, total_amount, shipping_fee,
+            payment_method, payment_status, status, note, created_at, updated_at
         )
         VALUES %s
         RETURNING order_id
     """
-    
     inserted_order_ids = [r[0] for r in batch_insert_returning(cur, sql_insert_orders, orders_rows, batch_size=2000)]
-    
-    # Chuẩn bị dữ liệu order_items
+
+    # Đồng bộ lại used_count của bảng vouchers theo đúng số đơn đã chèn
+    if active_vouchers:
+        cur.execute("""
+            UPDATE vouchers v
+            SET used_count = sub.cnt
+            FROM (
+                SELECT voucher_id, COUNT(*) AS cnt
+                FROM orders
+                WHERE voucher_id IS NOT NULL AND status <> 'cancelled'
+                GROUP BY voucher_id
+            ) sub
+            WHERE v.voucher_id = sub.voucher_id
+        """)
+
+    # Insert order_items và order_status_history
     oi_rows = []
-    oi_tracking = []  # Lưu thông tin phụ để trả về cho bước seed_reviews_returns
+    oi_tracking = []
+    history_rows = []
+
     for order_id, meta, items in zip(inserted_order_ids, order_meta_list, pending_order_items):
         meta["order_id"] = order_id
         for item in items:
@@ -311,6 +437,22 @@ def get_carts_orders(
                 meta["created_at"],
             ))
 
+        for old_st, new_st, step_time in meta["status_steps"]:
+            if old_st is None:
+                changed_by = meta["user_id"]
+                step_note = "Khách hàng khởi tạo đơn hàng"
+            elif new_st == "cancelled":
+                changed_by = meta["user_id"] if random.random() < 0.7 else (random.choice(admin_ids) if admin_ids else None)
+                step_note = "Hủy đơn hàng"
+            elif new_st == "returned":
+                changed_by = random.choice(admin_ids) if admin_ids else None
+                step_note = "Xác nhận hoàn hàng"
+            else:
+                changed_by = random.choice(admin_ids) if admin_ids else None
+                step_note = f"Cập nhật trạng thái sang {new_st}"
+
+            history_rows.append((order_id, old_st, new_st, changed_by, step_note, step_time))
+
     sql_insert_oi = """
         INSERT INTO order_items (
             order_id, variant_id, product_name, variant_info, quantity, unit_price
@@ -319,8 +461,20 @@ def get_carts_orders(
         RETURNING order_item_id
     """
     inserted_oi_ids = [r[0] for r in batch_insert_returning(cur, sql_insert_oi, oi_rows, batch_size=3000)]
-    
-    # Lọc sẵn danh sách item đủ điều kiện đánh giá (delivered) và đơn hoàn trả (delivered/returned)
+
+    if history_rows:
+        batch_insert(
+            cur,
+            """
+            INSERT INTO order_status_history (
+                order_id, old_status, new_status, changed_by, note, created_at
+            )
+            VALUES %s
+            """,
+            history_rows,
+            batch_size=3000,
+        )
+
     delivered_items = []
     for oi_id, (order_id, uid, pid, st, o_created) in zip(inserted_oi_ids, oi_tracking):
         if st == "delivered":
@@ -346,7 +500,7 @@ def get_carts_orders(
     print(
         f"Đã tạo {len(inserted_carts)} carts, "
         f"{len(cart_item_rows)} cart_items, {len(inserted_order_ids)} orders, "
-        f"{len(inserted_oi_ids)} order_items."
+        f"{len(inserted_oi_ids)} order_items, {len(history_rows)} order_status_history."
     )
 
     return {
@@ -360,7 +514,7 @@ if __name__ == "__main__":
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            get_carts_orders(cur, num_orders=30)
+            gen_carts_orders(cur, num_orders=30)
         conn.commit()
     except Exception:
         conn.rollback()

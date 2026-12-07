@@ -200,12 +200,18 @@ async def crawl_tiki_products(max_crawl_products: int, max_pages: int) -> list[d
                 sale_price = None
 
             variants, images = parse_variants_and_images(data)
+            total_stock = sum(v[3] for v in variants)
+            if total_stock == 0:
+                status = "out_of_stock"
+            else:
+                status = "hidden" if random.random() < 0.05 else "active"
+
             products_data.append({
                 "name": data.get("name") or "Sản phẩm",
                 "description": strip_html(data.get("description") or ""),
                 "base_price": base_price,
                 "sale_price": sale_price,
-                "status": product_status(data.get("inventory_status")),
+                "status": status,
                 "local_category": local_cat,
                 "variants": variants,
                 "images": images,
@@ -253,6 +259,7 @@ def insert_catalog(cur, products_data: list[dict], days_back: int = 730) -> list
         local_cat = p["local_category"]
         if local_cat not in cat_id_map:
             continue
+        created_at = random_datetime(days_back)
         prod_rows.append((
             cat_id_map[local_cat],
             p["name"][:255],
@@ -260,7 +267,8 @@ def insert_catalog(cur, products_data: list[dict], days_back: int = 730) -> list
             p["base_price"],
             p.get("sale_price"),
             p["status"],
-            random_datetime(days_back),
+            created_at,
+            created_at, 
         ))
         meta.append(p)
 
@@ -270,7 +278,7 @@ def insert_catalog(cur, products_data: list[dict], days_back: int = 730) -> list
     inserted_prods = execute_values(
         cur,
         """INSERT INTO products
-             (category_id, name, description, base_price, sale_price, status, created_at)
+             (category_id, name, description, base_price, sale_price, status, created_at, updated_at)
            VALUES %s RETURNING product_id""",
         prod_rows,
         fetch=True,
