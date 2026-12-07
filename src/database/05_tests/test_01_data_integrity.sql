@@ -1,6 +1,5 @@
 -- Kiểm tra toàn vẹn quan hệ liên bảng và logic nghiệp vụ (Schema V1)
 
-
 -- 1. Kiểm tra tính duy nhất của địa chỉ mặc định (mỗi user tối đa 1 địa chỉ mặc định)
 SELECT user_id, COUNT(*) AS default_address_count
 FROM user_addresses
@@ -31,11 +30,11 @@ HAVING (p.status = 'out_of_stock' AND COALESCE(SUM(pv.stock_quantity), 0) > 0)
 SELECT 
     o.order_id,
     o.total_amount AS recorded_total,
-    COALESCE(SUM(oi.quantity * oi.unit_price), 0) + COALESCE(o.shipping_fee, 0) AS calculated_total
+    (COALESCE(SUM(oi.quantity * oi.unit_price), 0) - o.discount_amount + COALESCE(o.shipping_fee, 0)) AS calculated_total
 FROM orders o
 LEFT JOIN order_items oi ON o.order_id = oi.order_id
-GROUP BY o.order_id, o.total_amount, o.shipping_fee
-HAVING o.total_amount <> (COALESCE(SUM(oi.quantity * oi.unit_price), 0) + COALESCE(o.shipping_fee, 0));
+GROUP BY o.order_id, o.total_amount, o.discount_amount, o.shipping_fee
+HAVING o.total_amount <> (COALESCE(SUM(oi.quantity * oi.unit_price), 0) - o.discount_amount + COALESCE(o.shipping_fee, 0));
 
 -- 5. Kiểm tra đơn hàng rỗng (có order nhưng không có order_items)
 SELECT o.order_id, o.user_id, o.status, o.created_at
@@ -110,3 +109,45 @@ SELECT 'chat_msg_before_session' AS issue, cm.message_id AS id
 FROM chat_messages cm
 JOIN chat_sessions cs ON cm.session_id = cs.session_id
 WHERE cm.created_at < cs.started_at;
+
+-- 11. Kiểm tra điều kiện áp dụng Voucher trên đơn hàng (đơn dưới mức tối thiểu hoặc dùng ngoài thời gian hiệu lực)
+SELECT 
+    o.order_id,
+    v.code,
+    o.created_at AS order_time,
+    v.start_at,
+    v.end_at,
+    (o.total_amount + o.discount_amount - COALESCE(o.shipping_fee, 0)) AS subtotal,
+    v.min_order_amount
+FROM orders o
+JOIN vouchers v ON o.voucher_id = v.voucher_id
+WHERE o.created_at < v.start_at
+   OR o.created_at > v.end_at
+   OR (o.total_amount + o.discount_amount - COALESCE(o.shipping_fee, 0)) < v.min_order_amount;
+
+-- 12. Đối soát số lượt đã dùng (used_count) của voucher với số đơn thực tế
+SELECT 
+    v.voucher_id,
+    v.code,
+    v.used_count AS recorded_used,
+    COUNT(o.order_id) AS actual_used
+FROM vouchers v
+LEFT JOIN orders o ON v.voucher_id = o.voucher_id AND o.status <> 'cancelled'
+GROUP BY v.voucher_id, v.code, v.used_count
+HAVING v.used_count <> COUNT(o.order_id);
+
+-- 13. Kiểm tra trạng thái mới nhất trong order_status_history có khớp với status hiện tại không
+WITH latest_history AS (
+    SELECT DISTINCT ON (order_id)
+        order_id,
+        new_status
+    FROM order_status_history
+    ORDER BY order_id, created_at DESC, history_id DESC
+)
+SELECT 
+    o.order_id,
+    o.status AS current_order_status,
+    lh.new_status AS latest_history_status
+FROM orders o
+JOIN latest_history lh ON o.order_id = lh.order_id
+WHERE o.status <> lh.new_status;
