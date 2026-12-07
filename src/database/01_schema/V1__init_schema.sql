@@ -204,7 +204,8 @@ CREATE TABLE blog_likes (
 CREATE TABLE chat_sessions (
     session_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
-    started_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    title VARCHAR(255) NOT NULL,
+    started_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP    
 );
 
 CREATE TABLE chat_messages (
@@ -215,54 +216,3 @@ CREATE TABLE chat_messages (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-<<<<<<< HEAD:src/database/01_schema/V1__init_schema.sql
-=======
-ALTER TABLE users
-ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
-
-ALTER TABLE users
-ADD COLUMN IF NOT EXISTS is_email_verified BOOLEAN NOT NULL DEFAULT FALSE;
-
-CREATE TABLE revoked_tokens (
-    -- Khóa chính
-    id SERIAL PRIMARY KEY,
-    -- JWT bị thu hồi
-    token TEXT NOT NULL UNIQUE,
-    -- Thời gian hết hạn của token
-    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    -- Thời gian thu hồi
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    -- Khóa ngoại liên kết với users
-    user_id INTEGER,
-    CONSTRAINT fk_revoked_tokens_user
-        FOREIGN KEY (user_id)
-        REFERENCES users(user_id)
-);
-
-ALTER TABLE chat_sessions
-ADD COLUMN title VARCHAR(255);
-
-
--- 1. Bổ sung ghi chú cho đơn hàng
-ALTER TABLE orders
-ADD COLUMN IF NOT EXISTS note TEXT;
-
--- 2. Tạo bảng lưu lịch sử trạng thái đơn hàng
-CREATE TABLE IF NOT EXISTS order_status_history (
-    history_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id INT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
-    old_status VARCHAR(20),
-    new_status VARCHAR(20) NOT NULL,
-    changed_by INT REFERENCES users(user_id) ON DELETE SET NULL,
-    note TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- 3. Index hỗ trợ truy vấn lịch sử theo đơn hàng
-CREATE INDEX IF NOT EXISTS idx_order_status_history_order_id
-ON order_status_history(order_id);
-
--- 4. Index hỗ trợ truy vấn đơn hàng của người dùng
-CREATE INDEX IF NOT EXISTS idx_orders_user_created
-ON orders(user_id, created_at DESC);
->>>>>>> origin/develop:src/database/db/schema.sql

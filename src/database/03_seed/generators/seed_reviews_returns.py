@@ -84,8 +84,7 @@ VN_BANKS = [
     "TPBank",
 ]
 
-
-def _load_delivered_items_from_db(cur) -> list[dict]:
+def load_delivered_items_from_db(cur) -> list[dict]:
     cur.execute("""
         SELECT
             oi.order_item_id,
@@ -111,7 +110,7 @@ def _load_delivered_items_from_db(cur) -> list[dict]:
     ]
 
 
-def _load_returnable_orders_from_db(cur) -> list[dict]:
+def load_returnable_orders_from_db(cur) -> list[dict]:
     cur.execute("""
         SELECT order_id, user_id, status, created_at
         FROM orders
@@ -128,20 +127,17 @@ def _load_returnable_orders_from_db(cur) -> list[dict]:
     ]
 
 
-def seed_reviews_returns(
+def gen_reviews_returns(
     cur,
     delivered_items: list[dict] | None = None,
     returnable_orders: list[dict] | None = None,
     review_rate: float = 0.35,
     extra_return_rate: float = 0.06,
 ) -> dict:
-    """
-    Sinh dữ liệu cho: reviews, review_images, return_requests.
-    """
     if delivered_items is None:
-        delivered_items = _load_delivered_items_from_db(cur)
+        delivered_items = load_delivered_items_from_db(cur)
     if returnable_orders is None:
-        returnable_orders = _load_returnable_orders_from_db(cur)
+        returnable_orders = load_returnable_orders_from_db(cur)
 
     # Lấy họ tên user để điền bank_account_name khớp với chủ đơn hàng
     cur.execute("SELECT user_id, full_name FROM users")
@@ -237,6 +233,11 @@ def seed_reviews_returns(
                 refund_status = "not_refunded"
 
         created_at = random_after(o["created_at"], min_hours=24, max_hours=7 * 24)
+        updated_at = (
+            created_at
+            if req_status == "pending"
+            else random_after(created_at, min_hours=2, max_hours=48)
+        )
 
         returns_rows.append((
             oid,
@@ -249,6 +250,7 @@ def seed_reviews_returns(
             req_status,
             refund_status,
             created_at,
+            updated_at,
         ))
 
     if returns_rows:
@@ -258,7 +260,7 @@ def seed_reviews_returns(
             INSERT INTO return_requests (
                 order_id, reason, description, evidence_image_url,
                 bank_name, bank_account_number, bank_account_name,
-                status, refund_status, created_at
+                status, refund_status, created_at, updated_at
             )
             VALUES %s
             """,
@@ -281,7 +283,7 @@ if __name__ == "__main__":
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            seed_reviews_returns(cur)
+            gen_reviews_returns(cur)
         conn.commit()
     except Exception:
         conn.rollback()
