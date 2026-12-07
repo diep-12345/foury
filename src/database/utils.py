@@ -192,3 +192,9 @@ def make_voucher_code(index: int, prefix: str = "SALE") -> str:
     # Sinh mã giảm giá duy nhất
     rand_tag = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
     return f"{prefix.upper()}{index:03d}-{rand_tag}"
+
+def to_bank_account_name(full_name: str) -> str:
+    nfd = unicodedata.normalize("NFD", full_name)
+    no_diacritics = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
+    no_diacritics = no_diacritics.replace("Đ", "D").replace("đ", "d")
+    return no_diacritics.upper().strip()
