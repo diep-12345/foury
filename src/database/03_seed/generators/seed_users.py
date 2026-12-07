@@ -12,6 +12,7 @@ from utils import (
     fake,
     batch_insert,
     random_datetime,
+    random_after,
     random_vn_phone,
     random_email,
     random_vn_address,
@@ -26,6 +27,7 @@ ADMIN_LOG_TEMPLATES = [
     ("UPDATE_STOCK", "product_variants", {"stock_quantity": 5}, {"stock_quantity": 50}),
     ("HIDE_REVIEW", "reviews", {"status": "visible"}, {"status": "hidden"}),
     ("APPROVE_RETURN", "return_requests", {"status": "pending"}, {"status": "approved"}),
+    ("UPDATE_VOUCHER", "vouchers", {"is_active": True, "usage_limit": 100}, {"is_active": False, "usage_limit": 100}),
 ]
 
 
@@ -44,6 +46,7 @@ def gen_users(
 
     # 1. Tạo danh sách Admins
     for i in range(1, num_admins + 1):
+        created_at = random_datetime(days_back)
         users_data.append((
             f"admin{i}@shop.vn",
             True,
@@ -52,14 +55,20 @@ def gen_users(
             f"Quản Trị Viên {i}",
             None,
             "admin",
-            random_datetime(days_back),
+            True,               
+            created_at,
+            created_at,         
             0,
         ))
         seq_idx += 1
 
-    # 2. Tạo danh sách Users
+    # 2. Tạo danh sách Users (5% bị khóa để test phân quyền)
     for i in range(1, num_users + 1):
         full_name = fake.name()
+        created_at = random_datetime(days_back)
+        is_active = (i % 20 != 0)
+        updated_at = created_at if is_active else random_after(created_at, min_hours=24, max_hours=720)
+
         users_data.append((
             random_email(full_name, index=seq_idx),
             True,
@@ -68,7 +77,9 @@ def gen_users(
             full_name,
             f"https://i.pravatar.cc/150?u={seq_idx}" if i % 10 != 0 else None,
             "user",
-            random_datetime(days_back),
+            is_active,
+            created_at,
+            updated_at,
             0,
         ))
         seq_idx += 1
@@ -82,27 +93,30 @@ def gen_users(
             full_name,
             avatar_url,
             role,
+            is_active,
             created_at,
+            updated_at,
             token_version
         )
         VALUES %s
     """, users_data)
 
     # Phân tách danh sách ID vừa tạo theo vai trò
-    cur.execute("SELECT user_id, role FROM users ORDER BY user_id")
+    cur.execute("SELECT user_id, role, is_active, full_name, phone FROM users ORDER BY user_id")
     rows = cur.fetchall()
     admin_ids = [r[0] for r in rows if r[1] == "admin"]
-    user_ids = [r[0] for r in rows if r[1] == "user"]
+    user_rows = [r for r in rows if r[1] == "user"]
+    user_ids = [r[0] for r in user_rows if r[2]]  # Chỉ trả về user đang active để đặt đơn mới
 
     # 3. Sinh địa chỉ nhận hàng
     addr_data = []
-    for uid in user_ids:
+    for uid, _, _, u_fullname, u_phone in user_rows:
         for j in range(addresses_per_user):
             province, district, ward, street_address = random_vn_address()
             addr_data.append((
                 uid,
-                fake.name(),
-                random_vn_phone(),
+                u_fullname if j == 0 else fake.name(),
+                u_phone if j == 0 else random_vn_phone(),
                 province,
                 district,
                 ward,
@@ -153,7 +167,7 @@ def gen_users(
         """, logs_data)
 
     print(
-        f"Đã nạp {len(admin_ids)} admins, {len(user_ids)} users, "
-        f"{len(addr_data)} addresses và {len(logs_data)} admin_logs."
+        f"Đã nạp {len(admin_ids)} admins, {len(user_rows)} users "
+        f"({len(user_ids)} active), {len(addr_data)} addresses và {len(logs_data)} admin_logs."
     )
     return {"admin_ids": admin_ids, "user_ids": user_ids}
