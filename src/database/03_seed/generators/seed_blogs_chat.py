@@ -76,7 +76,7 @@ CHAT_SCENARIOS = [
     ],
     [
         ("user", "Đơn hàng của mình đặt hôm qua thì khoảng bao lâu nhận được vậy ạ?"),
-        ("bot", "Chào bạn! Đơn hàng nội thành Hà Nội/TP.HCM thường giao trong 1–2 ngày, các tỉnh thành khác từ 2–4 ngày làm việc kể từ khi xác nhận đơn ạ."),
+        ("bot", "Chào bạn! Đơn hàng nội thành Hà Nội/TP.HCM thường giao trong 1-2 ngày, các tỉnh thành khác từ 2-4 ngày làm việc kể từ khi xác nhận đơn ạ."),
         ("user", "Shop có hỗ trợ đổi size nếu mặc không vừa không?"),
         ("bot", "Dạ có ạ! Shop hỗ trợ đổi size hoặc hoàn hàng trong vòng 7 ngày kể từ khi nhận hàng với sản phẩm còn nguyên tem mác và chưa qua sử dụng."),
     ],
@@ -93,7 +93,7 @@ CHAT_SCENARIOS = [
 ]
 
 
-def seed_blogs_chat(
+def gen_blogs_chat(
     cur,
     user_ids: list[int] | None = None,
     admin_ids: list[int] | None = None,
@@ -101,7 +101,7 @@ def seed_blogs_chat(
     num_chat_sessions: int = 15,
 ) -> dict:
     if user_ids is None or admin_ids is None:
-        cur.execute("SELECT user_id, role FROM users")
+        cur.execute("SELECT user_id, role FROM users WHERE is_active = TRUE")
         all_users = cur.fetchall()
         user_ids = [uid for uid, role in all_users if role == "user"]
         admin_ids = [uid for uid, role in all_users if role == "admin"]
@@ -151,11 +151,13 @@ def seed_blogs_chat(
         for _ in range(n_comments):
             commenter_id = random.choice(all_account_ids)
             c_time = random_after(b_created, min_hours=1, max_hours=240)
+            c_status = "hidden" if random.random() < 0.08 else "visible"
             root_comment_rows.append((
                 blog_id,
                 commenter_id,
                 None,
                 random.choice(ROOT_COMMENTS),
+                c_status,
                 c_time,
             ))
             root_comment_meta.append((blog_id, c_time))
@@ -163,7 +165,7 @@ def seed_blogs_chat(
     inserted_root_ids = []
     if root_comment_rows:
         sql_comments = """
-            INSERT INTO blog_comments (blog_id, user_id, parent_id, content, created_at)
+            INSERT INTO blog_comments (blog_id, user_id, parent_id, content, status, created_at)
             VALUES %s
             RETURNING comment_id
         """
@@ -180,13 +182,14 @@ def seed_blogs_chat(
                 replier_id,
                 root_id,
                 random.choice(REPLY_COMMENTS),
+                "visible",
                 r_time,
             ))
 
     if reply_rows:
         batch_insert(
             cur,
-            "INSERT INTO blog_comments (blog_id, user_id, parent_id, content, created_at) VALUES %s",
+            "INSERT INTO blog_comments (blog_id, user_id, parent_id, content, status, created_at) VALUES %s",
             reply_rows,
             batch_size=2000,
         )
@@ -233,8 +236,7 @@ def seed_blogs_chat(
         inserted_session_ids = [r[0] for r in batch_insert_returning(cur, sql_sessions, sessions_rows)]
 
     messages_rows = []
-    for sess_id, s_start in zip(inserted_session_ids, selected_scripts):
-        script = random.choice(CHAT_SCENARIOS)
+    for sess_id, (script, s_start) in zip(inserted_session_ids, selected_scripts):
         curr_time = s_start
         for role, text in script:
             curr_time = min(
@@ -242,7 +244,7 @@ def seed_blogs_chat(
                 now_utc - timedelta(seconds=5),
             )
             messages_rows.append((sess_id, role, text, curr_time))
-
+            
     if messages_rows:
         batch_insert(
             cur,
@@ -268,7 +270,7 @@ if __name__ == "__main__":
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            seed_blogs_chat(cur)
+            gen_blogs_chat(cur)
         conn.commit()
     except Exception:
         conn.rollback()
