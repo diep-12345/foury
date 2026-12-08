@@ -6,11 +6,12 @@ from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
 # Đường dẫn đến thư mục C:\Users\ADMIN
-BASE_DIR = Path(__file__).resolve().parents[4]
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 # Đọc file .env nằm bên ngoài fashion_ecommerce
 ENV_PATH = BASE_DIR / ".env"
 load_dotenv(dotenv_path=ENV_PATH, override=True)
+
 
 DATABASE_URL = URL.create(
     drivername="postgresql+psycopg",
