@@ -1,0 +1,41 @@
+
+import asyncio
+import os
+
+from dotenv import load_dotenv
+
+# Nạp file .env trong thư mục src/backend
+load_dotenv()
+
+from app.core.email import send_verification_email
+
+
+async def main():
+    keys = [
+        "MAIL_USERNAME",
+        "MAIL_PASSWORD",
+        "MAIL_FROM",
+        "MAIL_SERVER",
+        "MAIL_PORT"
+    ]
+
+    print("Kiểm tra cấu hình:")
+    for key in keys:
+        value = os.getenv(key)
+        print(f"{key}: {'Đã có' if value else 'CHƯA CÓ'}")
+
+    recipient = os.getenv("MAIL_USERNAME")
+
+    try:
+        await send_verification_email(
+            recipient=recipient,
+            verification_url="http://localhost:5173/verify-email?token=test123"
+        )
+        print("Gui email thanh cong!")
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+
+
+asyncio.run(main())

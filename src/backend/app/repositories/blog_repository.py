@@ -1,0 +1,263 @@
+
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.exc import IntegrityError
+
+from app.models.blog import Blog
+from app.models.blog_comment import BlogComment
+from app.models.blog_like import BlogLike
+
+
+# =========================
+# BLOG
+# =========================
+
+def get_blog_by_id(db: Session, blog_id: int):
+    return (
+        db.query(Blog)
+        .options(joinedload(Blog.user))
+        .filter(Blog.blog_id == blog_id)
+        .first()
+    )
+
+
+def get_blogs(
+    db: Session,
+    keyword: str | None = None,
+    author_id: int | None = None,
+    page: int = 1,
+    limit: int = 10
+):
+    query = (
+        db.query(Blog)
+        .options(joinedload(Blog.user))
+        .filter(Blog.status == "published")
+    )
+
+    if keyword:
+        search = f"%{keyword.strip()}%"
+        query = query.filter(
+            or_(
+                Blog.title.ilike(search),
+                Blog.content.ilike(search)
+            )
+        )
+
+    if author_id is not None:
+        query = query.filter(Blog.user_id == author_id)
+
+    total = query.count()
+
+    items = (
+        query
+        .order_by(Blog.created_at.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
+
+    return items, total
+
+
+def create_blog(
+    db: Session,
+    user_id: int,
+    title: str,
+    content: str,
+    thumbnail_url: str | None
+):
+    blog = Blog(
+        user_id=user_id,
+        title=title,
+        content=content,
+        thumbnail_url=thumbnail_url,
+        status="published"
+    )
+
+    try:
+        db.add(blog)
+        db.commit()
+        db.refresh(blog)
+        return get_blog_by_id(db, blog.blog_id)
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_blog(db: Session, blog: Blog, data: dict):
+    try:
+        for key, value in data.items():
+            setattr(blog, key, value)
+
+        db.commit()
+        db.refresh(blog)
+
+        return get_blog_by_id(db, blog.blog_id)
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def hide_blog(db: Session, blog: Blog):
+    try:
+        blog.status = "hidden"
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+# =========================
+# BLOG LIKES
+# =========================
+
+def get_blog_like(db: Session, blog_id: int, user_id: int):
+    return (
+        db.query(BlogLike)
+        .filter(
+            BlogLike.blog_id == blog_id,
+            BlogLike.user_id == user_id
+        )
+        .first()
+    )
+
+
+def add_blog_like(db: Session, blog_id: int, user_id: int):
+    if get_blog_like(db, blog_id, user_id):
+        return False
+
+    like = BlogLike(
+        blog_id=blog_id,
+        user_id=user_id
+    )
+
+    try:
+        db.add(like)
+        db.commit()
+        return True
+
+    except IntegrityError:
+        db.rollback()
+        return False
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def remove_blog_like(db: Session, blog_id: int, user_id: int):
+    like = get_blog_like(db, blog_id, user_id)
+
+    if like is None:
+        return False
+
+    try:
+        db.delete(like)
+        db.commit()
+        return True
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def count_blog_likes(db: Session, blog_id: int):
+    return (
+        db.query(func.count(BlogLike.like_id))
+        .filter(BlogLike.blog_id == blog_id)
+        .scalar()
+    ) or 0
+
+
+# =========================
+# BLOG COMMENTS
+# =========================
+
+def get_comment_by_id(db: Session, comment_id: int):
+    return (
+        db.query(BlogComment)
+        .options(joinedload(BlogComment.user))
+        .filter(BlogComment.comment_id == comment_id)
+        .first()
+    )
+
+
+def get_blog_comments(
+    db: Session,
+    blog_id: int,
+    page: int = 1,
+    limit: int = 10
+):
+    query = (
+        db.query(BlogComment)
+        .options(joinedload(BlogComment.user))
+        .filter(BlogComment.blog_id == blog_id)
+    )
+
+    total = query.count()
+
+    items = (
+        query
+        .order_by(BlogComment.created_at.asc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
+
+    return items, total
+
+
+def create_blog_comment(
+    db: Session,
+    blog_id: int,
+    user_id: int,
+    content: str,
+    parent_id: int | None = None
+):
+    comment = BlogComment(
+        blog_id=blog_id,
+        user_id=user_id,
+        content=content,
+        parent_id=parent_id
+    )
+
+    try:
+        db.add(comment)
+        db.commit()
+        db.refresh(comment)
+
+        return get_comment_by_id(db, comment.comment_id)
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_blog_comment(
+    db: Session,
+    comment: BlogComment,
+    content: str
+):
+    try:
+        comment.content = content
+        db.commit()
+        db.refresh(comment)
+
+        return get_comment_by_id(db, comment.comment_id)
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def delete_blog_comment(db: Session, comment: BlogComment):
+    try:
+        db.delete(comment)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
