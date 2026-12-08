@@ -1,0 +1,32 @@
+/* Thiết lập font chữ, bảng màu và kiểu dáng nền tảng của Soléa */
+:root {
+  font-family: Inter, Arial, sans-serif;
+  color: #563b32;
+  background: #fffaf8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --solea-bg: #fffaf8;
+  --solea-50: #f7eeeb;
+  --solea-100: #f2e3de;
+  --solea-200: #ead7d0;
+  --solea-300: #bd7887;
+  --solea-400: #a96374;
+  --solea-500: #654a42;
+  --solea-brown: #563b32;
+  --solea-text: #765e55;
+  --solea-muted: #9a837a;
+  --solea-rose: #b47783;
+  --solea-hero: #f5e7e2;
+  --solea-border: #ead7d0;
+  font-optical-sizing: auto;
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--solea-bg); }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, .brand, .footer-logo { font-family: Georgia, 'Times New Roman', serif; }
+::selection { background: #ead7d0; color: #563b32; }
