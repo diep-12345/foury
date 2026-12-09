@@ -1,61 +1,38 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import AdminLayout from '../components/admin/layout/AdminLayout.jsx'
-import Dashboard from '../pages/admin/Dashboard.jsx'
-import Products from '../pages/admin/Products.jsx'
-import Users from '../pages/admin/Users.jsx'
-import Categories from '../pages/admin/Categories.jsx'
-import BackendNotice from '../pages/admin/BackendNotice.jsx'
-import { getProducts } from '../services/admin/productService.js'
-import { getAdminUsers } from '../services/admin/userService.js'
+import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext.jsx'
+import AdminLayout from '../components/admin/layout/AdminLayout.jsx'
+import AdminDashboard from '../pages/admin/AdminDashboard.jsx'
+import AdminProducts from '../pages/admin/AdminProducts.jsx'
+import AdminUsers from '../pages/admin/AdminUsers.jsx'
+import AdminCategories from '../pages/admin/AdminCategories.jsx'
+import AdminNotice from '../pages/admin/AdminNotice.jsx'
 import '../styles/admin.css'
 
-const pageTitles = {
-  dashboard: 'Tổng quan', products: 'Sản phẩm', categories: 'Danh mục', users: 'Người dùng',
-  orders: 'Đơn hàng', vouchers: 'Mã giảm giá', blog: 'Bài viết', reviews: 'Đánh giá', settings: 'Cài đặt',
+const pages = {
+  dashboard: { title: 'Tổng quan' }, products: { title: 'Sản phẩm' }, categories: { title: 'Danh mục' },
+  users: { title: 'Người dùng' }, orders: { title: 'Đơn hàng' }, vouchers: { title: 'Mã giảm giá' },
+  blog: { title: 'Bài viết' }, reviews: { title: 'Đánh giá' }, settings: { title: 'Cài đặt' },
 }
 
 export default function AdminRoutes() {
-  const { user, isAdmin, logout } = useAuth()
+  const { user, isAdmin, logout, loading } = useAuth()
   const [activePage, setActivePage] = useState('dashboard')
-  const [products, setProducts] = useState([])
-  const [users, setUsers] = useState([])
-  const [dashboardError, setDashboardError] = useState('')
+  async function handleLogout() { await logout(); window.location.assign('/') }
 
-  useEffect(() => {
-    if (!isAdmin) return
-    Promise.all([getProducts(), getAdminUsers({ skip: 0, limit: 100 })])
-      .then(([productRows, userRows]) => { setProducts(productRows); setUsers(userRows) })
-      .catch((error) => setDashboardError(error.message || 'Không tải được dữ liệu tổng quan.'))
-  }, [isAdmin])
-
-  const lowStockProducts = useMemo(() => products.filter((product) =>
-    (product.variants || []).reduce((sum, variant) => sum + Number(variant.stock_quantity || 0), 0) <= 5
-  ), [products])
-
-  const stats = [
-    { title: 'Người dùng', value: users.length, change: 'Dữ liệu Backend', description: 'Tài khoản được tải từ API quản trị' },
-    { title: 'Sản phẩm', value: products.length, change: 'Dữ liệu Backend', description: 'Sản phẩm trong hệ thống' },
-    { title: 'Sắp hết hàng', value: lowStockProducts.length, change: 'Cần kiểm tra', description: 'Tồn kho không quá 5 sản phẩm' },
-  ]
-
-  async function handleLogout() {
-    await logout()
-    window.location.assign('/')
-  }
-
-  if (!isAdmin) return <main className="page-container"><div className="empty-state"><h2>Bạn không có quyền truy cập</h2><p>Vui lòng đăng nhập bằng tài khoản quản trị viên.</p></div></main>
+  if (loading) return <main className="admin-access-state"><div className="admin-loading-mark">S</div><p>Đang kiểm tra quyền truy cập...</p></main>
+  if (!isAdmin) return <main className="admin-access-state"><div className="admin-access-card"><span>!</span><h2>Bạn không có quyền truy cập</h2><p>Khu vực quản trị chỉ dành cho tài khoản có vai trò Admin.</p><button className="admin-primary-button" onClick={() => window.location.assign('/')}>Quay lại cửa hàng</button></div></main>
 
   let page
-  if (activePage === 'dashboard') page = <>{dashboardError && <div className="admin-alert admin-alert-error">{dashboardError}</div>}<Dashboard stats={stats} lowStockProducts={lowStockProducts} /></>
-  else if (activePage === 'products') page = <Products />
-  else if (activePage === 'categories') page = <Categories />
-  else if (activePage === 'users') page = <Users />
-  else if (activePage === 'orders') page = <BackendNotice title="Quản lý đơn hàng" message="Backend hiện chỉ có GET /orders/my để xem đơn của tài khoản đang đăng nhập; chưa có API Admin lấy toàn bộ đơn hàng và cập nhật trạng thái. Không hiển thị dữ liệu mẫu để tránh nhầm với dữ liệu thật." />
-  else if (activePage === 'vouchers') page = <BackendNotice title="Quản lý mã giảm giá" message="Chưa tìm thấy router/API voucher trong Backend hiện tại. Cần thống nhất schema và endpoint với thành viên Backend trước khi tích hợp." />
-  else if (activePage === 'blog') page = <BackendNotice title="Quản lý bài viết" message="Backend có API bài viết nhưng hiện xác thực theo người dùng đăng nhập, chưa thấy cơ chế phân quyền Admin riêng. Cần xác nhận quyền sở hữu và chính sách quản trị trước khi bật thao tác CRUD." />
-  else if (activePage === 'reviews') page = <BackendNotice title="Quản lý đánh giá" message="API hiện tại chỉ cho người dùng xem đánh giá theo sản phẩm và sửa/xóa đánh giá của chính họ. Chưa có API Admin để kiểm duyệt toàn bộ đánh giá." />
-  else page = <BackendNotice title="Cài đặt" message="Chưa có API cài đặt cửa hàng trong Backend hiện tại." />
-
-  return <AdminLayout activePage={activePage} onNavigate={setActivePage} pageTitle={pageTitles[activePage]} onLogout={handleLogout} user={user}>{page}</AdminLayout>
+  switch (activePage) {
+    case 'dashboard': page = <AdminDashboard onNavigate={setActivePage} />; break
+    case 'products': page = <AdminProducts />; break
+    case 'categories': page = <AdminCategories />; break
+    case 'users': page = <AdminUsers />; break
+    case 'orders': page = <AdminNotice title="Quản lý đơn hàng" description="Backend hiện cung cấp API xem đơn hàng của tài khoản đang đăng nhập, chưa có API Admin để xem toàn bộ đơn hàng và cập nhật trạng thái." endpoints={['GET /orders/my', 'GET /orders/{order_id}', 'POST /orders/{order_id}/cancel']} />; break
+    case 'vouchers': page = <AdminNotice title="Mã giảm giá" description="Backend hiện chưa có router và API quản lý mã giảm giá. Giao diện thao tác sẽ được triển khai sau khi thống nhất schema và nghiệp vụ với Backend." />; break
+    case 'blog': page = <AdminNotice title="Quản lý bài viết" description="Backend có API bài viết gắn với tài khoản người dùng đăng nhập, nhưng chưa có cơ chế quản trị nội dung dành riêng cho Admin. Chưa bật thao tác chỉnh sửa hoặc xóa nội dung của người khác." endpoints={['GET /blogs', 'POST /blogs', 'PATCH /blogs/{blog_id}', 'DELETE /blogs/{blog_id}']} />; break
+    case 'reviews': page = <AdminNotice title="Quản lý đánh giá" description="Backend hiện cho phép xem đánh giá theo sản phẩm và người dùng tự quản lý đánh giá của mình. Chưa có API Admin để kiểm duyệt toàn bộ đánh giá." endpoints={['GET /products/{product_id}/reviews', 'PATCH /reviews/{review_id}', 'DELETE /reviews/{review_id}']} />; break
+    default: page = <AdminNotice title="Cài đặt hệ thống" description="Backend hiện chưa cung cấp API cấu hình cửa hàng. Các thiết lập sẽ được bổ sung khi có yêu cầu nghiệp vụ và API tương ứng." />
+  }
+  return <AdminLayout activePage={activePage} onNavigate={setActivePage} pageTitle={pages[activePage].title} onLogout={handleLogout} user={user}>{page}</AdminLayout>
 }
