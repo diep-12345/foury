@@ -1,4 +1,4 @@
-
+from typing import Literal
 from datetime import datetime
 from decimal import Decimal
 
@@ -116,3 +116,19 @@ class OrderCancelResponse(BaseModel):
 
 class OrderStatusHistoryListResponse(BaseModel):
     items: list[OrderStatusHistoryResponse]
+
+class OrderAdminStatusUpdate(BaseModel):
+    status: Literal[
+        "pending",
+        "confirmed",
+        "shipping",
+        "delivered",
+        "cancelled",
+        "returned"
+    ]
+    note: str | None = Field(default=None, max_length=500)
+
+
+class OrderAdminStatusResponse(BaseModel):
+    order_id: int
+    status: str

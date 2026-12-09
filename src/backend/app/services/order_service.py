@@ -408,3 +408,100 @@ def get_order_history(
     return {
         "items": repo.get_order_status_history(db, order_id)
     }
+
+def admin_update_order_status(
+    db: Session,
+    order_id: int,
+    new_status: str,
+    admin_id: int,
+    note: str | None = None
+):
+    allowed_transitions = {
+        "pending": {"confirmed", "cancelled"},
+        "confirmed": {"shipping", "cancelled"},
+        "shipping": {"delivered"},
+        "delivered": {"returned"},
+        "cancelled": set(),
+        "returned": set()
+    }
+
+    try:
+        # 1. Lấy và khóa đơn hàng
+        order = repo.get_order_by_id(
+            db,
+            order_id,
+            lock=True
+        )
+
+        if not order:
+            raise HTTPException(
+                status_code=404,
+                detail="Không tìm thấy đơn hàng"
+            )
+
+        old_status = order.status
+
+        # 2. Kiểm tra trạng thái mới
+        if new_status not in VALID_ORDER_STATUSES:
+            raise HTTPException(
+                status_code=422,
+                detail="Trạng thái đơn hàng không hợp lệ"
+            )
+
+        if new_status == old_status:
+            raise HTTPException(
+                status_code=409,
+                detail="Đơn hàng đang ở trạng thái này"
+            )
+
+        if new_status not in allowed_transitions.get(old_status, set()):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Không thể chuyển đơn hàng từ "
+                    f"'{old_status}' sang '{new_status}'"
+                )
+            )
+
+        # 3. Nếu Admin hủy đơn, hoàn lại tồn kho
+        if new_status == "cancelled":
+            from app.models.product_variant import ProductVariant
+
+            for item in order.items:
+                if item.variant_id is None:
+                    continue
+
+                variant = db.get(
+                    ProductVariant,
+                    item.variant_id,
+                    with_for_update=True
+                )
+
+                if variant:
+                    variant.stock_quantity += item.quantity
+
+        # 4. Cập nhật trạng thái
+        order.status = new_status
+
+        # 5. Ghi lịch sử
+        repo.create_status_history(
+            db=db,
+            order_id=order.order_id,
+            old_status=old_status,
+            new_status=new_status,
+            changed_by=admin_id,
+            note=note
+        )
+
+        # 6. Commit transaction
+        db.commit()
+        db.refresh(order)
+
+        return {
+            "order_id": order.order_id,
+            "status": order.status
+        }
+
+    except Exception:
+        db.rollback()
+        raise
