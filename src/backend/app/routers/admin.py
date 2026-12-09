@@ -1,11 +1,12 @@
-
+from datetime import datetime
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.core.security import require_admin
 from app.schemas.user import UserResponse, UserRoleUpdate
-
+from app.schemas.admin_log import AdminLogListResponse
+from app.services.admin_service import get_admin_logs
 from app.services.admin_service import (
     get_users,
     change_user_role
@@ -62,4 +63,25 @@ def update_order_status_api(
         new_status=data.status,
         admin_id=current_admin.user_id,
         note=data.note
+    )
+
+@router.get("/logs", response_model=AdminLogListResponse)
+def get_admin_logs_api(
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    actor_id: int | None = Query(default=None, gt=0),
+    action: str | None = Query(default=None, max_length=100),
+    date_from: datetime | None = Query(default=None, alias="from"),
+    date_to: datetime | None = Query(default=None, alias="to"),
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    return get_admin_logs(
+        db=db,
+        page=page,
+        limit=limit,
+        actor_id=actor_id,
+        action=action,
+        date_from=date_from,
+        date_to=date_to
     )
