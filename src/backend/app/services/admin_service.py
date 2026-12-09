@@ -1,7 +1,7 @@
-
+from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
-
+from app.repositories import admin_log_repository
 from app.repositories.user_repository import (
     get_all_users,
     get_user_by_id,
@@ -45,3 +45,35 @@ def change_user_role(
             )
 
     return update_user_role(db, user_id, role)
+
+def get_admin_logs(
+    db: Session,
+    page: int = 1,
+    limit: int = 20,
+    actor_id: int | None = None,
+    action: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None
+):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(
+            status_code=422,
+            detail="Thời gian bắt đầu không được lớn hơn thời gian kết thúc"
+        )
+
+    items, total = admin_log_repository.get_admin_logs(
+        db=db,
+        page=page,
+        limit=limit,
+        actor_id=actor_id,
+        action=action,
+        date_from=date_from,
+        date_to=date_to
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "limit": limit
+    }
