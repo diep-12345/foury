@@ -21,6 +21,10 @@ from app.models.blog_like import BlogLike
 from app.models.chat_session import ChatSession
 from app.models.chat_message import ChatMessage
 from app.models.order_status_history import OrderStatusHistory
+from app.models.return_item import ReturnItem
+from app.models.return_image import ReturnImage
+from app.models.return_status_history import ReturnStatusHistory
+from app.models.refund import Refund
 
 __all__ = [
     "User",
@@ -44,5 +48,9 @@ __all__ = [
     "BlogLike",
     "ChatSession",
     "ChatMessage",
-    "OrderStatusHistory"
+    "OrderStatusHistory",
+    "ReturnItem",
+    "ReturnImage",
+    "ReturnStatusHistory",
+    "Refund"
 ]
