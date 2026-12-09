@@ -59,7 +59,7 @@ export function CartProvider({ children }) {
                         const cart = await getCart()
                         setItems(mapRemoteCart(cart))
                         setSubtotal(Number(cart?.subtotal || 0))
-                    } catch { }
+                    } catch {}
                 }
             } finally {
                 if (active) setLoading(false)

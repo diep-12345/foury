@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
 import { getProducts } from '../../services/productService.js'
 import ProductCard from '../../components/shop/ProductCard.jsx'
+import ProductSearch from '../../components/shop/ProductSearch.jsx'
+import ProductFilter from '../../components/shop/ProductFilter.jsx'
 
 function extractProducts(response) {
     if (Array.isArray(response)) {

@@ -11,6 +11,11 @@ import Profile from '../pages/shop/Profile.jsx'
 import Blogs from '../pages/shop/Blogs.jsx'
 import BlogDetail from '../pages/shop/BlogDetail.jsx'
 import Checkout from '../pages/shop/Checkout.jsx'
+import Addresses from '../pages/shop/Addresses.jsx'
+import Orders from '../pages/shop/Orders.jsx'
+import OrderDetail from '../pages/shop/OrderDetail.jsx'
+import Returns from '../pages/shop/Returns.jsx'
+import Favorites from '../pages/shop/Favorites.jsx'
 
 import AdminRoutes from './AdminRoutes'
 
@@ -21,6 +26,7 @@ export default function App() {
   const [page, setPage] = useState('home')
   const [productId, setProductId] = useState(null)
   const [blogId, setBlogId] = useState(null)
+  const [orderId, setOrderId] = useState(null)
 
   const [storeFilters, setStoreFilters] = useState({})
 
@@ -125,7 +131,17 @@ export default function App() {
       />
     )
   } else if (page === 'profile' && user) {
-    content = <Profile />
+    content = <Profile onNavigate={navigate} />
+  } else if (page === 'addresses') {
+    content = <Addresses onBack={() => navigate('profile')} />
+  } else if (page === 'orders') {
+    content = <Orders onBack={() => navigate('profile')} onOpenOrder={(id) => { setOrderId(id); setPage('order-detail') }} />
+  } else if (page === 'order-detail' && orderId) {
+    content = <OrderDetail orderId={orderId} onBack={() => navigate('orders')} />
+  } else if (page === 'returns') {
+    content = <Returns onBack={() => navigate('profile')} />
+  } else if (page === 'favorites') {
+    content = <Favorites onSelectProduct={openProduct} />
   } else if (page === 'admin' && isAdmin) {
     content = <AdminRoutes />
   } else if (page === 'blog-detail' && blogId) {
