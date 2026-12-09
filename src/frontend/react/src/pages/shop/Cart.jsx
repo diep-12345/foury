@@ -14,7 +14,6 @@ function Cart({
         phone: '',
         address: '',
         note: '',
-        paymentMethod: 'COD',
     })
 
     const total = items.reduce(
@@ -41,7 +40,7 @@ function Cart({
             items: items.map((item) => ({ ...item })),
             total,
             customer: { ...customer },
-            paymentMethod: customer.paymentMethod,
+            paymentMethod: 'COD',
             status: 'Đang xử lý',
             createdAt: new Date().toISOString(),
         }
@@ -66,8 +65,11 @@ function Cart({
                             className="text-xl font-bold text-[#563b32]"
                             style={{ fontFamily: 'Georgia, serif' }}
                         >
-                            {checkoutOpen ? 'Thông tin thanh toán' : 'Giỏ hàng của bạn'}
+                            {checkoutOpen
+                                ? 'Thông tin thanh toán'
+                                : 'Giỏ hàng của bạn'}
                         </h2>
+
                         <p className="text-xs text-gray-400 mt-1">
                             {checkoutOpen
                                 ? 'Điền thông tin nhận hàng của bạn'
@@ -89,12 +91,15 @@ function Cart({
                             {items.length === 0 ? (
                                 <div className="text-center py-20">
                                     <i className="fa-solid fa-bag-shopping text-4xl text-[#d6b4b4] mb-4" />
+
                                     <p className="text-sm font-semibold text-[#563b32]">
                                         Giỏ hàng đang trống
                                     </p>
+
                                     <p className="text-xs text-gray-400 mt-2">
                                         Hãy khám phá và chọn những món đồ yêu thích nhé!
                                     </p>
+
                                     <button
                                         onClick={onClose}
                                         className="mt-5 px-5 py-2.5 rounded-xl bg-[#bd7887] text-white text-xs font-bold"
@@ -165,6 +170,7 @@ function Cart({
                                     <span className="text-sm text-gray-500">
                                         Tổng thanh toán
                                     </span>
+
                                     <span className="text-lg font-bold text-[#a96374]">
                                         {formatPrice(total)}
                                     </span>
@@ -186,6 +192,7 @@ function Cart({
                                 <label className="block text-xs font-semibold text-[#563b32] mb-2">
                                     Họ và tên người nhận *
                                 </label>
+
                                 <input
                                     name="name"
                                     value={customer.name}
@@ -200,14 +207,15 @@ function Cart({
                                 <label className="block text-xs font-semibold text-[#563b32] mb-2">
                                     Số điện thoại *
                                 </label>
+
                                 <input
                                     name="phone"
                                     type="tel"
                                     value={customer.phone}
                                     onChange={handleChange}
                                     required
-                                    pattern="[0-9]{10,11}"
-                                    title="Số điện thoại phải gồm 10 hoặc 11 chữ số"
+                                    pattern="[0-9]{10}"
+                                    title="Số điện thoại phải gồm 10 chữ số"
                                     placeholder="Nhập số điện thoại"
                                     className="w-full border border-[#ead7d0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#bd7887]"
                                 />
@@ -217,6 +225,7 @@ function Cart({
                                 <label className="block text-xs font-semibold text-[#563b32] mb-2">
                                     Địa chỉ nhận hàng *
                                 </label>
+
                                 <textarea
                                     name="address"
                                     value={customer.address}
@@ -232,6 +241,7 @@ function Cart({
                                 <label className="block text-xs font-semibold text-[#563b32] mb-2">
                                     Ghi chú đơn hàng
                                 </label>
+
                                 <textarea
                                     name="note"
                                     value={customer.note}
@@ -247,34 +257,17 @@ function Cart({
                                     Phương thức thanh toán
                                 </label>
 
-                                <div className="space-y-2">
-                                    <label className="flex items-center gap-3 p-3 rounded-xl border border-[#ead7d0] cursor-pointer">
-                                        <input
-                                            type="radio"
-                                            name="paymentMethod"
-                                            value="COD"
-                                            checked={customer.paymentMethod === 'COD'}
-                                            onChange={handleChange}
-                                            className="accent-[#bd7887]"
-                                        />
-                                        <span className="text-sm text-[#563b32]">
-                                            Thanh toán khi nhận hàng (COD)
-                                        </span>
-                                    </label>
+                                <div className="flex items-center gap-3 p-3 rounded-xl border border-[#ead7d0]">
+                                    <input
+                                        type="radio"
+                                        checked
+                                        readOnly
+                                        className="accent-[#bd7887]"
+                                    />
 
-                                    <label className="flex items-center gap-3 p-3 rounded-xl border border-[#ead7d0] cursor-pointer">
-                                        <input
-                                            type="radio"
-                                            name="paymentMethod"
-                                            value="Bank Transfer"
-                                            checked={customer.paymentMethod === 'Bank Transfer'}
-                                            onChange={handleChange}
-                                            className="accent-[#bd7887]"
-                                        />
-                                        <span className="text-sm text-[#563b32]">
-                                            Chuyển khoản ngân hàng
-                                        </span>
-                                    </label>
+                                    <span className="text-sm text-[#563b32]">
+                                        Thanh toán khi nhận hàng (COD)
+                                    </span>
                                 </div>
                             </div>
 
@@ -283,15 +276,12 @@ function Cart({
                                     <span className="text-sm text-[#765e55]">
                                         Tổng thanh toán
                                     </span>
+
                                     <span className="text-lg font-bold text-[#a96374]">
                                         {formatPrice(total)}
                                     </span>
                                 </div>
                             </div>
-
-                            <p className="text-[11px] text-gray-400">
-                                Đây là quy trình đặt hàng mô phỏng. Thanh toán trực tuyến chưa được kết nối.
-                            </p>
                         </div>
 
                         <div className="border-t border-[#ead7d0] pt-4 space-y-3">

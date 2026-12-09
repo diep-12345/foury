@@ -197,7 +197,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 </div>
 
                 <section className="detail-info">
-                    <p className="section-eyebrow">SOLEÁ COLLECTION</p>
+                    <p className="section-eyebrow">SOLÉA COLLECTION</p>
                     <h1>{product.name}</h1>
 
                     <div className="detail-price">
