@@ -1,7 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from app.repositories import admin_log_repository
+from app.repositories import admin_dashboard_repository
 from app.repositories.user_repository import (
     get_all_users,
     get_user_by_id,
@@ -77,3 +78,20 @@ def get_admin_logs(
         "page": page,
         "limit": limit
     }
+
+def get_admin_dashboard(
+    db: Session,
+    date_from: date | None = None,
+    date_to: date | None = None
+):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(
+            status_code=422,
+            detail="Ngày bắt đầu không được lớn hơn ngày kết thúc"
+        )
+
+    return admin_dashboard_repository.get_admin_dashboard(
+        db=db,
+        date_from=date_from,
+        date_to=date_to
+    )
