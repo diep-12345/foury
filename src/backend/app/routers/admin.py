@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime,date
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -7,6 +7,8 @@ from app.core.security import require_admin
 from app.schemas.user import UserResponse, UserRoleUpdate
 from app.schemas.admin_log import AdminLogListResponse
 from app.services.admin_service import get_admin_logs
+from app.schemas.admin_dashboard import AdminDashboardResponse
+from app.services.admin_service import get_admin_dashboard
 from app.services.admin_service import (
     get_users,
     change_user_role
@@ -82,6 +84,22 @@ def get_admin_logs_api(
         limit=limit,
         actor_id=actor_id,
         action=action,
+        date_from=date_from,
+        date_to=date_to
+    )
+
+@router.get(
+    "/dashboard",
+    response_model=AdminDashboardResponse
+)
+def get_admin_dashboard_api(
+    date_from: date | None = Query(default=None, alias="from"),
+    date_to: date | None = Query(default=None, alias="to"),
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    return get_admin_dashboard(
+        db=db,
         date_from=date_from,
         date_to=date_to
     )
