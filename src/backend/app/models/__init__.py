@@ -25,7 +25,7 @@ from app.models.return_item import ReturnItem
 from app.models.return_image import ReturnImage
 from app.models.return_status_history import ReturnStatusHistory
 from app.models.refund import Refund
-
+from app.models.password_reset_token import PasswordResetToken
 __all__ = [
     "User",
     "RevokedToken",
@@ -52,5 +52,6 @@ __all__ = [
     "ReturnItem",
     "ReturnImage",
     "ReturnStatusHistory",
-    "Refund"
+    "Refund",
+    "PasswordResetToken"
 ]
