@@ -1,11 +1,13 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { getProductDetail } from '../../services/productService.js'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 import { useCart } from '../../contexts/CartContext.jsx'
 import { useFavorites } from '../../contexts/FavoritesContext.jsx'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import ReviewList from '../../components/shop/ReviewList.jsx'
 import SizeRecommender from '../../components/shop/SizeRecommender.jsx'
+import { addCartItem } from '../../services/cartService.js'
 
 function extractProduct(response) {
     return (
@@ -110,24 +112,28 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
         setNotice('')
     }
 
-    function addToCart() {
-        if (variants.length > 0 && !variant) {
-            setNotice('Vui lòng chọn màu sắc và kích thước.')
+    async function addToCart() {
+        if (!variant) {
+            setNotice('Sản phẩm chưa có phân loại hàng hợp lệ để thêm vào giỏ.')
             return
         }
 
-        if (variant && variant.stock_quantity <= 0) {
+        if (variant.stock_quantity <= 0) {
             setNotice('Sản phẩm hiện đã hết hàng.')
             return
         }
 
-        if (variant && variant.stock_quantity < quantity) {
+        if (variant.stock_quantity < quantity) {
             setNotice('Số lượng vượt quá tồn kho.')
             return
         }
 
-        addItem(product, variant || null, quantity)
-        setNotice('Đã thêm sản phẩm vào giỏ hàng.')
+        try {
+            await addItem(product, variant, quantity)
+            setNotice('Đã thêm sản phẩm vào giỏ hàng.')
+        } catch (err) {
+            setNotice(err.message || 'Không thể thêm sản phẩm vào giỏ hàng.')
+        }
     }
 
     if (loading) {
@@ -170,7 +176,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 <div className="detail-gallery">
                     <div className="detail-main-image">
                         {primaryImage ? (
-                            <img src={primaryImage} alt={product.name} />
+                            <img src={resolveMediaUrl(primaryImage)} alt={product.name} />
                         ) : (
                             <div className="image-placeholder">
                                 <i className="fa-solid fa-shirt" />
@@ -187,7 +193,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                                     onClick={() => setActiveImage(index)}
                                 >
                                     <img
-                                        src={image.image_url}
+                                        src={resolveMediaUrl(image.image_url)}
                                         alt={`${product.name} ${index + 1}`}
                                     />
                                 </button>
@@ -212,6 +218,9 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                     <p className="detail-description">
                         {product.description ||
                             'Một thiết kế tinh tế từ Soléa, dễ dàng kết hợp trong nhiều hoàn cảnh.'}
+                    </p>
+                    <p className="detail-material">
+                        Chất liệu: {product.material || 'Backend/Database chưa cung cấp thuộc tính chất liệu.'}
                     </p>
 
                     {colors.length > 0 && (

@@ -55,6 +55,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+    const [newsletterNotice, setNewsletterNotice] = useState('')
     useEffect(() => {
         let active = true
 
@@ -102,16 +103,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
         }
     }, [])
 
-    const fallbackCategories = [
-        { name: 'Váy', category_id: '' },
-        { name: 'Áo', category_id: '' },
-        { name: 'Quần', category_id: '' },
-        { name: 'Phụ kiện', category_id: '' },
-    ]
-
-    const displayedCategories = categories.length
-        ? categories
-        : fallbackCategories
+    const displayedCategories = categories
 
     return (
         <main>
@@ -274,7 +266,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 <form
                     onSubmit={(event) => {
                         event.preventDefault()
-                        alert('Cảm ơn bạn đã quan tâm đến Soléa!')
+                        setNewsletterNotice('Backend chưa có API đăng ký nhận bản tin.')
                     }}
                 >
                     <input
@@ -286,6 +278,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                         Đăng ký
                     </button>
                 </form>
+                {newsletterNotice && <p className="form-error">{newsletterNotice}</p>}
             </section>
         </main>
     )

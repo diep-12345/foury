@@ -1,71 +1,83 @@
-// API sản phẩm: danh sách, chi tiết, CRUD (admin), biến thể, ảnh
-import { get, post, patch, remove, upload } from './apiClient.js'
+
+import { get, post, patch, remove } from './apiClient.js'
 
 const BASE_URL = '/api/products'
 
-
-// Danh sách + tìm kiếm/lọc (public)
 export function getProducts(params = {}) {
-    return get(`/api/products`, {
+    return get(BASE_URL, {
         keyword: params.keyword,
         category_id: params.category_id,
         min_price: params.min_price,
         max_price: params.max_price,
         size: params.size,
         color: params.color,
-        sort: params.sort,
+        sort: params.sort || 'newest',
         page: params.page || 1,
         limit: params.limit || 12,
     })
 }
 
-// Chi tiết: product, variants, images, rating_summary (public)
 export function getProductDetail(productId) {
-    return get(`/api/products/${productId}`)
+  return get(`/api/products/${productId}`)
 }
 
-// Các hàm dưới đây cần quyền admin
 export function createProduct(data) {
-    return post(BASE_URL, {
-        name: data.name,
-        description: data.description,
-        category_id: Number(data.category_id),
-        price: Number(data.price),
-        images: data.images || [],
-        variants: data.variants || [],
-    })
+  return post('/api/products', {
+    name: data.name,
+    description: data.description,
+    category_id: Number(data.category_id),
+    base_price: Number(data.base_price),
+    sale_price: data.sale_price === '' || data.sale_price == null
+    ? null
+    : Number(data.sale_price),
+    images: data.images || [],
+    variants: (data.variants || []).map((variant) => ({
+      size: variant.size,
+      color: variant.color,
+      sku: variant.sku,
+      stock_quantity: Number(variant.stock_quantity || 0),
+    })),
+  })
 }
 
-// PATCH: chỉ gửi trường nào có giá trị, không ghi đè trường không gửi
 export function updateProduct(productId, data) {
     const body = {}
+
     if (data.name !== undefined) body.name = data.name
     if (data.description !== undefined) body.description = data.description
-    if (data.category_id !== undefined) body.category_id = Number(data.category_id)
-    if (data.price !== undefined) body.price = Number(data.price)
-    return patch(`/api/products/${productId}`, body)
+    if (data.category_id !== undefined) {
+        body.category_id = Number(data.category_id)
+    }
+    if (data.base_price !== undefined) {
+        body.base_price = Number(data.base_price)
+    }
+    if (data.sale_price !== undefined) {
+        body.sale_price = data.sale_price === ''
+            ? null
+            : Number(data.sale_price)
+    }
+    if (data.status !== undefined) body.status = data.status
+
+    return patch(`${BASE_URL}/${productId}`, body)
 }
 
-// Ẩn/ngừng bán (soft delete), trả 204
 export function deleteProduct(productId) {
-    return remove(`/api/products/${productId}`)
+    return remove(`${BASE_URL}/${productId}`)
 }
 
 export function createVariant(productId, data) {
-    return post(`/api/products/${productId}/variants`, {
+    return post(`${BASE_URL}/${productId}/variants`, {
         size: data.size,
         color: data.color,
         sku: data.sku,
-        stock: Number(data.stock),
+        stock_quantity: Number(data.stock_quantity ?? data.stock ?? 0),
     })
 }
 
-export function uploadProductImages(productId, files) {
-    const formData = new FormData()
-
-    Array.from(files).forEach((file) => {
-        formData.append('files', file)
+export function addProductImage(productId, data) {
+    return post(`${BASE_URL}/${productId}/images`, {
+        image_url: data.image_url,
+        is_primary: Boolean(data.is_primary),
+        color: data.color || null,
     })
-
-    return upload(`/api/products/${productId}/images`, formData)
 }
