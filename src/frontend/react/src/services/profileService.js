@@ -1,15 +1,21 @@
+
 import { get, put } from './apiClient.js'
 
-//Lấy thông tin hồ sơ của người dùng đang đăng nhập.
 export function getMyProfile() {
-    return get(`/api/users/me`)
+    return get('/api/users/me')
 }
-//Cập nhật thông tin cá nhân của người dùng.
-// Backend chỉ định nghĩa PUT /api/users/me (không có PATCH) nên phải dùng put.
+
 export function updateMyProfile(data) {
-    return put(`/api/users/me`, data)
+    return put('/api/users/me', {
+        full_name: data.full_name,
+        phone: data.phone,
+        avatar_url: data.avatar_url || null,
+    })
 }
-//Thay đổi mật khẩu tài khoản.
+
 export function changePassword(data) {
-    return put(`/api/users/change-password`, data)
+    return put('/api/users/change-password', {
+        old_password: data.old_password,
+        new_password: data.new_password,
+    })
 }

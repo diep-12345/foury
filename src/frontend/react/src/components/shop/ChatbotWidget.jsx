@@ -32,10 +32,28 @@ function normalizeMessage(item, index) {
 }
 
 function getErrorMessage(error) {
-    return (
-        error?.message ||
+    if (error?.status === 401) {
+        return 'Phiên trò chuyện không hợp lệ. Vui lòng tạo cuộc trò chuyện mới.'
+    }
+
+    if (error?.status === 403) {
+        return 'Bạn không có quyền truy cập phiên trò chuyện này.'
+    }
+
+    if (error?.status === 404) {
+        return 'Không tìm thấy phiên trò chuyện. Vui lòng tạo cuộc trò chuyện mới.'
+    }
+
+    if (error?.status === 429) {
+        return 'Bạn gửi tin nhắn quá nhanh. Vui lòng thử lại sau.'
+    }
+
+    if (error?.status === 503) {
+        return 'Trợ lý AI hiện đang tạm thời không khả dụng. Tin nhắn của bạn chưa được trả lời. Vui lòng thử lại sau.'
+    }
+
+    return error?.message ||
         'Không thể kết nối Chatbot. Vui lòng thử lại sau.'
-    )
 }
 
 export default function ChatbotWidget() {
@@ -176,83 +194,85 @@ export default function ChatbotWidget() {
     }
 
     async function handleSendMessage(event) {
-        event?.preventDefault()
+    event?.preventDefault()
 
-        const message = input.trim()
+    const message = input.trim()
 
-        if (!message || loading || initializing) {
-            return
-        }
-
-        setError('')
-        setInput('')
-
-        const userMessage = {
-            id: `user-${Date.now()}`,
-            role: 'user',
-            content: message
-        }
-
-        setMessages(previous => [...previous, userMessage])
-        setLoading(true)
-
-        try {
-            let currentSessionId = sessionId
-            let currentToken = sessionToken
-
-            if (!currentSessionId) {
-                const response = await createChatSession()
-
-                currentSessionId =
-                    response?.session_id ||
-                    response?.data?.session_id ||
-                    response?.session?.session_id
-
-                if (!currentSessionId) {
-                    throw new Error('Không thể tạo phiên trò chuyện.')
-                }
-
-                currentSessionId = String(currentSessionId)
-                setSessionId(currentSessionId)
-                localStorage.setItem(SESSION_KEY, currentSessionId)
-                currentToken = response?.session_token || ''
-                saveSessionToken(currentToken)
-            }
-
-            const response = await sendChatMessage(
-                currentSessionId,
-                message,
-                currentToken
-            )
-
-            const reply =
-                response?.reply ||
-                response?.data?.reply ||
-                response?.message?.reply ||
-                ''
-
-            if (!reply) {
-                throw new Error('Chatbot chưa trả về nội dung phản hồi.')
-            }
-
-            setMessages(previous => [
-                ...previous,
-                {
-                    id:
-                        response?.message_id ||
-                        response?.data?.message_id ||
-                        `assistant-${Date.now()}`,
-                    role: 'assistant',
-                    content: reply
-                }
-            ])
-        } catch (err) {
-            setError(getErrorMessage(err))
-        } finally {
-            setLoading(false)
-        }
+    if (!message || loading || initializing) {
+        return
     }
 
+    setError('')
+    setInput('')
+
+    const userMessage = {
+        id: `user-${Date.now()}`,
+        role: 'user',
+        content: message
+    }
+
+    setMessages(previous => [...previous, userMessage])
+    setLoading(true)
+
+    try {
+        let currentSessionId = sessionId
+        let currentToken = sessionToken
+
+        if (!currentSessionId) {
+            const response = await createChatSession()
+
+            currentSessionId =
+                response?.session_id ||
+                response?.data?.session_id ||
+                response?.session?.session_id
+
+            if (!currentSessionId) {
+                throw new Error('Không thể tạo phiên trò chuyện.')
+            }
+
+            currentSessionId = String(currentSessionId)
+
+            setSessionId(currentSessionId)
+            localStorage.setItem(SESSION_KEY, currentSessionId)
+
+            currentToken = response?.session_token || ''
+            saveSessionToken(currentToken)
+        }
+
+        const response = await sendChatMessage(
+            currentSessionId,
+            message,
+            currentToken
+        )
+
+        const reply =
+            response?.reply ||
+            response?.data?.reply ||
+            response?.message?.reply ||
+            ''
+
+        if (!reply) {
+            throw new Error('Chatbot chưa trả về nội dung phản hồi.')
+        }
+
+        setMessages(previous => [
+            ...previous,
+            {
+                id: response?.message_id ||
+                    response?.data?.message_id ||
+                    `assistant-${Date.now()}`,
+                role: 'assistant',
+                content: reply
+            }
+        ])
+
+    } catch (err) {
+        setError(getErrorMessage(err))
+
+    } finally {
+        setLoading(false)
+    }
+}
     function handleNewConversation() {
         localStorage.removeItem(SESSION_KEY)
         saveSessionToken('')

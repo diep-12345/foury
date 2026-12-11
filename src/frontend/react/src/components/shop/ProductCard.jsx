@@ -1,3 +1,5 @@
+import { resolveMediaUrl } from '../../services/apiClient.js'
+
 // Thẻ hiển thị sản phẩm trong trang chủ và cửa hàng
 export function formatPrice(value) {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value || 0))
@@ -10,7 +12,7 @@ export default function ProductCard({ product, onClick }) {
     return (
         <button className="product-card" onClick={onClick}>
             <div className="product-image-wrap">
-                {image ? <img src={image} alt={product.name} loading="lazy" /> : <div className="image-placeholder"><i className="fa-solid fa-shirt" /></div>}
+                {image ? <img src={resolveMediaUrl(image)} alt={product.name} loading="lazy" /> : <div className="image-placeholder"><i className="fa-solid fa-shirt" /></div>}
                 {hasSale && <span className="product-badge">Ưu đãi</span>}
             </div>
             <div className="product-info">
