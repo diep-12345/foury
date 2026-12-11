@@ -139,9 +139,14 @@ def gen_reviews_returns(
     if returnable_orders is None:
         returnable_orders = load_returnable_orders_from_db(cur)
 
-    # Lấy họ tên user để điền bank_account_name khớp với chủ đơn hàng
-    cur.execute("SELECT user_id, full_name FROM users")
-    user_name_map = {uid: name for uid, name in cur.fetchall()}
+    # Lấy họ tên user để điền bank_account_name khớp với chủ đơn hàng và danh sách admin duyệt đơn
+    cur.execute("SELECT user_id, full_name, role FROM users")
+    user_name_map = {}
+    admin_ids = []
+    for uid, name, role in cur.fetchall():
+        user_name_map[uid] = name
+        if role == "admin":
+            admin_ids.append(uid)
 
     # Đánh giá sản phẩm 
     num_reviews = int(len(delivered_items) * review_rate)
@@ -213,6 +218,7 @@ def gen_reviews_returns(
     )
 
     returns_rows = []
+    return_meta = []
     for o in target_return_orders:
         oid = o["order_id"]
         uid = o["user_id"]
@@ -239,6 +245,21 @@ def gen_reviews_returns(
             else random_after(created_at, min_hours=2, max_hours=48)
         )
 
+        decided_by = random.choice(admin_ids) if (req_status != "pending" and admin_ids) else None
+        decided_at = updated_at if req_status != "pending" else None
+        if req_status == "approved":
+            decision_reason = "Đủ điều kiện hoàn hàng theo chính sách 7 ngày"
+            if refund_status == "refunded":
+                processing_status = "completed"
+            else:
+                processing_status = random.choice(["awaiting_pickup", "picked_up", "received", "inspecting"])
+        elif req_status == "rejected":
+            decision_reason = "Sản phẩm quá thời hạn đổi trả hoặc không đủ minh chứng"
+            processing_status = "not_started"
+        else:
+            decision_reason = None
+            processing_status = "not_started"
+
         returns_rows.append((
             oid,
             reason,
@@ -249,33 +270,167 @@ def gen_reviews_returns(
             acc_name,
             req_status,
             refund_status,
+            "pickup",
+            processing_status,
+            decision_reason,
+            decided_by,
+            decided_at,
             created_at,
             updated_at,
         ))
+        return_meta.append({
+            "order_id": oid,
+            "req_status": req_status,
+            "refund_status": refund_status,
+            "processing_status": processing_status,
+            "decided_by": decided_by,
+            "created_at": created_at,
+            "updated_at": updated_at,
+            "bank_name": bank_name,
+        })
 
+    inserted_return_ids = []
     if returns_rows:
+        inserted_return_ids = [
+            r[0]
+            for r in batch_insert_returning(
+                cur,
+                """
+                INSERT INTO return_requests (
+                    order_id, reason, description, evidence_image_url,
+                    bank_name, bank_account_number, bank_account_name,
+                    status, refund_status, return_method, processing_status,
+                    decision_reason, decided_by, decided_at, created_at, updated_at
+                )
+                VALUES %s
+                RETURNING return_id
+                """,
+                returns_rows,
+                batch_size=2000,
+            )
+        ]
+
+    # Sinh return_items, return_images, return_status_history và refunds (V3)
+    return_items_rows = []
+    return_images_rows = []
+    return_history_rows = []
+    refunds_rows = []
+
+    if inserted_return_ids:
+        target_oids = [m["order_id"] for m in return_meta]
+        cur.execute(
+            """
+            SELECT order_id, order_item_id, quantity, unit_price
+            FROM order_items
+            WHERE order_id = ANY(%s)
+            """,
+            (target_oids,),
+        )
+        oi_by_order = {}
+        for oid, oi_id, qty, uprice in cur.fetchall():
+            oi_by_order.setdefault(oid, []).append((oi_id, qty, uprice))
+
+        for ret_id, meta in zip(inserted_return_ids, return_meta):
+            oid = meta["order_id"]
+            items = oi_by_order.get(oid, [])
+            refund_total = 0
+            if items:
+                chosen_items = random.sample(items, random.randint(1, len(items)))
+                for oi_id, qty, uprice in chosen_items:
+                    ret_qty = random.randint(1, qty)
+                    return_items_rows.append((ret_id, oi_id, ret_qty, uprice))
+                    refund_total += ret_qty * uprice
+
+            # Ảnh minh chứng (1-3 ảnh)
+            for idx in range(1, random.randint(1, 3) + 1):
+                return_images_rows.append((
+                    ret_id,
+                    f"https://picsum.photos/seed/ret_ev_{ret_id}_{idx}/800/800",
+                    meta["created_at"],
+                ))
+
+            # Lịch sử thay đổi trạng thái
+            if meta["req_status"] != "pending":
+                return_history_rows.append((
+                    ret_id,
+                    "decision",
+                    "pending",
+                    meta["req_status"],
+                    meta["decided_by"],
+                    "Cập nhật kết quả duyệt yêu cầu hoàn hàng",
+                    meta["updated_at"],
+                ))
+            if meta["req_status"] == "approved" and meta["processing_status"] != "not_started":
+                return_history_rows.append((
+                    ret_id,
+                    "processing",
+                    "not_started",
+                    meta["processing_status"],
+                    meta["decided_by"],
+                    f"Cập nhật tiến độ xử lý: {meta['processing_status']}",
+                    meta["updated_at"],
+                ))
+
+            # Giao dịch hoàn tiền thực tế (chỉ khi đã refunded và có số tiền > 0)
+            if meta["refund_status"] == "refunded" and refund_total > 0:
+                refunds_rows.append((
+                    ret_id,
+                    refund_total,
+                    "bank_transfer",
+                    f"REF-{oid}-{ret_id}",
+                    f"Hoàn tiền qua {meta['bank_name']}",
+                    "refunded",
+                    meta["decided_by"],
+                    random_after(meta["updated_at"], min_hours=1, max_hours=24),
+                ))
+
+    if return_items_rows:
+        batch_insert(
+            cur,
+            "INSERT INTO return_items (return_id, order_item_id, quantity, unit_price) VALUES %s",
+            return_items_rows,
+            batch_size=2000,
+        )
+    if return_images_rows:
+        batch_insert(
+            cur,
+            "INSERT INTO return_images (return_id, image_url, uploaded_at) VALUES %s",
+            return_images_rows,
+            batch_size=2000,
+        )
+    if return_history_rows:
         batch_insert(
             cur,
             """
-            INSERT INTO return_requests (
-                order_id, reason, description, evidence_image_url,
-                bank_name, bank_account_number, bank_account_name,
-                status, refund_status, created_at, updated_at
-            )
-            VALUES %s
+            INSERT INTO return_status_history (
+                return_id, status_type, old_status, new_status, changed_by, note, created_at
+            ) VALUES %s
             """,
-            returns_rows,
+            return_history_rows,
+            batch_size=2000,
+        )
+    if refunds_rows:
+        batch_insert(
+            cur,
+            """
+            INSERT INTO refunds (
+                return_id, amount, method, reference, note, refund_status, processed_by, refunded_at
+            ) VALUES %s
+            """,
+            refunds_rows,
             batch_size=2000,
         )
 
     print(
         f"Đã tạo {len(inserted_review_ids)} reviews, "
-        f"{len(review_images_rows)} review_images, {len(returns_rows)} return_requests."
+        f"{len(review_images_rows)} review_images, {len(inserted_return_ids)} return_requests, "
+        f"{len(return_items_rows)} return_items, {len(return_images_rows)} return_images, "
+        f"{len(return_history_rows)} return_status_history, {len(refunds_rows)} refunds."
     )
 
     return {
         "review_ids": inserted_review_ids,
-        "return_count": len(returns_rows),
+        "return_count": len(inserted_return_ids),
     }
 
 
