@@ -5,6 +5,7 @@ import { useCart } from '../../contexts/CartContext.jsx'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import { createOrder } from '../../services/orderService.js'
 
+
 export default function Checkout({ onBack, onOpenAuth }) {
     const { isAuthenticated, user } = useAuth()
     const { items, subtotal, clearCart } = useCart()
