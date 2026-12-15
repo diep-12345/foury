@@ -5,13 +5,23 @@ import AdminDashboard from '../pages/admin/AdminDashboard.jsx'
 import AdminProducts from '../pages/admin/AdminProducts.jsx'
 import AdminUsers from '../pages/admin/AdminUsers.jsx'
 import AdminCategories from '../pages/admin/AdminCategories.jsx'
-import AdminNotice from '../pages/admin/AdminNotice.jsx'
+import AdminOrders from '../pages/admin/AdminOrders.jsx'
+import AdminReturns from '../pages/admin/AdminReturns.jsx'
+import AdminBlogs from '../pages/admin/AdminBlogs.jsx'
+import AdminReviews from '../pages/admin/AdminReviews.jsx'
+import AdminLogs from '../pages/admin/AdminLogs.jsx'
 import '../styles/admin.css'
 
 const pages = {
-  dashboard: { title: 'Tổng quan' }, products: { title: 'Sản phẩm' }, categories: { title: 'Danh mục' },
-  users: { title: 'Người dùng' }, orders: { title: 'Đơn hàng' }, vouchers: { title: 'Mã giảm giá' },
-  blog: { title: 'Bài viết' }, reviews: { title: 'Đánh giá' }, settings: { title: 'Cài đặt' },
+  dashboard: { title: 'Tổng quan' },
+  products: { title: 'Sản phẩm' },
+  categories: { title: 'Danh mục' },
+  users: { title: 'Người dùng' },
+  orders: { title: 'Đơn hàng' },
+  returns: { title: 'Hoàn trả' },
+  blog: { title: 'Bài viết' },
+  reviews: { title: 'Đánh giá' },
+  logs: { title: 'Nhật ký hoạt động' },
 }
 
 export default function AdminRoutes() {
@@ -28,11 +38,23 @@ export default function AdminRoutes() {
     case 'products': page = <AdminProducts />; break
     case 'categories': page = <AdminCategories />; break
     case 'users': page = <AdminUsers />; break
-    case 'orders': page = <AdminNotice title="Quản lý đơn hàng" description="Backend hiện cung cấp API xem đơn hàng của tài khoản đang đăng nhập, chưa có API Admin để xem toàn bộ đơn hàng và cập nhật trạng thái." endpoints={['GET /orders/my', 'GET /orders/{order_id}', 'POST /orders/{order_id}/cancel']} />; break
-    case 'vouchers': page = <AdminNotice title="Mã giảm giá" description="Backend hiện chưa có router và API quản lý mã giảm giá. Giao diện thao tác sẽ được triển khai sau khi thống nhất schema và nghiệp vụ với Backend." />; break
-    case 'blog': page = <AdminNotice title="Quản lý bài viết" description="Backend có API bài viết gắn với tài khoản người dùng đăng nhập, nhưng chưa có cơ chế quản trị nội dung dành riêng cho Admin. Chưa bật thao tác chỉnh sửa hoặc xóa nội dung của người khác." endpoints={['GET /blogs', 'POST /blogs', 'PATCH /blogs/{blog_id}', 'DELETE /blogs/{blog_id}']} />; break
-    case 'reviews': page = <AdminNotice title="Quản lý đánh giá" description="Backend hiện cho phép xem đánh giá theo sản phẩm và người dùng tự quản lý đánh giá của mình. Chưa có API Admin để kiểm duyệt toàn bộ đánh giá." endpoints={['GET /products/{product_id}/reviews', 'PATCH /reviews/{review_id}', 'DELETE /reviews/{review_id}']} />; break
-    default: page = <AdminNotice title="Cài đặt hệ thống" description="Backend hiện chưa cung cấp API cấu hình cửa hàng. Các thiết lập sẽ được bổ sung khi có yêu cầu nghiệp vụ và API tương ứng." />
+    case 'orders': page = <AdminOrders />; break
+    case 'returns': page = <AdminReturns />; break
+    case 'blog': page = <AdminBlogs />; break
+    case 'reviews': page = <AdminReviews />; break
+    case 'logs': page = <AdminLogs />; break
+    default: page = <AdminDashboard onNavigate={setActivePage} />
   }
-  return <AdminLayout activePage={activePage} onNavigate={setActivePage} pageTitle={pages[activePage].title} onLogout={handleLogout} user={user}>{page}</AdminLayout>
+
+  return (
+    <AdminLayout
+      activePage={activePage}
+      onNavigate={setActivePage}
+      pageTitle={pages[activePage].title}
+      onLogout={handleLogout}
+      user={user}
+    >
+      {page}
+    </AdminLayout>
+  )
 }
