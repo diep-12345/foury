@@ -54,7 +54,7 @@
 .product-card:hover .product-image-wrap img { transform: scale(1.035); }
 .product-badge { position: absolute; top: 12px; left: 12px; padding: 5px 9px; border-radius: 20px; background: var(--solea-300); color: white; font-size: 9px; }
 .product-info { padding: 13px 14px 16px; }
-.product-info h3 { min-height: 34px; margin: 0; color: var(--solea-brown); font-family: Inter, sans-serif; font-size: 12px; font-weight: 700; line-height: 1.5; }
+.product-info h3 { min-height: 34px; margin: 0; color: var(--solea-brown); font-family: var(--font-body); font-size: 12px; font-weight: 700; line-height: 1.5; }
 .product-prices { display: flex; align-items: center; gap: 9px; margin-top: 7px; }
 .product-prices strong { color: var(--solea-rose); font-size: 12px; }
 .product-prices del { color: #aa9a94; font-size: 10px; }
@@ -75,7 +75,7 @@
 .footer-logo { color: #593b30; font-size: 30px; }
 .footer-brand p, .footer-note { color: #806d65; font-size: 11px; line-height: 1.8; }
 .footer-note { max-width: 260px; }
-.footer-inner h3 { margin: 7px 0 13px; font-family: Inter, sans-serif; color: var(--solea-brown); font-size: 11px; }
+.footer-inner h3 { margin: 7px 0 13px; font-family: var(--font-body); color: var(--solea-brown); font-size: 11px; }
 .footer-inner button, .footer-inner a, .footer-inner span { display: block; color: #806d65; font-size: 11px; text-align: left; padding: 5px 0; }
 .footer-inner button:hover, .footer-inner a:hover { color: var(--solea-400); }
 .footer-social { display: flex; gap: 17px; color: var(--solea-rose); }
