@@ -123,7 +123,6 @@ export default function Addresses({ onBack }) {
                         ['receiver_name', 'Tên người nhận'],
                         ['receiver_phone', 'Số điện thoại'],
                         ['province', 'Tỉnh / Thành phố'],
-                        ['district', 'Quận / Huyện'],
                         ['ward', 'Phường / Xã'],
                         ['street_address', 'Số nhà, tên đường']
                     ].map(([key, label]) => (
@@ -233,8 +232,7 @@ export default function Addresses({ onBack }) {
                                     )}
 
                                     <p>
-                                        {row.street_address}, {row.ward},{' '}
-                                        {row.district}, {row.province}
+                                        {row.street_address}, {row.ward}, {row.province}
                                     </p>
                                 </div>
 
