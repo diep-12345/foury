@@ -14,7 +14,8 @@ from pwdlib import PasswordHash
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-
+from app.repositories import password_reset_repository as reset_repo
+from app.core.email import send_password_reset_email
 from app.repositories.user_repository import (
     get_user_by_email,
     get_user_by_phone,
@@ -245,3 +246,183 @@ def logout_user(db: Session, token: str, current_user):
     )
 
     return {"message": "Đăng xuất thành công"}
+
+
+# ==============================
+# PASSWORD RESET
+# ==============================
+
+PASSWORD_RESET_EXPIRE_MINUTES = 15
+PASSWORD_RESET_RATE_LIMIT = 3
+PASSWORD_RESET_RATE_WINDOW_MINUTES = 15
+
+
+def hash_email(email: str) -> str:
+    normalized_email = email.strip().lower()
+    return hashlib.sha256(
+        normalized_email.encode()
+    ).hexdigest()
+
+
+async def forgot_password(db: Session, email: str):
+    normalized_email = email.strip().lower()
+    email_hash = hash_email(normalized_email)
+
+    # Kiểm tra giới hạn số lần yêu cầu
+    request_count = reset_repo.count_recent_reset_requests(
+        db=db,
+        email_hash=email_hash,
+        minutes=PASSWORD_RESET_RATE_WINDOW_MINUTES
+    )
+
+    if request_count >= PASSWORD_RESET_RATE_LIMIT:
+        raise HTTPException(
+            status_code=429,
+            detail="Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."
+        )
+
+    user = get_user_by_email(db, normalized_email)
+
+    # Mặc định không tạo token nếu email không tồn tại
+    raw_token = None
+    token_hash = None
+    expires_at = None
+    user_id = None
+
+    if user:
+        # Vô hiệu hóa các token khôi phục cũ
+        reset_repo.invalidate_old_password_reset_tokens(
+            db,
+            email_hash
+        )
+
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hash_verification_token(raw_token)
+
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            minutes=PASSWORD_RESET_EXPIRE_MINUTES
+        )
+
+        user_id = user.user_id
+
+    # Luôn ghi nhận yêu cầu, kể cả email không tồn tại
+    reset_repo.create_password_reset_request(
+        db=db,
+        email_hash=email_hash,
+        user_id=user_id,
+        token_hash=token_hash,
+        expires_at=expires_at
+    )
+
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Lỗi lưu yêu cầu khôi phục mật khẩu")
+        raise HTTPException(
+            status_code=500,
+            detail="Không thể xử lý yêu cầu lúc này."
+        )
+
+    # Chỉ gửi email khi tài khoản tồn tại
+    if user and raw_token:
+        frontend_url = os.getenv("FRONTEND_RESET_PASSWORD_URL")
+
+        if frontend_url:
+            reset_url = f"{frontend_url}?token={raw_token}"
+
+            try:
+                await send_password_reset_email(
+                    recipient=user.email,
+                    reset_url=reset_url
+                )
+            except Exception:
+                logger.exception("Lỗi gửi email khôi phục mật khẩu")
+
+                # Vô hiệu hóa token nếu gửi email thất bại
+                try:
+                    reset_repo.invalidate_old_password_reset_tokens(
+                        db,
+                        email_hash
+                    )
+                    db.commit()
+                except Exception:
+                    db.rollback()
+                    logger.exception(
+                        "Lỗi vô hiệu hóa token sau khi gửi email thất bại"
+                    )
+
+        else:
+            logger.error(
+                "Chưa cấu hình FRONTEND_RESET_PASSWORD_URL"
+            )
+
+            try:
+                reset_repo.invalidate_old_password_reset_tokens(
+                    db,
+                    email_hash
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Lỗi vô hiệu hóa token")
+
+    return {
+        "message": (
+            "Nếu email được đăng ký, hướng dẫn khôi phục mật khẩu "
+            "sẽ được gửi."
+        )
+    }
+
+
+def reset_password(db: Session, token: str, new_password: str):
+    token_hash = hash_verification_token(token)
+
+    try:
+        # Tìm và khóa token để tránh sử dụng đồng thời
+        reset_token = reset_repo.get_valid_password_reset_token(
+            db,
+            token_hash
+        )
+
+        if not reset_token:
+            raise HTTPException(
+                status_code=400,
+                detail="Token không hợp lệ, đã hết hạn hoặc đã được sử dụng."
+            )
+
+        user = get_user_by_id(db, reset_token.user_id)
+
+        if not user:
+            raise HTTPException(
+                status_code=400,
+                detail="Token không hợp lệ hoặc tài khoản không tồn tại."
+            )
+
+        # Cập nhật mật khẩu
+        user.password_hash = password_hash.hash(new_password)
+
+        # Vô hiệu hóa các access token cũ
+        user.token_version += 1
+
+        # Đánh dấu token khôi phục đã sử dụng
+        reset_repo.mark_password_reset_token_as_used(reset_token)
+
+        db.commit()
+
+        return {
+            "message": "Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại."
+        }
+
+    except HTTPException:
+        db.rollback()
+        raise
+
+    except Exception:
+        db.rollback()
+        logger.exception("Lỗi đặt lại mật khẩu")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Không thể đặt lại mật khẩu lúc này."
+        )

@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext.jsx'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 import {
     changePassword,
     updateMyProfile,
@@ -96,7 +97,7 @@ export default function Profile({ onNavigate }) {
                     <div className="profile-user">
                         <div className="profile-avatar">
                             {user?.avatar_url ? (
-                                <img src={user.avatar_url} alt={user.full_name} />
+                                <img src={resolveMediaUrl(user.avatar_url)} alt={user.full_name} />
                             ) : (
                                 <i className="fa-regular fa-user" />
                             )}
