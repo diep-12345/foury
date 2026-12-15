@@ -92,14 +92,14 @@ export default function AdminBlogs() {
 
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>MÃ</th><th>TIÊU ĐỀ</th><th>TÁC GIẢ</th><th>TƯƠNG TÁC</th><th>THAO TÁC</th></tr></thead>
+            <thead><tr><th>MÃ</th><th>TIÊU ĐỀ</th><th>TÁC GIẢ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
             <tbody>
               {loading ? <tr><td colSpan="5" className="table-message">Đang tải danh sách bài viết...</td></tr> : blogs.length === 0 ? <tr><td colSpan="5" className="table-message">Chưa có bài viết nào.</td></tr> : blogs.map((blog) => (
                 <tr key={blog.blog_id}>
                   <td>#{blog.blog_id}</td>
                   <td><b>{blog.title}</b><small style={{ display: 'block', opacity: 0.75 }}>{(blog.content || '').slice(0, 70)}...</small></td>
-                  <td>{blog.author_name || `User #${blog.author_id}`}</td>
-                  <td>{blog.like_count ?? 0} thích · {blog.comment_count ?? 0} bình luận</td>
+                  <td>{blog.author?.full_name || `User #${blog.user_id}`}</td>
+                  <td><span className="admin-badge success">{blog.status || 'published'}</span></td>
                   <td><div className="table-actions"><button onClick={() => openEdit(blog)}>Sửa</button><button className="danger-link" onClick={() => handleDelete(blog)}>Xóa</button></div></td>
                 </tr>
               ))}
@@ -123,7 +123,7 @@ export default function AdminBlogs() {
             <label>Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Nhập tiêu đề bài viết..." /></label>
             <label>Nội dung<textarea required rows="6" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder="Nhập nội dung bài viết..." /></label>
             <label>Ảnh bìa (tùy chọn)<input type="file" accept="image/*" onChange={(e) => setForm({ ...form, coverImageFile: e.target.files?.[0] || null, removeCoverImage: false })} /></label>
-            {editing?.cover_image && (
+            {editing?.thumbnail_url && (
               <label style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
                 <input type="checkbox" checked={form.removeCoverImage} onChange={(e) => setForm({ ...form, removeCoverImage: e.target.checked, coverImageFile: null })} />
                 Xóa ảnh bìa hiện tại
