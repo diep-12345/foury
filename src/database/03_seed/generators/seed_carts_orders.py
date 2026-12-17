@@ -30,11 +30,7 @@ ORDER_STATUS_DIST = [
 ]
 
 PAYMENT_METHOD_DIST = [
-    ("COD", 0.55),
-    ("MOMO", 0.18),
-    ("VNPAY", 0.15),
-    ("BANK_TRANSFER", 0.08),
-    ("CREDIT_CARD", 0.04),
+    ("COD", 1.0),
 ]
 
 ORDER_NOTES = [
