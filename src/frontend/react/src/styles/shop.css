@@ -1335,3 +1335,39 @@ td select { padding: 7px; border: 1px solid var(--solea-200); border-radius: 7px
 .size-recommender summary{cursor:pointer;color:var(--solea-brown);font-weight:700}
 .size-recommender form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
 @media(max-width:760px){.checkout-layout,.blog-grid{grid-template-columns:1fr}.checkout-summary{position:static}.size-recommender form{grid-template-columns:1fr}.auth-modal{padding:28px 20px}.order-progress small{font-size:8px}}
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-input-wrapper input {
+    width: 100%;
+    padding-right: 55px;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 12px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: inherit;
+    font-size: 13px;
+}
+
+.forgot-password-link {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+    margin-bottom: 16px;
+}
+
+.forgot-password-link a {
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.forgot-password-link a:hover {
+    text-decoration: underline;
+}
