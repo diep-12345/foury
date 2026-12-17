@@ -42,7 +42,6 @@ def create_my_address(db: Session, user_id: int, data):
             receiver_name=data.receiver_name,
             receiver_phone=data.receiver_phone,
             province=data.province,
-            district=data.district,
             ward=data.ward,
             street_address=data.street_address,
             is_default=is_default
