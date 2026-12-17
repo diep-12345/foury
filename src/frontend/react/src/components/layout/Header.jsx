@@ -23,7 +23,7 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
     <header className="site-header">
       <div className="header-inner">
         <button className="brand" onClick={() => go('home')} aria-label="Về trang chủ">
-          <img src="/images/logo/logo.svg" alt="" />
+          <img src="/images/logo/logo.png" alt="" />
           <span>Soléa</span>
         </button>
         <button className="mobile-menu" onClick={() => setMenuOpen((value) => !value)} aria-label="Mở menu">
