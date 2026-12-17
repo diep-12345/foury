@@ -20,7 +20,7 @@ class ChatSession(Base):
     )
 
     title: Mapped[str | None] = mapped_column(
-        String(255), nullable=True
+        String(255), nullable=False, server_default="New Chat"
     )
 
     started_at: Mapped[datetime] = mapped_column(
