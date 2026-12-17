@@ -1,4 +1,6 @@
 import asyncio
+import datetime
+import json
 import random
 import re
 import sys
@@ -17,8 +19,14 @@ from utils import batch_insert, random_datetime
 from .tiki_client import TikiClient
 from .category_mapper import TIKI_CATEGORY_IDS
 
-FALLBACK_IMG = "https://picsum.photos/seed/{seed}/600/800"
+FALLBACK_IMG = "https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=600&h=800&q=80"
 DEFAULT_STOCK = [10, 20, 50, 100]
+DEFAULT_TARGET_PRODUCTS = 30
+DEFAULT_MAX_CRAWL_PRODUCTS = 30
+DEFAULT_MAX_PAGES = 2
+DEFAULT_DAYS_BACK = 730
+DEFAULT_SEED = 42
+SNAPSHOT_PATH = Path(__file__).resolve().parent / "products_snapshot.json"
 # Lấy danh sách từ category_mapper.py
 CATEGORY_VI = list(TIKI_CATEGORY_IDS.keys())
 
@@ -171,7 +179,7 @@ def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
         if isinstance(img, dict) and (img.get("base_url") or img.get("large_url"))
     ]
     if not general_urls:
-        general_urls = [FALLBACK_IMG.format(seed=product["id"])]
+        general_urls = [FALLBACK_IMG]
 
     # Nối thêm danh sách ảnh đã gắn nhãn màu vào sau
     final_images = [(general_urls[0], True, None)]
@@ -241,7 +249,12 @@ def expand_products_if_needed(crawled: list[dict], target_total: int) -> list[di
     return result
 
 # Chèn danh mục, sản phẩm, biến thể và hình ảnh vào cơ sở dữ liệu
-def insert_catalog(cur, products_data: list[dict], days_back: int = 730) -> list[dict]:
+def insert_catalog(
+    cur,
+    products_data: list[dict],
+    days_back: int = DEFAULT_DAYS_BACK,
+    ref_time: datetime.datetime | None = None,
+) -> list[dict]:
     # 1. Categories
     cat_data = [(name, slugify(name), True) for name in CATEGORY_VI]
     batch_insert(
@@ -259,7 +272,7 @@ def insert_catalog(cur, products_data: list[dict], days_back: int = 730) -> list
         local_cat = p["local_category"]
         if local_cat not in cat_id_map:
             continue
-        created_at = random_datetime(days_back)
+        created_at = random_datetime(days_back, ref_time=ref_time)
         prod_rows.append((
             cat_id_map[local_cat],
             p["name"][:255],
@@ -339,13 +352,51 @@ def insert_catalog(cur, products_data: list[dict], days_back: int = 730) -> list
     return variant_meta
 
 
+def load_or_crawl_products(
+    max_crawl_products: int,
+    max_pages: int,
+    use_cache: bool = True,
+    refresh: bool = False,
+) -> list[dict]:
+    if use_cache and not refresh and SNAPSHOT_PATH.exists():
+        with SNAPSHOT_PATH.open("r", encoding="utf-8") as f:
+            cached = json.load(f)
+        if isinstance(cached, list) and cached:
+            print(f"Đọc {len(cached)} sản phẩm từ snapshot: {SNAPSHOT_PATH.name}")
+            return cached[:max_crawl_products] if max_crawl_products > 0 else cached
+
+    crawled = asyncio.run(crawl_tiki_products(max_crawl_products, max_pages))
+    if crawled and use_cache:
+        SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with SNAPSHOT_PATH.open("w", encoding="utf-8") as f:
+            json.dump(crawled, f, ensure_ascii=False, indent=2)
+        print(f"Đã lưu snapshot {len(crawled)} sản phẩm vào {SNAPSHOT_PATH.name}")
+    return crawled
+
+
 def gen_products(
     cur,
-    target_products: int = 30,
-    max_crawl_products: int = 30,
-    max_pages: int = 2,
-    days_back: int = 730,
+    target_products: int = DEFAULT_TARGET_PRODUCTS,
+    max_crawl_products: int = DEFAULT_MAX_CRAWL_PRODUCTS,
+    max_pages: int = DEFAULT_MAX_PAGES,
+    days_back: int = DEFAULT_DAYS_BACK,
+    use_cache: bool = True,
+    refresh: bool = False,
+    seed: int = DEFAULT_SEED,
+    ref_time: datetime.datetime | None = None,
+    reset_sequences: bool = False,
 ) -> list[dict]:
-    crawled = asyncio.run(crawl_tiki_products(max_crawl_products, max_pages))
+    random.seed(seed)
+    if reset_sequences:
+        cur.execute(
+            "TRUNCATE TABLE categories, products, product_variants, product_images RESTART IDENTITY CASCADE"
+        )
+    crawled = load_or_crawl_products(
+        max_crawl_products=max_crawl_products,
+        max_pages=max_pages,
+        use_cache=use_cache,
+        refresh=refresh,
+    )
     final_products = expand_products_if_needed(crawled, target_products)
-    return insert_catalog(cur, final_products, days_back=days_back)
+    random.seed(seed)
+    return insert_catalog(cur, final_products, days_back=days_back, ref_time=ref_time)
