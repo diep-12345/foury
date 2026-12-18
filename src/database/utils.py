@@ -163,8 +163,16 @@ def batch_insert_returning(cur, sql, data_list, batch_size=2000) -> list:
     return results
 
 
-def random_datetime(days_back: int = 730) -> datetime.datetime:
-    # Sinh ngày ngẫu nhiên trong N ngày về trước.
+def random_datetime(
+    days_back: int = 730,
+    ref_time: datetime.datetime | None = None,
+) -> datetime.datetime:
+    # Sinh ngày ngẫu nhiên trong N ngày về trước (so với ref_time nếu có, ngược lại so với hiện tại).
+    if ref_time is not None:
+        if ref_time.tzinfo is None:
+            ref_time = ref_time.replace(tzinfo=datetime.timezone.utc)
+        total_seconds = max(1, days_back * 86400)
+        return ref_time - datetime.timedelta(seconds=random.randint(0, total_seconds))
     dt = fake.date_time_between(start_date=f'-{days_back}d', end_date='now')
     return dt.replace(tzinfo=datetime.timezone.utc)
 
@@ -178,9 +186,13 @@ def random_after(
     base_time: datetime.datetime,
     min_hours: int = 1,
     max_hours: int = 168,
+    ref_time: datetime.datetime | None = None,
 ) -> datetime.datetime:
-    # Sinh thời gian ngẫu nhiên sau base_time, nhưng không quá hiện tại.
-    now = datetime.datetime.now(datetime.timezone.utc)
+    # Sinh thời gian ngẫu nhiên sau base_time, nhưng không quá ref_time (hoặc hiện tại).
+    if ref_time is not None:
+        now = ref_time if ref_time.tzinfo is not None else ref_time.replace(tzinfo=datetime.timezone.utc)
+    else:
+        now = datetime.datetime.now(datetime.timezone.utc)
     if base_time.tzinfo is None:
         base_time = base_time.replace(tzinfo=datetime.timezone.utc)
     delta_seconds = random.randint(min_hours * 3600, max(min_hours * 3600 + 1, max_hours * 3600))

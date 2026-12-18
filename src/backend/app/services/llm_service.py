@@ -1,6 +1,10 @@
 
 import os
+import logging
 import requests
+
+
+logger = logging.getLogger(__name__)
 
 
 class LLMService:
@@ -73,14 +77,12 @@ class LLMService:
             if role not in ("user", "assistant"):
                 continue
 
-            # Gemini/OpenAI-compatible API thường yêu cầu
-            # lịch sử hội thoại bắt đầu bằng tin nhắn user.
             formatted_messages.append({
                 "role": role,
                 "content": content
             })
 
-        # Loại bỏ các tin nhắn assistant đứng đầu lịch sử.
+        # Remove assistant messages at the beginning of history.
         while (
             len(formatted_messages) > 1
             and formatted_messages[1]["role"] == "assistant"
@@ -88,7 +90,7 @@ class LLMService:
             formatted_messages.pop(1)
 
         if len(formatted_messages) == 1:
-            raise ValueError("Không có nội dung người dùng để gửi AI")
+            raise ValueError("No user message to send to AI")
 
         payload = {
             "model": provider["model"],
@@ -115,7 +117,7 @@ class LLMService:
         )
 
         if not isinstance(content, str) or not content.strip():
-            raise ValueError("AI không trả về nội dung hợp lệ")
+            raise ValueError("AI returned empty or invalid content")
 
         return content.strip()
 
@@ -129,10 +131,18 @@ class LLMService:
 
         for provider in self.providers:
             if not provider["key"]:
+                logger.warning(
+                    "[LLM] %s skipped: API key is missing",
+                    provider["name"]
+                )
                 continue
 
             try:
-                print(f"[LLM] Đang thử nhà cung cấp: {provider['name']}")
+                logger.info(
+                    "[LLM] Trying provider: %s | Model: %s",
+                    provider["name"],
+                    provider["model"]
+                )
 
                 result = self._call_provider(
                     provider=provider,
@@ -140,29 +150,41 @@ class LLMService:
                     system_prompt=system_prompt
                 )
 
-                print(f"[LLM] Sử dụng thành công: {provider['name']}")
+                logger.info(
+                    "[LLM] Provider succeeded: %s",
+                    provider["name"]
+                )
 
                 return result
 
             except requests.RequestException as error:
-                print(
-                    f"[LLM] {provider['name']} gặp lỗi kết nối/API: "
-                    f"{type(error).__name__}"
+                logger.exception(
+                    "[LLM] Provider %s connection/API error: %s",
+                    provider["name"],
+                    type(error).__name__
                 )
                 errors.append(provider["name"])
 
             except (ValueError, KeyError, IndexError) as error:
-                print(
-                    f"[LLM] {provider['name']} trả về dữ liệu không hợp lệ: "
-                    f"{type(error).__name__}"
+                logger.exception(
+                    "[LLM] Provider %s returned invalid data: %s",
+                    provider["name"],
+                    type(error).__name__
                 )
                 errors.append(provider["name"])
 
         if not any(provider["key"] for provider in self.providers):
-            raise RuntimeError("Chưa cấu hình API key cho nhà cung cấp AI")
+            raise RuntimeError(
+                "No AI provider API key is configured"
+            )
+
+        logger.error(
+            "[LLM] All providers failed: %s",
+            ", ".join(errors)
+        )
 
         raise RuntimeError(
-            "Tất cả nhà cung cấp AI đều không khả dụng"
+            "All AI providers are currently unavailable"
         )
 
 
