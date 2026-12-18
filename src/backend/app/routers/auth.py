@@ -19,9 +19,16 @@ from app.services.auth_service import (
     login_user,
     logout_user,
     verify_email,
-    resend_verification_email
+    resend_verification_email,
+    forgot_password,
+    reset_password
 )
 
+from app.schemas.password_reset import (
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    PasswordResetResponse
+)
 
 router = APIRouter(
     prefix="/api/auth",
@@ -77,3 +84,32 @@ def logout(
         credentials.credentials,
         current_user
     )
+
+
+# 6. Yêu cầu khôi phục mật khẩu
+@router.post(
+    "/forgot-password",
+    response_model=PasswordResetResponse
+)
+async def forgot_password_api(
+    data: ForgotPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    return await forgot_password(db, data.email)
+
+
+# 7. Đặt lại mật khẩu
+@router.post(
+    "/reset-password",
+    response_model=PasswordResetResponse
+)
+def reset_password_api(
+    data: ResetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    return reset_password(
+        db,
+        data.token,
+        data.new_password
+    )
+

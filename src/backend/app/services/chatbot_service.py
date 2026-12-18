@@ -160,14 +160,14 @@ def check_session_permission(
 def create_chat_session(
     db: Session,
     current_user,
-    title: str | None
+    title: str | None = None
 ):
     user_id = current_user.user_id if current_user else None
 
     session = repo.create_session(
         db=db,
         user_id=user_id,
-        title=title
+        title=title or "New chat"
     )
 
     session_token = None
@@ -182,7 +182,6 @@ def create_chat_session(
         "created_at": session.started_at,
         "session_token": session_token
     }
-
 
 def get_chat_history(
     db: Session,
@@ -293,6 +292,8 @@ def send_chat_message(
             system_prompt=SYSTEM_PROMPT
         )
     except Exception:
+        import logging
+        logging.exception("CHATBOT LLM ERROR")
         raise HTTPException(
             status_code=503,
             detail="Dịch vụ AI hiện không khả dụng. Vui lòng thử lại sau."
