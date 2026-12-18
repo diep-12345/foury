@@ -224,7 +224,7 @@ def gen_carts_orders(
 
     # Load địa chỉ nhận hàng và vouchers đang hoạt động
     cur.execute("""
-        SELECT user_id, receiver_name, receiver_phone, province, district, ward, street_address, is_default
+        SELECT user_id, receiver_name, receiver_phone, province, ward, street_address, is_default
         FROM user_addresses
     """)
     addresses_by_user: dict[int, list[dict]] = {}
@@ -316,10 +316,10 @@ def gen_carts_orders(
             s_address = addr["full_address"]
             province = addr["province"]
         else:
-            province, district, ward, street = random_vn_address()
+            province,  ward, street = random_vn_address()
             s_name = f"Khách hàng #{uid}"
             s_phone = random_vn_phone(uid)
-            s_address = f"{street}, {ward}, {district}, {province}"
+            s_address = f"{street}, {ward}, {province}"
 
         status = weighted_choice(ORDER_STATUS_DIST)
         payment_method = weighted_choice(PAYMENT_METHOD_DIST)
