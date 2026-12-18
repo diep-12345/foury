@@ -113,13 +113,12 @@ def gen_users(
     addr_data = []
     for uid, _, _, u_fullname, u_phone, _ in user_rows:
         for j in range(addresses_per_user):
-            province, district, ward, street_address = random_vn_address()
+            province, ward, street_address = random_vn_address()
             addr_data.append((
                 uid,
                 u_fullname if j == 0 else fake.name(),
                 u_phone if j == 0 else random_vn_phone(),
                 province,
-                district,
                 ward,
                 street_address,
                 j == 0,
@@ -131,7 +130,6 @@ def gen_users(
             receiver_name,
             receiver_phone,
             province,
-            district,
             ward,
             street_address,
             is_default
