@@ -41,7 +41,6 @@ CREATE TABLE user_addresses (
     receiver_name VARCHAR(100) NOT NULL,
     receiver_phone VARCHAR(20) NOT NULL,
     province VARCHAR(100) NOT NULL,
-    district VARCHAR(100) NOT NULL,
     ward VARCHAR(100) NOT NULL,
     street_address TEXT NOT NULL,
     is_default BOOLEAN NOT NULL DEFAULT FALSE
