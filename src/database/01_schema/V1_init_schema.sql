@@ -10,15 +10,15 @@ CREATE TABLE users (
     full_name VARCHAR(100) NOT NULL,
     avatar_url TEXT,
     role VARCHAR(10) NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')), -- Phân quyền
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    token_version INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    token_version INT NOT NULL DEFAULT 0,
     is_email_verified BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Bảng xác thực email
 CREATE TABLE email_verification_tokens (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     token_hash VARCHAR(64) NOT NULL UNIQUE,
     expires_at TIMESTAMPTZ NOT NULL,
     used_at TIMESTAMPTZ,
@@ -26,11 +26,11 @@ CREATE TABLE email_verification_tokens (
 );
 
 CREATE TABLE revoked_tokens (
-    id SERIAL PRIMARY KEY,
+    id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     token TEXT NOT NULL UNIQUE,
-    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    user_id INTEGER,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    user_id INT,
     CONSTRAINT fk_revoked_tokens_user FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
@@ -55,7 +55,7 @@ CREATE TABLE admin_logs (
     target_id BIGINT,
     old_data JSONB,
     new_data JSONB,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Bảng 4: Danh mục sản phẩm (Áo, Quần, Váy)
@@ -75,7 +75,7 @@ CREATE TABLE products (
     base_price NUMERIC(14, 0) NOT NULL CHECK (base_price >= 0),
     sale_price NUMERIC(14, 0) CHECK (sale_price >= 0 AND sale_price <= base_price),
     status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'hidden', 'out_of_stock')),
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Bảng 6: Biến thể sản phẩm (Size, màu, tồn kho)
@@ -101,7 +101,7 @@ CREATE TABLE product_images (
 CREATE TABLE carts (
     cart_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id INT NOT NULL UNIQUE REFERENCES users(user_id) ON DELETE CASCADE, -- Mỗi user 1 giỏ
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE cart_items (
@@ -125,7 +125,7 @@ CREATE TABLE orders (
     payment_method VARCHAR(20) NOT NULL DEFAULT 'COD' CHECK (payment_method IN ('COD')),
     payment_status VARCHAR(20) NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid','paid','refunded')),
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'shipping', 'delivered', 'cancelled', 'returned')),
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE order_items (
@@ -151,7 +151,7 @@ CREATE TABLE return_requests (
     bank_account_name VARCHAR(100),
     status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
     refund_status VARCHAR(20) DEFAULT 'not_refunded' CHECK (refund_status IN ('not_refunded', 'refunded')),
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Bảng 10: Đánh giá sản phẩm
@@ -163,7 +163,7 @@ CREATE TABLE reviews (
     rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment TEXT,
     status VARCHAR(20) DEFAULT 'visible' CHECK (status IN ('visible', 'hidden')),
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE review_images (
@@ -180,7 +180,7 @@ CREATE TABLE blogs (
     content TEXT NOT NULL,
     thumbnail_url TEXT,
     status VARCHAR(20) DEFAULT 'published' CHECK (status IN ('published', 'hidden')),
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE blog_comments (
@@ -189,7 +189,7 @@ CREATE TABLE blog_comments (
     user_id INT NOT NULL REFERENCES users(user_id),
     parent_id INT REFERENCES blog_comments(comment_id) ON DELETE CASCADE, -- Hỗ trợ reply
     content TEXT NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE blog_likes (
@@ -204,7 +204,7 @@ CREATE TABLE chat_sessions (
     session_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
     title VARCHAR(255) NOT NULL,
-    started_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP    
+    started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP    
 );
 
 CREATE TABLE chat_messages (
@@ -212,6 +212,6 @@ CREATE TABLE chat_messages (
     session_id INT NOT NULL REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
     role VARCHAR(10) NOT NULL CHECK (role IN ('user', 'bot')),
     content TEXT NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
