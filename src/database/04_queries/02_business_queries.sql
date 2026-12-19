@@ -144,13 +144,11 @@ SELECT
 FROM daily_revenue
 ORDER BY order_date ASC;
 
--- Lấy danh sách các voucher hợp lệ trong ví của user có thể áp dụng cho giỏ hàng hiện tại (theo hạng thành viên & ràng buộc giá)
--- Đầu vào mẫu: user_id = 1, cart_subtotal = 650000
+-- Lấy danh sách các voucher hợp lệ mà user có thể áp dụng cho giỏ hàng hiện tại
+-- Đầu vào mẫu: cart_subtotal = 650000
 SELECT
     v.voucher_id,
     v.code,
-    v.title,
-    mt.name AS min_tier_name,
     v.discount_type,
     v.discount_value,
     v.min_order_amount,
@@ -162,17 +160,10 @@ SELECT
             COALESCE(v.max_discount_amount, :cart_subtotal)
         )
     END AS estimated_discount
-FROM user_vouchers uv
-JOIN users u ON u.user_id = uv.user_id
-JOIN membership_tiers u_mt ON u_mt.tier_id = u.tier_id
-JOIN vouchers v ON v.voucher_id = uv.voucher_id
-LEFT JOIN membership_tiers mt ON mt.tier_id = v.min_tier_id
-WHERE uv.user_id = :user_id
-  AND uv.status = 'available'
-  AND v.is_active = TRUE
+FROM vouchers v
+WHERE v.is_active = TRUE
   AND CURRENT_TIMESTAMP BETWEEN v.start_at AND v.end_at
   AND (v.usage_limit IS NULL OR v.used_count < v.usage_limit)
-  AND COALESCE(mt.tier_level, 1) <= u_mt.tier_level
   AND v.min_order_amount <= :cart_subtotal
 ORDER BY estimated_discount DESC;
 

@@ -29,10 +29,6 @@ DEFAULT_SEED = 42
 SNAPSHOT_PATH = Path(__file__).resolve().parent / "products_snapshot.json"
 # Lấy danh sách từ category_mapper.py
 CATEGORY_VI = list(TIKI_CATEGORY_IDS.keys())
-SIZE_VALUE_RE = re.compile(
-    r"^(free\s*size|freesize|free|one\s*size|[2-5]?x?[sml]|[2-5]?xl|xxs|xs|\d{2,3})$",
-    re.IGNORECASE,
-)
 
 # Loại bỏ toàn bộ thẻ HTML và ký tự đặc biệt trong mô tả sản phẩm
 def strip_html(text: str) -> str:
@@ -118,50 +114,24 @@ async def fetch_product_detail(client: TikiClient, product_id: int) -> dict | No
     await client._sleep()
     return data
 
-# Xác định option nào là Màu, option nào là Size. Thuộc tính không có -> None.
-def _detect_option_keys(product: dict, options: list[dict]) -> tuple[str | None, str | None]:
-    color_key, size_key = None, None
-
-    for co in product.get("configurable_options") or []:
+# Lấy biến thể và hình ảnh từ dữ liệu chi tiết sản phẩm
+def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
+    # Xác định key Màu và Size
+    color_key, size_key = "option1", "option2"
+    conf_opts = product.get("configurable_options") or []
+    for co in conf_opts:
         code = co.get("code")
         name = (co.get("name") or "").lower()
-        if not code:
-            continue
         if "màu" in name or "color" in name:
             color_key = code
         elif "size" in name or "kích" in name or "cỡ" in name:
             size_key = code
-
-    # Nếu một trong hai đã xác định được thì key còn lại không dùng chung code
-    if color_key or size_key:
-        return color_key, size_key
-
-    # Không có thông tin tên thuộc tính -> đoán theo giá trị thực tế
-    def values_of(key):
-        return [str(o.get(key) or "").strip() for o in options if o.get(key)]
-
-    def looks_like_size(vals):
-        return bool(vals) and all(SIZE_VALUE_RE.match(v) for v in vals)
-
-    v1, v2 = values_of("option1"), values_of("option2")
-    if v1 and v2:
-        # Có đủ 2 thuộc tính: thuộc tính nào giống size thì là size
-        if looks_like_size(v1) and not looks_like_size(v2):
-            return "option2", "option1"
-        return "option1", "option2"
-    if v1:
-        return (None, "option1") if looks_like_size(v1) else ("option1", None)
-    if v2:
-        return (None, "option2") if looks_like_size(v2) else ("option2", None)
-    return None, None
-
-# Lấy biến thể và hình ảnh từ dữ liệu chi tiết sản phẩm
-def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
+    if color_key == size_key:
+        size_key = "option2" if color_key == "option1" else "option1"
+    # Duyệt từng biến thể
     options = product.get("configurable_products") or []
     if isinstance(options, dict):
         options = options.get("configurable_product_options") or []
-
-    color_key, size_key = _detect_option_keys(product, options)
 
     variants = []
     seen_variants = set()
@@ -169,12 +139,12 @@ def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
     seen_color_urls = set()
 
     for opt in options:
-        raw_color = str(opt.get(color_key) or "").strip() if color_key else ""
-        raw_size = str(opt.get(size_key) or "").strip() if size_key else ""
+        raw_color = str(opt.get(color_key) or "").strip()
+        raw_size = str(opt.get(size_key) or "").strip()
 
         color = (raw_color or "Mặc định")[:50]
         size = (raw_size or "FREE")[:10]
-        
+
         if (size, color) not in seen_variants:
             seen_variants.add((size, color))
             raw_sku = (opt.get("sku") or "").strip()[:35]
@@ -233,8 +203,9 @@ async def crawl_tiki_products(max_crawl_products: int, max_pages: int) -> list[d
             base_price = safe_price(data.get("original_price")) or safe_price(data.get("price"))
             if not base_price:
                 continue
-            # Không crawl phần giảm giá hiện tại của Tiki nữa; ưu đãi chuyển sang voucher theo hạng
-            sale_price = None
+            sale_price = safe_price(data.get("price"))
+            if sale_price is not None and sale_price >= base_price:
+                sale_price = None
 
             variants, images = parse_variants_and_images(data)
             total_stock = sum(v[3] for v in variants)
@@ -307,7 +278,7 @@ def insert_catalog(
             p["name"][:255],
             p["description"],
             p["base_price"],
-            None,
+            p.get("sale_price"),
             p["status"],
             created_at,
             created_at, 
@@ -334,7 +305,7 @@ def insert_catalog(
     used_skus = set()
 
     for idx_p, (real_pid, p) in enumerate(zip(new_pids, meta), 1):
-        effective_price = p["base_price"]
+        effective_price = p.get("sale_price") if p.get("sale_price") is not None else p["base_price"]
         for idx_v, (size, color, raw_sku, stock) in enumerate(p["variants"], 1):
             # Gắn thêm hậu tố real_pid để đảm bảo SKU không bao giờ trùng UNIQUE dù nhân bản nhiều lần
             sku = f"{raw_sku}-{real_pid}-{idx_v}"[:50]
