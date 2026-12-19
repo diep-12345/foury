@@ -228,8 +228,8 @@ def gen_carts_orders(
         FROM user_addresses
     """)
     addresses_by_user: dict[int, list[dict]] = {}
-    for uid, r_name, r_phone, prov, dist, ward, street, is_def in cur.fetchall():
-        full_addr = f"{street}, {ward}, {dist}, {prov}"
+    for uid, r_name, r_phone, prov, ward, street, is_def in cur.fetchall():
+        full_addr = f"{street}, {ward}, {prov}"
         addresses_by_user.setdefault(uid, []).append({
             "receiver_name": r_name,
             "receiver_phone": r_phone,
