@@ -77,36 +77,3 @@ LEFT JOIN (
 ) oi_stat ON oi_stat.order_id = o.order_id
 LEFT JOIN return_requests rr ON rr.order_id = o.order_id
 LEFT JOIN refunds rf ON rf.return_id = rr.return_id;
-
-
--- View 3: Tổng quan hạng thành viên và ví voucher khả dụng của từng khách hàng
-CREATE OR REPLACE VIEW v_user_membership AS
-SELECT
-    u.user_id,
-    u.full_name,
-    u.email,
-    mt.code AS tier_code,
-    mt.name AS tier_name,
-    mt.tier_level,
-    u.total_spent,
-    u.completed_orders_count,
-    next_mt.name AS next_tier_name,
-    GREATEST(0, COALESCE(next_mt.min_spent - u.total_spent, 0)) AS amount_to_next_tier,
-    GREATEST(0, COALESCE(next_mt.min_orders - u.completed_orders_count, 0)) AS orders_to_next_tier,
-    COALESCE(uv_stat.available_vouchers_count, 0) AS available_vouchers_count
-FROM users u
-LEFT JOIN membership_tiers mt ON mt.tier_id = u.tier_id
-LEFT JOIN membership_tiers next_mt ON next_mt.tier_level = mt.tier_level + 1
-LEFT JOIN (
-    SELECT
-        uv.user_id,
-        COUNT(*) AS available_vouchers_count
-    FROM user_vouchers uv
-    JOIN vouchers v ON v.voucher_id = uv.voucher_id
-    WHERE uv.status = 'available'
-      AND v.is_active = TRUE
-      AND CURRENT_TIMESTAMP BETWEEN v.start_at AND v.end_at
-      AND (v.usage_limit IS NULL OR v.used_count < v.usage_limit)
-    GROUP BY uv.user_id
-) uv_stat ON uv_stat.user_id = u.user_id
-WHERE u.role = 'user';
