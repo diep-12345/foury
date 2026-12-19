@@ -46,14 +46,14 @@ def run_large_seed():
             variants = gen_products(
                 cur,
                 target_products=10_000,
-                max_crawl_products=200,
+                max_crawl_products=10_000,
                 max_pages=4,
                 days_back=730,
             )
             
-            voucher_ids = gen_vouchers(cur, num_vouchers=10_000)
+            voucher_ids = gen_vouchers(cur, num_vouchers=24)
             
-            carts_orders_info = gen_carts_orders(cur, num_orders=10_000)
+            carts_orders_info = gen_carts_orders(cur, num_orders=50_000)
             
             blogs_and_chat_info = gen_blogs_chat(
                 cur,

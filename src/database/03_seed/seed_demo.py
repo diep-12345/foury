@@ -36,10 +36,10 @@ def run_demo_seed():
             # 2. Sinh dữ liệu quy mô nhỏ 
             users_info = gen_users(
                 cur,
-                num_users=20,
+                num_users=30,
                 num_admins=2,
                 addresses_per_user=2,
-                num_admin_logs=15,
+                num_admin_logs=20,
                 days_back=30,
             )
 
@@ -51,9 +51,9 @@ def run_demo_seed():
                 days_back=30,
             )
             
-            voucher_ids = gen_vouchers(cur, num_vouchers=30)
+            voucher_ids = gen_vouchers(cur, num_vouchers=24)
             
-            carts_orders_info = gen_carts_orders(cur, num_orders=30)
+            carts_orders_info = gen_carts_orders(cur, num_orders=150)
             
             blogs_and_chat_info = gen_blogs_chat(
                 cur,
