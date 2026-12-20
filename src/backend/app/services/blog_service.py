@@ -1,11 +1,9 @@
 
-from pathlib import Path
-from uuid import uuid4
+from datetime import date
 
 from fastapi import HTTPException, UploadFile
-from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session
-from datetime import date
+
 from app.repositories import blog_repository
 from app.schemas.blog import (
     BlogResponse,
@@ -13,125 +11,11 @@ from app.schemas.blog import (
     BlogListResponse,
     BlogCommentResponse,
     BlogCommentListResponse,
-    BlogLikeResponse
-)
-from app.schemas.blog import (
+    BlogLikeResponse,
     BlogStatsResponse,
 )
 
-# =========================
-# CONFIG
-# =========================
-
-MAX_FILE_SIZE = 5 * 1024 * 1024
-
-ALLOWED_FORMATS = {
-    "JPEG": ".jpg",
-    "PNG": ".png",
-    "WEBP": ".webp"
-}
-
-UPLOAD_DIR = (
-    Path(__file__).resolve().parents[2]
-    / "uploads"
-    / "blogs"
-)
-
-UPLOAD_URL = "/uploads/blogs"
-
-
-# =========================
-# IMAGE HANDLING
-# =========================
-
-def _save_blog_image(file: UploadFile | None):
-    if file is None:
-        return None
-
-    try:
-        file.file.seek(0)
-        content = file.file.read(MAX_FILE_SIZE + 1)
-
-        if not content:
-            raise HTTPException(
-                status_code=422,
-                detail="File ảnh không được để trống"
-            )
-
-        if len(content) > MAX_FILE_SIZE:
-            raise HTTPException(
-                status_code=413,
-                detail="Ảnh không được vượt quá 5MB"
-            )
-
-        try:
-            image = Image.open(__import__("io").BytesIO(content))
-            image.verify()
-
-            image = Image.open(__import__("io").BytesIO(content))
-            image_format = image.format
-            image = ImageOps.exif_transpose(image)
-
-        except (
-            UnidentifiedImageError,
-            OSError,
-            Image.DecompressionBombError
-        ):
-            raise HTTPException(
-                status_code=422,
-                detail="File tải lên không phải ảnh hợp lệ"
-            )
-
-        if image_format not in ALLOWED_FORMATS:
-            raise HTTPException(
-                status_code=422,
-                detail="Chỉ chấp nhận ảnh JPEG, PNG hoặc WEBP"
-            )
-
-        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-        filename = f"{uuid4().hex}{ALLOWED_FORMATS[image_format]}"
-        file_path = UPLOAD_DIR / filename
-
-        if image_format == "JPEG" and image.mode not in ("RGB", "L"):
-            image = image.convert("RGB")
-
-        image.save(
-            file_path,
-            format=image_format,
-            optimize=True
-        )
-
-        return f"{UPLOAD_URL}/{filename}"
-
-    except HTTPException:
-        raise
-
-    except OSError:
-        raise HTTPException(
-            status_code=422,
-            detail="Không thể xử lý file ảnh"
-        )
-
-
-def _delete_blog_image(image_url: str | None):
-    if not image_url or not image_url.startswith(f"{UPLOAD_URL}/"):
-        return
-
-    filename = image_url.removeprefix(f"{UPLOAD_URL}/")
-
-    # Chỉ cho phép xóa file nằm trực tiếp trong thư mục ảnh Blog
-    if not filename or Path(filename).name != filename:
-        return
-
-    file_path = UPLOAD_DIR / filename
-
-    try:
-        if file_path.is_file():
-            file_path.unlink()
-    except OSError:
-        # Không làm hỏng thao tác database chỉ vì không xóa được file
-        pass
+from app.utils.image_upload import save_image, delete_image
 
 
 # =========================
@@ -243,6 +127,7 @@ def get_blogs(
         total=total
     )
 
+
 def get_blog_detail(db: Session, blog_id: int):
     blog = _get_blog_or_404(db, blog_id)
     return _build_blog_response(blog)
@@ -270,7 +155,11 @@ def create_blog(
             detail="Nội dung bài viết không được để trống"
         )
 
-    image_url = _save_blog_image(cover_image)
+    image_url = (
+        save_image(cover_image, "blogs")
+        if cover_image is not None
+        else None
+    )
 
     try:
         blog = blog_repository.create_blog(
@@ -284,7 +173,7 @@ def create_blog(
         return _build_blog_response(blog)
 
     except Exception:
-        _delete_blog_image(image_url)
+        delete_image(image_url)
         raise
 
 
@@ -335,7 +224,7 @@ def update_blog(
     new_image_url = None
 
     if cover_image is not None:
-        new_image_url = _save_blog_image(cover_image)
+        new_image_url = save_image(cover_image, "blogs")
         update_data["thumbnail_url"] = new_image_url
 
     elif remove_cover_image:
@@ -355,14 +244,14 @@ def update_blog(
         )
 
     except Exception:
-        _delete_blog_image(new_image_url)
+        delete_image(new_image_url)
         raise
 
-    # Chỉ xóa ảnh cũ sau khi cập nhật database thành công
+    # Chỉ xóa ảnh cũ sau khi database cập nhật thành công
     if old_image_url and (
         cover_image is not None or remove_cover_image
     ):
-        _delete_blog_image(old_image_url)
+        delete_image(old_image_url)
 
     return _build_blog_response(updated_blog)
 
@@ -498,6 +387,11 @@ def delete_blog_comment(db: Session, comment_id: int, user):
     _check_owner_or_admin(user, comment.user_id)
 
     blog_repository.delete_blog_comment(db, comment)
+
+
+# =========================
+# BLOG STATS
+# =========================
 
 def get_blog_stats(db: Session, blog_id: int):
     _get_blog_or_404(db, blog_id)

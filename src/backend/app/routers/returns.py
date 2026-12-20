@@ -1,7 +1,4 @@
-
-from io import BytesIO
-from pathlib import Path
-from uuid import uuid4
+from app.utils.image_upload import save_image
 
 from fastapi import (
     APIRouter,
@@ -12,12 +9,11 @@ from fastapi import (
     UploadFile,
     status,
 )
-from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.core.security import get_current_user, require_admin
-
+from app.utils.image_upload import save_image, delete_image
 from app.schemas.returns import (
     ReturnCreate,
     ReturnCreateResponse,
@@ -37,22 +33,6 @@ from app.repositories import return_repository as repo
 
 
 router = APIRouter(tags=["Returns"])
-
-# =====================================================
-# UPLOAD CONFIGURATION
-# =====================================================
-
-UPLOAD_DIR = Path(__file__).resolve().parents[1] / "uploads" / "returns"
-
-MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
-MAX_FILES = 5
-
-ALLOWED_FORMATS = {
-    "JPEG": ".jpg",
-    "PNG": ".png",
-    "WEBP": ".webp",
-}
-
 
 # =====================================================
 # 1. CREATE RETURN REQUEST
@@ -87,7 +67,7 @@ def create_return(
     "/orders/{order_id}/returns/images",
     response_model=ReturnImageUploadResponse,
 )
-def upload_return_images(
+async def upload_return_images(
     order_id: int,
     files: list[UploadFile] = File(...),
     db: Session = Depends(get_db),
@@ -107,69 +87,31 @@ def upload_return_images(
             detail="Vui lòng chọn ít nhất một ảnh"
         )
 
+    MAX_FILES = 5
+
     if len(files) > MAX_FILES:
         raise HTTPException(
             status_code=422,
             detail=f"Chỉ được tải tối đa {MAX_FILES} ảnh"
         )
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-    saved_paths = []
     image_urls = []
 
     try:
         for file in files:
-            content = file.file.read(MAX_FILE_SIZE + 1)
-
-            if not content:
-                raise HTTPException(
-                    status_code=422,
-                    detail="File ảnh không được để trống"
-                )
-
-            if len(content) > MAX_FILE_SIZE:
-                raise HTTPException(
-                    status_code=413,
-                    detail="Mỗi ảnh không được vượt quá 5 MB"
-                )
-
-            try:
-                image = Image.open(BytesIO(content))
-                image.verify()
-
-                image_format = image.format
-
-            except Exception:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"File {file.filename} không phải ảnh hợp lệ"
-                )
-
-            if image_format not in ALLOWED_FORMATS:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Chỉ chấp nhận ảnh JPEG, PNG hoặc WEBP"
-                )
-
-            extension = ALLOWED_FORMATS[image_format]
-            filename = f"{uuid4().hex}{extension}"
-            file_path = UPLOAD_DIR / filename
-
-            with open(file_path, "wb") as output:
-                output.write(content)
-
-            saved_paths.append(file_path)
-            image_urls.append(f"/uploads/returns/{filename}")
+            image_url = save_image(
+                file=file,
+                folder="returns"
+            )
+            image_urls.append(image_url)
 
         return {
             "image_urls": image_urls
         }
 
     except Exception:
-        for path in saved_paths:
-            if path.exists():
-                path.unlink()
+        for image_url in image_urls:
+            delete_image(image_url)
 
         raise
 
