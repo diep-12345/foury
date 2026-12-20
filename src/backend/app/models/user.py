@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 
@@ -135,6 +134,11 @@ class User(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now()
+    )
+
+    last_tier_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
     )
 
     last_delivered_order_at: Mapped[datetime | None] = mapped_column(
