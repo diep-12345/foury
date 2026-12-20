@@ -182,6 +182,12 @@ def count_blog_likes(db: Session, blog_id: int):
         .scalar()
     ) or 0
 
+def count_blog_comments(db: Session, blog_id: int):
+    return (
+        db.query(func.count(BlogComment.comment_id))
+        .filter(BlogComment.blog_id == blog_id)
+        .scalar()
+    ) or 0
 
 # =========================
 # BLOG COMMENTS

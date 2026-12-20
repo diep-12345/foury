@@ -15,7 +15,9 @@ from app.schemas.blog import (
     BlogCommentListResponse,
     BlogLikeResponse
 )
-
+from app.schemas.blog import (
+    BlogStatsResponse,
+)
 
 # =========================
 # CONFIG
@@ -496,3 +498,12 @@ def delete_blog_comment(db: Session, comment_id: int, user):
     _check_owner_or_admin(user, comment.user_id)
 
     blog_repository.delete_blog_comment(db, comment)
+
+def get_blog_stats(db: Session, blog_id: int):
+    _get_blog_or_404(db, blog_id)
+
+    return BlogStatsResponse(
+        blog_id=blog_id,
+        like_count=blog_repository.count_blog_likes(db, blog_id),
+        comment_count=blog_repository.count_blog_comments(db, blog_id)
+    )

@@ -53,3 +53,8 @@ class BlogCommentListResponse(BaseModel):
 class BlogLikeResponse(BaseModel):
     liked: bool
     like_count: int
+
+class BlogStatsResponse(BaseModel):
+    blog_id: int
+    like_count: int
+    comment_count: int

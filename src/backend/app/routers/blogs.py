@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from datetime import date
 from app.database import get_db
 from app.core.security import get_current_user
-
 from app.schemas.blog import (
     BlogResponse,
     BlogListResponse,
@@ -21,7 +20,8 @@ from app.schemas.blog import (
     BlogCommentUpdate,
     BlogCommentResponse,
     BlogCommentListResponse,
-    BlogLikeResponse
+    BlogLikeResponse,
+    BlogStatsResponse
 )
 
 from app.services import blog_service
@@ -136,6 +136,18 @@ def delete_blog(
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+@router.get(
+    "/{blog_id}/stats",
+    response_model=BlogStatsResponse
+)
+def get_blog_stats(
+    blog_id: int,
+    db: Session = Depends(get_db)
+):
+    return blog_service.get_blog_stats(
+        db=db,
+        blog_id=blog_id
+    )
 
 # =========================
 # BLOG LIKES
