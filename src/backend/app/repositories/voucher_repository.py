@@ -49,6 +49,8 @@ def assign_vouchers_to_user(
     user_id: int,
     vouchers: list[Voucher]
 ):
+    assigned_count = 0
+
     for voucher in vouchers:
         existing = (
             db.query(UserVoucher)
@@ -69,3 +71,7 @@ def assign_vouchers_to_user(
                 status="available"
             )
         )
+
+        assigned_count += 1
+
+    return assigned_count
