@@ -19,6 +19,7 @@ from app.routers import orders
 from app.routers import addresses
 from app.routers import returns
 from app.routers import vouchers
+from app.routers import upload
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -72,6 +73,7 @@ app.include_router(orders.router)
 app.include_router(addresses.router)
 app.include_router(returns.router)
 app.include_router(vouchers.router)
+app.include_router(upload.router)
 @app.get("/")
 def home():
     return {"message": "Foury API is running!"}
