@@ -23,53 +23,52 @@ VN_PHONE_PREFIXES = [
 ]
 
 VN_LOCATIONS = {
-    'Hà Nội': {
-        'Quận Hoàn Kiếm': ['Phường Hàng Bạc', 'Phường Hàng Bông', 'Phường Tràng Tiền', 'Phường Cửa Nam'],
-        'Quận Đống Đa': ['Phường Láng Hạ', 'Phường Ô Chợ Dừa', 'Phường Trung Liệt', 'Phường Khâm Thiên'],
-        'Quận Cầu Giấy': ['Phường Dịch Vọng', 'Phường Trung Hòa', 'Phường Nghĩa Tân', 'Phường Mai Dịch'],
-        'Quận Ba Đình': ['Phường Điện Biên', 'Phường Kim Mã', 'Phường Ngọc Hà', 'Phường Giảng Võ'],
-        'Quận Hai Bà Trưng': ['Phường Bách Khoa', 'Phường Minh Khai', 'Phường Lê Đại Hành', 'Phường Vĩnh Tuy'],
-        'Quận Thanh Xuân': ['Phường Nhân Chính', 'Phường Khương Trung', 'Phường Thanh Xuân Trung'],
-        'Quận Hà Đông': ['Phường Mộ Lao', 'Phường Văn Quán', 'Phường Quang Trung'],
-    },
-    'Hồ Chí Minh': {
-        'Quận 1': ['Phường Bến Nghé', 'Phường Bến Thành', 'Phường Đa Kao', 'Phường Tân Định'],
-        'Quận 3': ['Phường Võ Thị Sáu', 'Phường 1', 'Phường 5', 'Phường 9'],
-        'Quận 7': ['Phường Tân Phong', 'Phường Tân Phú', 'Phường Phú Mỹ'],
-        'Quận Bình Thạnh': ['Phường 19', 'Phường 22', 'Phường 25', 'Phường 26'],
-        'Quận Tân Bình': ['Phường 2', 'Phường 4', 'Phường 12', 'Phường 14'],
-        'Quận Phú Nhuận': ['Phường 7', 'Phường 9', 'Phường 11', 'Phường 15'],
-        'Thành phố Thủ Đức': ['Phường Thảo Điền', 'Phường An Phú', 'Phường Linh Trung', 'Phường Hiệp Bình Chánh'],
-    },
-    'Đà Nẵng': {
-        'Quận Hải Châu': ['Phường Thạch Thang', 'Phường Hải Châu 1', 'Phường Hòa Thuận Đông'],
-        'Quận Thanh Khê': ['Phường Vĩnh Trung', 'Phường Tân Chính', 'Phường Chính Gián'],
-        'Quận Sơn Trà': ['Phường An Hải Bắc', 'Phường Phước Mỹ', 'Phường Mân Thái'],
-    },
-    'Hải Phòng': {
-        'Quận Ngô Quyền': ['Phường Lạch Tray', 'Phường Cầu Đất', 'Phường Gia Viên'],
-        'Quận Lê Chân': ['Phường An Biên', 'Phường Trần Nguyên Hãn', 'Phường Kênh Dương'],
-    },
-    'Cần Thơ': {
-        'Quận Ninh Kiều': ['Phường Tân An', 'Phường Xuân Khánh', 'Phường An Hòa'],
-        'Quận Cái Răng': ['Phường Lê Bình', 'Phường Hưng Phú', 'Phường Hưng Thạnh'],
-    },
-    'Bình Dương': {
-        'Thành phố Thủ Dầu Một': ['Phường Phú Cường', 'Phường Hiệp Thành', 'Phường Chánh Nghĩa'],
-        'Thành phố Dĩ An': ['Phường Dĩ An', 'Phường Đông Hòa', 'Phường An Bình'],
-    },
-    'Đồng Nai': {
-        'Thành phố Biên Hòa': ['Phường Tân Hiệp', 'Phường Quyết Thắng', 'Phường Trảng Dài'],
-    },
-    'Khánh Hòa': {
-        'Thành phố Nha Trang': ['Phường Lộc Thọ', 'Phường Phước Tiến', 'Phường Vĩnh Hải'],
-    },
+    'Hà Nội': [
+        'Phường Hàng Bạc', 'Phường Hàng Bông', 'Phường Tràng Tiền', 'Phường Cửa Nam',
+        'Phường Láng Hạ', 'Phường Ô Chợ Dừa', 'Phường Trung Liệt', 'Phường Khâm Thiên',
+        'Phường Dịch Vọng', 'Phường Trung Hòa', 'Phường Nghĩa Tân', 'Phường Mai Dịch',
+        'Phường Điện Biên', 'Phường Kim Mã', 'Phường Ngọc Hà', 'Phường Giảng Võ',
+        'Phường Bách Khoa', 'Phường Minh Khai', 'Phường Lê Đại Hành', 'Phường Vĩnh Tuy',
+        'Phường Nhân Chính', 'Phường Khương Trung', 'Phường Thanh Xuân Trung',
+        'Phường Mộ Lao', 'Phường Văn Quán', 'Phường Quang Trung',
+    ],
+    'Hồ Chí Minh': [
+        'Phường Bến Nghé', 'Phường Bến Thành', 'Phường Đa Kao', 'Phường Tân Định',
+        'Phường Võ Thị Sáu', 'Phường 1', 'Phường 5', 'Phường 9',
+        'Phường Tân Phong', 'Phường Tân Phú', 'Phường Phú Mỹ',
+        'Phường 19', 'Phường 22', 'Phường 25', 'Phường 26',
+        'Phường 2', 'Phường 4', 'Phường 12', 'Phường 14',
+        'Phường 7', 'Phường 11', 'Phường 15',
+        'Phường Thảo Điền', 'Phường An Phú', 'Phường Linh Trung', 'Phường Hiệp Bình Chánh',
+    ],
+    'Đà Nẵng': [
+        'Phường Thạch Thang', 'Phường Hải Châu 1', 'Phường Hòa Thuận Đông',
+        'Phường Vĩnh Trung', 'Phường Tân Chính', 'Phường Chính Gián',
+        'Phường An Hải Bắc', 'Phường Phước Mỹ', 'Phường Mân Thái',
+    ],
+    'Hải Phòng': [
+        'Phường Lạch Tray', 'Phường Cầu Đất', 'Phường Gia Viên',
+        'Phường An Biên', 'Phường Trần Nguyên Hãn', 'Phường Kênh Dương',
+    ],
+    'Cần Thơ': [
+        'Phường Tân An', 'Phường Xuân Khánh', 'Phường An Hòa',
+        'Phường Lê Bình', 'Phường Hưng Phú', 'Phường Hưng Thạnh',
+    ],
+    'Bình Dương': [
+        'Phường Phú Cường', 'Phường Hiệp Thành', 'Phường Chánh Nghĩa',
+        'Phường Dĩ An', 'Phường Đông Hòa', 'Phường An Bình',
+    ],
+    'Đồng Nai': [
+        'Phường Tân Hiệp', 'Phường Quyết Thắng', 'Phường Trảng Dài',
+    ],
+    'Khánh Hòa': [
+        'Phường Lộc Thọ', 'Phường Phước Tiến', 'Phường Vĩnh Hải',
+    ],
 }
 
 # Giữ lại các list phẳng để tương thích ngược nếu module khác có import
 VN_CITIES = list(VN_LOCATIONS.keys())
-VN_DISTRICTS = [d for districts in VN_LOCATIONS.values() for d in districts.keys()]
-VN_WARDS = [w for districts in VN_LOCATIONS.values() for wards in districts.values() for w in wards]
+VN_WARDS = [w for wards in VN_LOCATIONS.values() for w in wards]
 
 # Tên đường
 VN_STREETS = [
@@ -115,16 +114,14 @@ def random_email(full_name: str = None, index: int | None = None) -> str:
     return f"{username}.{tag}@{random.choice(EMAIL_DOMAINS)}"
 
 
-def random_vn_address() -> tuple[str, str, str, str]:
+def random_vn_address() -> tuple[str, str, str]:
     # Sinh địa chỉ
     # Tăng trọng số cho Hà Nội và TP.HCM
     cities = list(VN_LOCATIONS.keys())
     weights = [0.35 if c in ('Hà Nội', 'Hồ Chí Minh') else 0.05 for c in cities]
     province = random.choices(cities, weights=weights, k=1)[0]
 
-    districts_map = VN_LOCATIONS[province]
-    district = random.choice(list(districts_map.keys()))
-    ward = random.choice(districts_map[district])
+    ward = random.choice(VN_LOCATIONS[province])
 
     house = random.randint(1, 999)
     if random.random() < 0.3:  # 30% có ngõ/hẻm
@@ -132,7 +129,7 @@ def random_vn_address() -> tuple[str, str, str, str]:
         house = f"{house}/{random.randint(1, 50)} {alley_label} {random.randint(1, 30)}"
     street_address = f"Số {house} đường {random.choice(VN_STREETS)}"
 
-    return (province, district, ward, street_address)
+    return (province, ward, street_address)
 
 
 def fake_bcrypt_hash() -> str:
