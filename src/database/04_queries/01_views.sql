@@ -79,7 +79,7 @@ LEFT JOIN return_requests rr ON rr.order_id = o.order_id
 LEFT JOIN refunds rf ON rf.return_id = rr.return_id;
 
 
--- View 3: Tổng quan hạng thành viên và ví voucher khả dụng của từng khách hàng
+-- View 3: Tổng quan hạng thành viên, chu kỳ 1 năm và ví voucher khả dụng của từng khách hàng
 CREATE OR REPLACE VIEW v_user_membership AS
 SELECT
     u.user_id,
@@ -90,6 +90,13 @@ SELECT
     mt.tier_level,
     u.total_spent,
     u.completed_orders_count,
+    u.last_delivered_order_at,
+    u.tier_updated_at,
+    (GREATEST(COALESCE(u.last_delivered_order_at, u.created_at), u.tier_updated_at) + INTERVAL '1 year') AS tier_cycle_expires_at,
+    (
+        u.last_delivered_order_at IS NULL
+        OR u.last_delivered_order_at < CURRENT_TIMESTAMP - INTERVAL '1 year'
+    ) AS is_inactive_over_1_year,
     next_mt.name AS next_tier_name,
     GREATEST(0, COALESCE(next_mt.min_spent - u.total_spent, 0)) AS amount_to_next_tier,
     GREATEST(0, COALESCE(next_mt.min_orders - u.completed_orders_count, 0)) AS orders_to_next_tier,
