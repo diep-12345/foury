@@ -4,14 +4,12 @@ from fastapi import (
     File,
     HTTPException,
     Query,
-    UploadFile,
     status,
 )
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.core.security import get_current_user, require_admin
-from app.utils.image_upload import save_image, delete_image
 from app.schemas.returns import (
     ReturnCreate,
     ReturnCreateResponse,
@@ -24,6 +22,7 @@ from app.schemas.returns import (
     ReturnProcessingStatusResponse,
     RefundCreateRequest,
     RefundCreateResponse,
+    ReturnImageUploadRequest
 )
 
 from app.services import return_service
@@ -67,7 +66,7 @@ def create_return(
 )
 def upload_return_images(
     order_id: int,
-    files: list[UploadFile] = File(...),
+    data: ReturnImageUploadRequest,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
@@ -79,44 +78,18 @@ def upload_return_images(
             detail="Không tìm thấy đơn hàng"
         )
 
-    if not files:
+    if any(
+        not url.startswith("/uploads/returns/")
+        for url in data.image_urls
+    ):
         raise HTTPException(
             status_code=422,
-            detail="Vui lòng chọn ít nhất một ảnh"
+            detail="URL ảnh không hợp lệ"
         )
 
-    MAX_FILES = 5
-
-    if len(files) > MAX_FILES:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Chỉ được tải tối đa {MAX_FILES} ảnh"
-        )
-
-    image_urls = []
-
-    try:
-        for file in files:
-            image_url = save_image(
-                file=file,
-                folder="returns"
-            )
-            image_urls.append(image_url)
-
-        return {
-            "image_urls": image_urls
-        }
-
-    except Exception:
-        for image_url in image_urls:
-            delete_image(image_url)
-
-        raise
-
-    finally:
-        for file in files:
-            file.file.close()
-
+    return {
+        "image_urls": data.image_urls
+    }
 
 # =====================================================
 # 3. GET MY RETURNS

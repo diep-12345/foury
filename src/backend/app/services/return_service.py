@@ -36,8 +36,25 @@ def _commit(db: Session):
 def _not_found():
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
-        detail="Không tìm thấy yêu cầu hoàn hàng"
+        detail="Không tìm thấy yêu cầu hoàn hàng",
     )
+
+
+def _validate_return_image_urls(image_urls: list[str]):
+    if len(image_urls) > 5:
+        raise HTTPException(
+            status_code=422,
+            detail="Mỗi yêu cầu hoàn hàng chỉ được gửi tối đa 5 ảnh",
+        )
+
+    if any(
+        not url.startswith("/uploads/returns/")
+        for url in image_urls
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="URL ảnh hoàn hàng không hợp lệ",
+        )
 
 
 def _add_history(
@@ -57,6 +74,7 @@ def _add_history(
         changed_by=changed_by,
         note=note,
     )
+
     repo.create_return_history(db, history)
 
 
@@ -70,78 +88,94 @@ def create_return_request(
     order_id: int,
     data: ReturnCreate,
 ):
-    # Tránh gửi lặp một sản phẩm nhiều lần trong cùng request
-    order_item_ids = [item.order_item_id for item in data.items]
+    order_item_ids = [
+        item.order_item_id for item in data.items
+    ]
 
+    # Không cho phép chọn trùng sản phẩm
     if len(order_item_ids) != len(set(order_item_ids)):
         raise HTTPException(
             status_code=422,
-            detail="Không được chọn trùng sản phẩm trong yêu cầu hoàn hàng"
+            detail="Không được chọn trùng sản phẩm trong yêu cầu hoàn hàng",
         )
+
+    # Kiểm tra URL ảnh
+    _validate_return_image_urls(data.image_urls)
 
     try:
         # Khóa đơn hàng để hạn chế request đồng thời
-        order = repo.get_order_by_id_for_update(db, order_id)
+        order = repo.get_order_by_id_for_update(
+            db,
+            order_id,
+        )
 
         if not order or order.user_id != user.user_id:
             raise HTTPException(
                 status_code=404,
-                detail="Không tìm thấy đơn hàng"
+                detail="Không tìm thấy đơn hàng",
             )
 
         if order.status != "delivered":
             raise HTTPException(
                 status_code=409,
-                detail="Chỉ được yêu cầu hoàn hàng với đơn đã giao thành công"
+                detail="Chỉ được yêu cầu hoàn hàng với đơn đã giao thành công",
             )
 
-        delivered_at = repo.get_delivered_at(db, order_id)
+        delivered_at = repo.get_delivered_at(
+            db,
+            order_id,
+        )
 
         if delivered_at is None:
             raise HTTPException(
                 status_code=409,
-                detail="Không xác định được thời điểm giao hàng thành công"
+                detail="Không xác định được thời điểm giao hàng thành công",
             )
 
         now = datetime.now(timezone.utc)
 
-        # Đảm bảo datetime có timezone
         if delivered_at.tzinfo is None:
-            delivered_at = delivered_at.replace(tzinfo=timezone.utc)
+            delivered_at = delivered_at.replace(
+                tzinfo=timezone.utc
+            )
 
         deadline = delivered_at + timedelta(days=3)
 
         if now > deadline:
             raise HTTPException(
                 status_code=409,
-                detail="Đã quá thời hạn 3 ngày kể từ khi giao hàng thành công"
+                detail="Đã quá thời hạn 3 ngày kể từ khi giao hàng thành công",
             )
 
+        # Solea chỉ hỗ trợ pickup
         if data.return_method != "pickup":
             raise HTTPException(
                 status_code=422,
-                detail="Solea chỉ hỗ trợ phương thức pickup"
+                detail="Solea chỉ hỗ trợ phương thức pickup",
             )
 
-        # Kiểm tra từng sản phẩm và số lượng
+        # Kiểm tra sản phẩm và số lượng hoàn
         selected_items = []
 
         for item in data.items:
             order_item = repo.get_order_item_by_order(
                 db,
                 order_id,
-                item.order_item_id
+                item.order_item_id,
             )
 
             if not order_item:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Sản phẩm {item.order_item_id} không thuộc đơn hàng"
+                    detail=(
+                        f"Sản phẩm {item.order_item_id} "
+                        "không thuộc đơn hàng"
+                    ),
                 )
 
             previous_quantity = repo.get_active_returned_quantity(
                 db,
-                item.order_item_id
+                item.order_item_id,
             )
 
             if previous_quantity + item.quantity > order_item.quantity:
@@ -150,11 +184,12 @@ def create_return_request(
                     detail=(
                         f"Số lượng yêu cầu hoàn của sản phẩm "
                         f"{item.order_item_id} vượt số lượng được phép"
-                    )
+                    ),
                 )
 
             selected_items.append((item, order_item))
 
+        # Tạo yêu cầu hoàn hàng
         bank = data.bank_account
 
         return_request = ReturnRequest(
@@ -174,8 +209,12 @@ def create_return_request(
             ),
         )
 
-        repo.create_return_request(db, return_request)
+        repo.create_return_request(
+            db,
+            return_request,
+        )
 
+        # Tạo các sản phẩm trong yêu cầu hoàn
         for item, order_item in selected_items:
             repo.create_return_item(
                 db,
@@ -184,19 +223,20 @@ def create_return_request(
                     order_item_id=order_item.order_item_id,
                     quantity=item.quantity,
                     unit_price=order_item.unit_price,
-                )
+                ),
             )
 
-        # Lưu các URL ảnh đã có sẵn (nếu có)
+        # Lưu URL ảnh vào database
         for image_url in data.image_urls:
             repo.create_return_image(
                 db,
                 ReturnImage(
                     return_id=return_request.return_id,
                     image_url=image_url,
-                )
+                ),
             )
 
+        # Ghi nhận lịch sử
         _add_history(
             db=db,
             return_id=return_request.return_id,
@@ -233,7 +273,7 @@ def get_my_returns(
     if page < 1 or limit < 1 or limit > 100:
         raise HTTPException(
             status_code=422,
-            detail="Tham số phân trang không hợp lệ"
+            detail="Tham số phân trang không hợp lệ",
         )
 
     items, total = repo.get_user_returns(
@@ -270,7 +310,10 @@ def get_return_detail(
     if not return_request:
         _not_found()
 
-    detail = repo.get_return_detail(db, return_id)
+    detail = repo.get_return_detail(
+        db,
+        return_id,
+    )
 
     return {
         "return_request": detail,
@@ -318,7 +361,7 @@ def decide_return_request(
         if return_request.status != "pending":
             raise HTTPException(
                 status_code=409,
-                detail="Yêu cầu hoàn hàng đã được xử lý trước đó"
+                detail="Yêu cầu hoàn hàng đã được xử lý trước đó",
             )
 
         if data.decision == "rejected" and not (
@@ -326,7 +369,7 @@ def decide_return_request(
         ):
             raise HTTPException(
                 status_code=422,
-                detail="Bắt buộc nhập lý do từ chối"
+                detail="Bắt buộc nhập lý do từ chối",
             )
 
         old_status = return_request.status
@@ -371,7 +414,6 @@ def update_return_processing_status(
     return_id: int,
     data: ReturnProcessingStatusRequest,
 ):
-    # Thứ tự xử lý hợp lệ
     transitions = {
         "awaiting_pickup": {"picked_up"},
         "picked_up": {"received"},
@@ -391,7 +433,7 @@ def update_return_processing_status(
         if return_request.status != "approved":
             raise HTTPException(
                 status_code=409,
-                detail="Chỉ yêu cầu đã được duyệt mới được xử lý"
+                detail="Chỉ yêu cầu đã được duyệt mới được xử lý",
             )
 
         old_status = return_request.processing_status
@@ -400,7 +442,7 @@ def update_return_processing_status(
         if new_status not in transitions.get(old_status, set()):
             raise HTTPException(
                 status_code=409,
-                detail="Không thể chuyển sang trạng thái xử lý này"
+                detail="Không thể chuyển sang trạng thái xử lý này",
             )
 
         return_request.processing_status = new_status
@@ -449,19 +491,19 @@ def record_refund(
         if return_request.status != "approved":
             raise HTTPException(
                 status_code=409,
-                detail="Chỉ yêu cầu hoàn hàng đã được duyệt mới được hoàn tiền"
+                detail="Chỉ yêu cầu hoàn hàng đã được duyệt mới được hoàn tiền",
             )
 
         if return_request.processing_status != "completed":
             raise HTTPException(
                 status_code=409,
-                detail="Phải hoàn tất xử lý hàng trả trước khi ghi nhận hoàn tiền"
+                detail="Phải hoàn tất xử lý hàng trả trước khi ghi nhận hoàn tiền",
             )
 
         if return_request.refund_status == "refunded":
             raise HTTPException(
                 status_code=409,
-                detail="Yêu cầu này đã được hoàn tiền"
+                detail="Yêu cầu này đã được hoàn tiền",
             )
 
         existing_refund = repo.get_refund_by_return_id(
@@ -472,10 +514,13 @@ def record_refund(
         if existing_refund:
             raise HTTPException(
                 status_code=409,
-                detail="Giao dịch hoàn tiền đã tồn tại"
+                detail="Giao dịch hoàn tiền đã tồn tại",
             )
 
-        return_items = repo.get_return_items(db, return_id)
+        return_items = repo.get_return_items(
+            db,
+            return_id,
+        )
 
         expected_amount = sum(
             (
@@ -489,9 +534,12 @@ def record_refund(
             raise HTTPException(
                 status_code=409,
                 detail={
-                    "message": "Số tiền hoàn không khớp giá trị sản phẩm được duyệt",
+                    "message": (
+                        "Số tiền hoàn không khớp giá trị "
+                        "sản phẩm được duyệt"
+                    ),
                     "expected_amount": str(expected_amount),
-                }
+                },
             )
 
         refund = Refund(
@@ -504,7 +552,10 @@ def record_refund(
             processed_by=admin.user_id,
         )
 
-        repo.create_refund(db, refund)
+        repo.create_refund(
+            db,
+            refund,
+        )
 
         return_request.refund_status = "refunded"
 
