@@ -44,6 +44,7 @@ ALTER TABLE users
     DROP COLUMN IF EXISTS completed_orders_count,
     DROP COLUMN IF EXISTS total_spent,
     DROP COLUMN IF EXISTS tier_id;
+    DROP COLUMN IF EXISTS last_tier_reviewed_at;
 
 -- 4. Xóa bảng hạng thành viên
 DROP TABLE IF EXISTS membership_tiers;

@@ -117,6 +117,7 @@ ALTER TABLE users
     ADD COLUMN IF NOT EXISTS completed_orders_count INT NOT NULL DEFAULT 0 CHECK (completed_orders_count >= 0),
     ADD COLUMN IF NOT EXISTS tier_updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ADD COLUMN IF NOT EXISTS last_delivered_order_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS last_tier_reviewed_at TIMESTAMPTZ;
 
 -- 3. Mở rộng bảng vouchers: gắn hạng tối thiểu, mô tả, giới hạn mỗi user và ràng buộc giá
 ALTER TABLE vouchers
@@ -259,6 +260,7 @@ DECLARE
     v_last_delivered_at TIMESTAMPTZ;
     v_current_level SMALLINT;
     v_tier_updated_at TIMESTAMPTZ;
+    v_last_tier_reviewed_at TIMESTAMPTZ;
     v_user_created_at TIMESTAMPTZ;
     v_earned_level SMALLINT;
     v_final_level SMALLINT;
@@ -268,8 +270,9 @@ BEGIN
     SELECT
         COALESCE(mt.tier_level, 1),
         u.tier_updated_at,
+        u.last_tier_reviewed_at
         u.created_at
-    INTO v_current_level, v_tier_updated_at, v_user_created_at
+    INTO v_current_level, v_tier_updated_at, v_last_tier_reviewed_at, v_user_created_at
     FROM users u
     LEFT JOIN membership_tiers mt ON mt.tier_id = u.tier_id
     WHERE u.user_id = p_user_id;
@@ -312,7 +315,10 @@ BEGIN
 
         -- Tụt 1 hạng nếu đã quá 1 năm kể từ lần mua cuối (hoặc lần cập nhật/tụt hạng cuối)
         IF v_current_level > 1
-           AND GREATEST(COALESCE(v_last_delivered_at, v_user_created_at), v_tier_updated_at) <= v_window_start THEN
+           AND GREATEST(
+               COALESCE(v_last_delivered_at, v_user_created_at),
+               COALESCE(v_last_tier_reviewed_at, v_tier_updated_at)
+           ) <= v_window_start THEN
             v_final_level := GREATEST(1, v_current_level - 1);
             v_new_tier_updated_at := p_as_of;
         END IF;
@@ -337,6 +343,7 @@ BEGIN
         last_delivered_order_at = v_last_delivered_at,
         tier_id = COALESCE(v_new_tier_id, tier_id),
         tier_updated_at = v_new_tier_updated_at,
+        last_tier_reviewed_at = p_as_of,
         updated_at = CURRENT_TIMESTAMP
     WHERE user_id = p_user_id;
 
@@ -374,6 +381,10 @@ BEGIN
           AND (
               u.last_delivered_order_at IS NULL
               OR u.last_delivered_order_at < v_window_start
+          )
+          AND (
+              u.last_tier_reviewed_at IS NULL
+              OR u.last_tier_reviewed_at <= v_window_start
           )
     LOOP
         v_old_tier_id := v_rec.tier_id;
