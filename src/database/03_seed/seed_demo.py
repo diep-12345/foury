@@ -33,14 +33,14 @@ def run_demo_seed():
                 cur.execute(truncate_sql)
                 print("Đã xóa sạch dữ liệu cũ và reset sequence ID về 1.")
 
-            # 2. Sinh dữ liệu quy mô nhỏ (users phủ 730 ngày để có thể test chu kỳ 1 năm)
+            # 2. Sinh dữ liệu quy mô nhỏ 
             users_info = gen_users(
                 cur,
                 num_users=30,
                 num_admins=2,
                 addresses_per_user=2,
                 num_admin_logs=20,
-                days_back=730,
+                days_back=30,
             )
 
             variants = gen_products(

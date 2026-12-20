@@ -16,8 +16,6 @@ DROP TRIGGER IF EXISTS trg_users_grant_bronze_vouchers ON users;
 DROP TRIGGER IF EXISTS trg_users_default_tier ON users;
 
 DROP FUNCTION IF EXISTS fn_trg_orders_update_user_tier();
-DROP FUNCTION IF EXISTS fn_process_yearly_tier_downgrade(TIMESTAMPTZ);
-DROP FUNCTION IF EXISTS fn_recalculate_user_tier(INT, TIMESTAMPTZ);
 DROP FUNCTION IF EXISTS fn_recalculate_user_tier(INT);
 DROP FUNCTION IF EXISTS fn_trg_user_grant_vouchers();
 DROP FUNCTION IF EXISTS fn_grant_vouchers_for_user(INT);
@@ -39,8 +37,6 @@ ALTER TABLE vouchers
     DROP COLUMN IF EXISTS min_tier_id;
 
 ALTER TABLE users
-    DROP COLUMN IF EXISTS last_delivered_order_at,
-    DROP COLUMN IF EXISTS tier_updated_at,
     DROP COLUMN IF EXISTS completed_orders_count,
     DROP COLUMN IF EXISTS total_spent,
     DROP COLUMN IF EXISTS tier_id;

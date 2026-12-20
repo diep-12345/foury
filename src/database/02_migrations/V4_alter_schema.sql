@@ -110,13 +110,11 @@ VALUES
     ('diamond', 'Kim cương', 4, 10000000, 10, 'Tích lũy từ 10.000.000đ và tối thiểu 10 đơn giao thành công')
 ON CONFLICT (code) DO NOTHING;
 
--- 2. Mở rộng bảng users để lưu hạng hiện tại, chỉ số tích lũy trong 1 năm và mốc xét tụt hạng
+-- 2. Mở rộng bảng users để lưu hạng hiện tại và chỉ số tích lũy
 ALTER TABLE users
     ADD COLUMN IF NOT EXISTS tier_id INT REFERENCES membership_tiers(tier_id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS total_spent NUMERIC(14, 0) NOT NULL DEFAULT 0 CHECK (total_spent >= 0),
-    ADD COLUMN IF NOT EXISTS completed_orders_count INT NOT NULL DEFAULT 0 CHECK (completed_orders_count >= 0),
-    ADD COLUMN IF NOT EXISTS tier_updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    ADD COLUMN IF NOT EXISTS last_delivered_order_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS completed_orders_count INT NOT NULL DEFAULT 0 CHECK (completed_orders_count >= 0);
 
 -- 3. Mở rộng bảng vouchers: gắn hạng tối thiểu, mô tả, giới hạn mỗi user và ràng buộc giá
 ALTER TABLE vouchers
@@ -125,7 +123,7 @@ ALTER TABLE vouchers
     ADD COLUMN IF NOT EXISTS description TEXT,
     ADD COLUMN IF NOT EXISTS per_user_limit INT NOT NULL DEFAULT 1 CHECK (per_user_limit > 0);
 
--- Gán hạng mặc định 'Đồng' cho các voucher đã có trước khi chạy V4
+-- Gán hạng mặc định 'Đồng' cho các voucher đã có trước khi chạy V5
 UPDATE vouchers
 SET min_tier_id = (SELECT tier_id FROM membership_tiers WHERE code = 'bronze' LIMIT 1)
 WHERE min_tier_id IS NULL;
@@ -244,157 +242,38 @@ CREATE TRIGGER trg_users_grant_bronze_vouchers
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_user_grant_vouchers();
 
--- Xóa signature cũ (nếu có) trước khi tạo bản có tham số chu kỳ 1 năm
-DROP FUNCTION IF EXISTS fn_recalculate_user_tier(INT);
-
-CREATE OR REPLACE FUNCTION fn_recalculate_user_tier(
-    p_user_id INT,
-    p_as_of TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-)
+CREATE OR REPLACE FUNCTION fn_recalculate_user_tier(p_user_id INT)
 RETURNS VOID AS $$
 DECLARE
-    v_window_start TIMESTAMPTZ := p_as_of - INTERVAL '1 year';
     v_total_spent NUMERIC(14, 0);
     v_completed_orders INT;
-    v_last_delivered_at TIMESTAMPTZ;
-    v_current_level SMALLINT;
-    v_tier_updated_at TIMESTAMPTZ;
-    v_user_created_at TIMESTAMPTZ;
-    v_earned_level SMALLINT;
-    v_final_level SMALLINT;
     v_new_tier_id INT;
-    v_new_tier_updated_at TIMESTAMPTZ;
 BEGIN
-    SELECT
-        COALESCE(mt.tier_level, 1),
-        u.tier_updated_at,
-        u.created_at
-    INTO v_current_level, v_tier_updated_at, v_user_created_at
-    FROM users u
-    LEFT JOIN membership_tiers mt ON mt.tier_id = u.tier_id
-    WHERE u.user_id = p_user_id;
-
-    IF NOT FOUND THEN
-        RETURN;
-    END IF;
-
-    -- Chỉ tính các đơn giao thành công trong vòng 1 năm gần nhất; quá 1 năm sẽ reset tích lũy
     SELECT
         COALESCE(SUM(total_amount), 0),
         COUNT(*)::INT
     INTO v_total_spent, v_completed_orders
     FROM orders
     WHERE user_id = p_user_id
-      AND status = 'delivered'
-      AND created_at >= v_window_start
-      AND created_at <= p_as_of;
-
-    SELECT MAX(created_at)
-    INTO v_last_delivered_at
-    FROM orders
-    WHERE user_id = p_user_id
-      AND status = 'delivered'
-      AND created_at <= p_as_of;
-
-    SELECT COALESCE(MAX(tier_level), 1)::SMALLINT
-    INTO v_earned_level
-    FROM membership_tiers
-    WHERE min_spent <= v_total_spent
-      AND min_orders <= v_completed_orders;
-
-    v_final_level := v_current_level;
-    v_new_tier_updated_at := v_tier_updated_at;
-
-    IF v_last_delivered_at IS NULL OR v_last_delivered_at < v_window_start THEN
-        -- Sau 1 năm không có đơn delivered: reset tiến độ tăng hạng
-        v_total_spent := 0;
-        v_completed_orders := 0;
-
-        -- Tụt 1 hạng nếu đã quá 1 năm kể từ lần mua cuối (hoặc lần cập nhật/tụt hạng cuối)
-        IF v_current_level > 1
-           AND GREATEST(COALESCE(v_last_delivered_at, v_user_created_at), v_tier_updated_at) <= v_window_start THEN
-            v_final_level := GREATEST(1, v_current_level - 1);
-            v_new_tier_updated_at := p_as_of;
-        END IF;
-    ELSE
-        -- Có mua trong vòng 1 năm: tăng hạng nếu đạt đủ điều kiện của hạng cao hơn
-        IF v_earned_level > v_current_level THEN
-            v_final_level := v_earned_level;
-            v_new_tier_updated_at := p_as_of;
-        END IF;
-    END IF;
+      AND status = 'delivered';
 
     SELECT tier_id
     INTO v_new_tier_id
     FROM membership_tiers
-    WHERE tier_level = v_final_level
+    WHERE min_spent <= v_total_spent
+      AND min_orders <= v_completed_orders
+    ORDER BY tier_level DESC
     LIMIT 1;
 
     UPDATE users
     SET
         total_spent = v_total_spent,
         completed_orders_count = v_completed_orders,
-        last_delivered_order_at = v_last_delivered_at,
         tier_id = COALESCE(v_new_tier_id, tier_id),
-        tier_updated_at = v_new_tier_updated_at,
         updated_at = CURRENT_TIMESTAMP
     WHERE user_id = p_user_id;
 
-    -- Cấp voucher tương ứng nếu user tăng hạng (hoặc còn thiếu voucher ở hạng hiện tại)
     PERFORM fn_grant_vouchers_for_user(p_user_id);
-END;
-$$ LANGUAGE plpgsql;
-
--- Hàm job định kỳ (gọi mỗi ngày/mỗi tháng): reset tích lũy quá 1 năm và tụt 1 hạng cho user không mua hàng
-CREATE OR REPLACE FUNCTION fn_process_yearly_tier_downgrade(
-    p_as_of TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-)
-RETURNS INT AS $$
-DECLARE
-    v_window_start TIMESTAMPTZ := p_as_of - INTERVAL '1 year';
-    v_affected INT := 0;
-    v_rec RECORD;
-    v_old_tier_id INT;
-    v_old_spent NUMERIC(14, 0);
-    v_old_orders INT;
-    v_new_tier_id INT;
-    v_new_spent NUMERIC(14, 0);
-    v_new_orders INT;
-BEGIN
-    FOR v_rec IN
-        SELECT u.user_id, u.tier_id, u.total_spent, u.completed_orders_count
-        FROM users u
-        LEFT JOIN membership_tiers mt ON mt.tier_id = u.tier_id
-        WHERE u.role = 'user'
-          AND (
-              u.total_spent > 0
-              OR u.completed_orders_count > 0
-              OR COALESCE(mt.tier_level, 1) > 1
-          )
-          AND (
-              u.last_delivered_order_at IS NULL
-              OR u.last_delivered_order_at < v_window_start
-          )
-    LOOP
-        v_old_tier_id := v_rec.tier_id;
-        v_old_spent := v_rec.total_spent;
-        v_old_orders := v_rec.completed_orders_count;
-
-        PERFORM fn_recalculate_user_tier(v_rec.user_id, p_as_of);
-
-        SELECT tier_id, total_spent, completed_orders_count
-        INTO v_new_tier_id, v_new_spent, v_new_orders
-        FROM users
-        WHERE user_id = v_rec.user_id;
-
-        IF v_new_tier_id IS DISTINCT FROM v_old_tier_id
-           OR v_new_spent IS DISTINCT FROM v_old_spent
-           OR v_new_orders IS DISTINCT FROM v_old_orders THEN
-            v_affected := v_affected + 1;
-        END IF;
-    END LOOP;
-
-    RETURN v_affected;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -403,11 +282,11 @@ RETURNS TRIGGER AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF NEW.status = 'delivered' THEN
-            PERFORM fn_recalculate_user_tier(NEW.user_id, CURRENT_TIMESTAMP);
+            PERFORM fn_recalculate_user_tier(NEW.user_id);
         END IF;
     ELSIF TG_OP = 'UPDATE' THEN
         IF NEW.status = 'delivered' OR OLD.status = 'delivered' THEN
-            PERFORM fn_recalculate_user_tier(NEW.user_id, CURRENT_TIMESTAMP);
+            PERFORM fn_recalculate_user_tier(NEW.user_id);
         END IF;
     END IF;
     RETURN NEW;
@@ -420,22 +299,12 @@ CREATE TRIGGER trg_orders_update_user_tier
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_orders_update_user_tier();
 
--- 6. Đồng bộ lại hạng và ví voucher cho dữ liệu hiện có (chỉ tính tích lũy trong vòng 1 năm)
+-- 6. Đồng bộ lại hạng và ví voucher cho dữ liệu hiện có
 WITH user_stats AS (
     SELECT
         u.user_id,
-        COALESCE(
-            SUM(o.total_amount) FILTER (
-                WHERE o.status = 'delivered'
-                  AND o.created_at >= CURRENT_TIMESTAMP - INTERVAL '1 year'
-            ),
-            0
-        ) AS spent,
-        COUNT(o.order_id) FILTER (
-            WHERE o.status = 'delivered'
-              AND o.created_at >= CURRENT_TIMESTAMP - INTERVAL '1 year'
-        )::INT AS cnt,
-        MAX(o.created_at) FILTER (WHERE o.status = 'delivered') AS last_delivered_at
+        COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'delivered'), 0) AS spent,
+        COUNT(o.order_id) FILTER (WHERE o.status = 'delivered')::INT AS cnt
     FROM users u
     LEFT JOIN orders o ON o.user_id = u.user_id
     GROUP BY u.user_id
@@ -444,7 +313,6 @@ UPDATE users u
 SET
     total_spent = us.spent,
     completed_orders_count = us.cnt,
-    last_delivered_order_at = us.last_delivered_at,
     tier_id = (
         SELECT mt.tier_id
         FROM membership_tiers mt
