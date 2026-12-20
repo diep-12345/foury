@@ -60,6 +60,12 @@ def order_timestamp_by_status(status: str) -> datetime:
         delta_seconds = random.randint(3600, 72 * 3600)
     elif status == "shipping":
         delta_seconds = random.randint(24 * 3600, 7 * 24 * 3600)
+    elif status == "delivered":
+        # 85% đơn trong vòng 1 năm (tính hạng), 15% đơn cũ hơn 1 năm (test reset/tụt hạng)
+        if random.random() < 0.85:
+            delta_seconds = random.randint(7 * 24 * 3600, 350 * 24 * 3600)
+        else:
+            delta_seconds = random.randint(375 * 24 * 3600, 700 * 24 * 3600)
     else:
         delta_seconds = random.randint(7 * 24 * 3600, 180 * 24 * 3600)
     return now - timedelta(seconds=delta_seconds)
@@ -339,8 +345,20 @@ def gen_carts_orders(
         )
 
     # Đơn hàng (orders, order_items, order_status_history)
-    active_buyers = random.sample(user_ids, max(1, int(len(user_ids) * 0.85)))
-    buyer_weights = [1.0 / ((i + 1) ** 0.6) for i in range(len(active_buyers))]
+    # Phân bổ ngẫu nhiên hạng thành viên phù hợp cho từng khách hàng:
+    # Đồng (40%), Bạc (28%), Vàng (20%), Kim cương (12%)
+    tier_weight_map = {
+        1: 0.4,   # Đồng
+        2: 1.5,   # Bạc
+        3: 3.2,   # Vàng
+        4: 5.5,   # Kim cương
+    }
+    active_buyers = random.sample(user_ids, max(1, int(len(user_ids) * 0.90)))
+    buyer_target_tiers = {
+        uid: random.choices([1, 2, 3, 4], weights=[0.40, 0.28, 0.20, 0.12], k=1)[0]
+        for uid in active_buyers
+    }
+    buyer_weights = [tier_weight_map[buyer_target_tiers[uid]] for uid in active_buyers]
     sampled_buyers = random.choices(active_buyers, weights=buyer_weights, k=num_orders)
 
     # Tạo bản nháp đơn hàng và sắp xếp theo thời gian để tích lũy hạng và áp dụng voucher chuẩn xác
@@ -390,8 +408,9 @@ def gen_carts_orders(
 
     order_drafts.sort(key=lambda d: d["created_at"])
 
-    user_spent: dict[int, int] = {}
-    user_delivered_cnt: dict[int, int] = {}
+    # Lưu danh sách (thời điểm, số tiền) của các đơn delivered theo từng user
+    # để tính chính xác hạng trong cửa sổ 1 năm tại thời điểm đặt đơn tiếp theo
+    user_delivered_history: dict[int, list[tuple[datetime, int]]] = {}
     used_user_vouchers: set[tuple[int, int]] = set()
 
     orders_rows = []
@@ -424,11 +443,18 @@ def gen_carts_orders(
                 "unit_price": unit_price,
             })
 
-        cur_tier_level = resolve_tier_level(
-            tiers_desc,
-            user_spent.get(uid, 0),
-            user_delivered_cnt.get(uid, 0),
-        )
+        # Tính tổng chi tiêu và số đơn delivered trong vòng 1 năm tính đến created_at
+        one_year_ago = created_at - timedelta(days=365)
+        recent_delivered = [
+            (ts, amt)
+            for ts, amt in user_delivered_history.get(uid, [])
+            if ts >= one_year_ago
+        ]
+        user_delivered_history[uid] = recent_delivered
+        cur_spent = sum(amt for _, amt in recent_delivered)
+        cur_cnt = len(recent_delivered)
+
+        cur_tier_level = resolve_tier_level(tiers_desc, cur_spent, cur_cnt)
         voucher_id, discount_amount = pick_and_apply_voucher(
             active_vouchers,
             subtotal,
@@ -443,8 +469,7 @@ def gen_carts_orders(
         note = random.choice(ORDER_NOTES) if random.random() < 0.20 else None
 
         if status == "delivered":
-            user_spent[uid] = user_spent.get(uid, 0) + total_amount
-            user_delivered_cnt[uid] = user_delivered_cnt.get(uid, 0) + 1
+            user_delivered_history.setdefault(uid, []).append((created_at, total_amount))
 
         orders_rows.append((
             uid,
