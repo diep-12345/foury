@@ -31,24 +31,6 @@ ADMIN_LOG_TEMPLATES = [
 ]
 
 
-def ensure_membership_tiers(cur) -> int:
-    """Đảm bảo 4 hạng thành viên (Đồng -> Bạc -> Vàng -> Kim cương) luôn tồn tại sau khi truncate."""
-    cur.execute("""
-        INSERT INTO membership_tiers (code, name, tier_level, min_spent, min_orders, description)
-        VALUES
-            ('bronze',  'Đồng',      1, 0,        0,  'Hạng mặc định khi đăng ký tài khoản'),
-            ('silver',  'Bạc',       2, 2000000,  2,  'Tích lũy từ 2.000.000đ và tối thiểu 2 đơn giao thành công'),
-            ('gold',    'Vàng',      3, 5000000,  5,  'Tích lũy từ 5.000.000đ và tối thiểu 5 đơn giao thành công'),
-            ('diamond', 'Kim cương', 4, 10000000, 10, 'Tích lũy từ 10.000.000đ và tối thiểu 10 đơn giao thành công')
-        ON CONFLICT (code) DO NOTHING
-    """)
-    cur.execute("SELECT tier_id FROM membership_tiers WHERE code = 'bronze' LIMIT 1")
-    row = cur.fetchone()
-    if not row:
-        raise RuntimeError("Không thể khởi tạo hạng thành viên mặc định 'bronze'.")
-    return row[0]
-
-
 def gen_users(
     cur,
     num_users: int = 500,
@@ -58,7 +40,6 @@ def gen_users(
     days_back: int = 730,
 ) -> dict[str, list[int]]:
 
-    ensure_membership_tiers(cur)
     users_data = []
     shared_password_hash = fake_bcrypt_hash()
     seq_idx = 1  
