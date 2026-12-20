@@ -92,7 +92,11 @@ SELECT
     u.completed_orders_count,
     u.last_delivered_order_at,
     u.tier_updated_at,
-    (GREATEST(COALESCE(u.last_delivered_order_at, u.created_at), u.tier_updated_at) + INTERVAL '1 year') AS tier_cycle_expires_at,
+    u.last_tier_reviewed_at,
+    (GREATEST(
+        COALESCE(u.last_delivered_order_at, u.created_at),
+        COALESCE(u.last_tier_reviewed_at, u.tier_updated_at)
+    ) + INTERVAL '1 year') AS tier_cycle_expires_at,
     (
         u.last_delivered_order_at IS NULL
         OR u.last_delivered_order_at < CURRENT_TIMESTAMP - INTERVAL '1 year'
