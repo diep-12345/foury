@@ -1,3 +1,4 @@
+
 from typing import Literal
 from datetime import datetime
 from decimal import Decimal
@@ -74,11 +75,14 @@ class OrderDetailResponse(BaseModel):
     shipping_address: str
     total_amount: Decimal
     shipping_fee: Decimal
+    voucher_id: int | None = None
+    discount_amount: Decimal
     payment_method: str
     payment_status: str
     status: str
     note: str | None
     created_at: datetime
+    updated_at: datetime
     items: list[OrderItemResponse]
     status_history: list[OrderStatusHistoryResponse]
 
@@ -116,6 +120,7 @@ class OrderCancelResponse(BaseModel):
 
 class OrderStatusHistoryListResponse(BaseModel):
     items: list[OrderStatusHistoryResponse]
+
 
 class OrderAdminStatusUpdate(BaseModel):
     status: Literal[
