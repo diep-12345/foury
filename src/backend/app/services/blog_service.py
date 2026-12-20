@@ -1,11 +1,13 @@
 
 from datetime import date
 
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.repositories import blog_repository
 from app.schemas.blog import (
+    BlogCreate,
+    BlogUpdate,
     BlogResponse,
     BlogAuthorResponse,
     BlogListResponse,
@@ -15,7 +17,7 @@ from app.schemas.blog import (
     BlogStatsResponse,
 )
 
-from app.utils.image_upload import save_image, delete_image
+from app.utils.image_upload import delete_image
 
 
 # =========================
@@ -31,6 +33,16 @@ def _check_owner_or_admin(user, owner_id: int):
         raise HTTPException(
             status_code=403,
             detail="Bạn không có quyền thực hiện thao tác này"
+        )
+
+
+def _validate_blog_image_url(image_url: str | None):
+    if image_url is not None and not image_url.startswith(
+        "/uploads/blogs/"
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="URL ảnh Blog không hợp lệ"
         )
 
 
@@ -136,12 +148,10 @@ def get_blog_detail(db: Session, blog_id: int):
 def create_blog(
     db: Session,
     user,
-    title: str,
-    content: str,
-    cover_image: UploadFile | None
+    data: BlogCreate
 ):
-    title = title.strip()
-    content = content.strip()
+    title = data.title.strip()
+    content = data.content.strip()
 
     if not title:
         raise HTTPException(
@@ -155,80 +165,30 @@ def create_blog(
             detail="Nội dung bài viết không được để trống"
         )
 
-    image_url = (
-        save_image(cover_image, "blogs")
-        if cover_image is not None
-        else None
+    _validate_blog_image_url(data.thumbnail_url)
+
+    blog = blog_repository.create_blog(
+        db=db,
+        user_id=user.user_id,
+        title=title,
+        content=content,
+        thumbnail_url=data.thumbnail_url
     )
 
-    try:
-        blog = blog_repository.create_blog(
-            db=db,
-            user_id=user.user_id,
-            title=title,
-            content=content,
-            thumbnail_url=image_url
-        )
-
-        return _build_blog_response(blog)
-
-    except Exception:
-        delete_image(image_url)
-        raise
+    return _build_blog_response(blog)
 
 
 def update_blog(
     db: Session,
     blog_id: int,
     user,
-    title: str | None,
-    content: str | None,
-    cover_image: UploadFile | None,
-    remove_cover_image: bool
+    data: BlogUpdate
 ):
     blog = _get_blog_or_404(db, blog_id)
 
     _check_owner_or_admin(user, blog.user_id)
 
-    if cover_image is not None and remove_cover_image:
-        raise HTTPException(
-            status_code=422,
-            detail="Không thể vừa thay ảnh vừa yêu cầu xóa ảnh"
-        )
-
-    update_data = {}
-
-    if title is not None:
-        title = title.strip()
-
-        if not title:
-            raise HTTPException(
-                status_code=422,
-                detail="Tiêu đề không được để trống"
-            )
-
-        update_data["title"] = title
-
-    if content is not None:
-        content = content.strip()
-
-        if not content:
-            raise HTTPException(
-                status_code=422,
-                detail="Nội dung bài viết không được để trống"
-            )
-
-        update_data["content"] = content
-
-    old_image_url = blog.thumbnail_url
-    new_image_url = None
-
-    if cover_image is not None:
-        new_image_url = save_image(cover_image, "blogs")
-        update_data["thumbnail_url"] = new_image_url
-
-    elif remove_cover_image:
-        update_data["thumbnail_url"] = None
+    update_data = data.model_dump(exclude_unset=True)
 
     if not update_data:
         raise HTTPException(
@@ -236,20 +196,44 @@ def update_blog(
             detail="Bạn chưa cung cấp thông tin cần cập nhật"
         )
 
-    try:
-        updated_blog = blog_repository.update_blog(
-            db=db,
-            blog=blog,
-            data=update_data
-        )
+    if "title" in update_data:
+        title = update_data["title"]
 
-    except Exception:
-        delete_image(new_image_url)
-        raise
+        if title is None or not title.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="Tiêu đề không được để trống"
+            )
 
-    # Chỉ xóa ảnh cũ sau khi database cập nhật thành công
-    if old_image_url and (
-        cover_image is not None or remove_cover_image
+        update_data["title"] = title.strip()
+
+    if "content" in update_data:
+        content = update_data["content"]
+
+        if content is None or not content.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="Nội dung bài viết không được để trống"
+            )
+
+        update_data["content"] = content.strip()
+
+    if "thumbnail_url" in update_data:
+        _validate_blog_image_url(update_data["thumbnail_url"])
+
+    old_image_url = blog.thumbnail_url
+
+    updated_blog = blog_repository.update_blog(
+        db=db,
+        blog=blog,
+        data=update_data
+    )
+
+    # Chỉ xóa ảnh cũ sau khi database cập nhật thành công.
+    if (
+        "thumbnail_url" in update_data
+        and old_image_url
+        and old_image_url != updated_blog.thumbnail_url
     ):
         delete_image(old_image_url)
 

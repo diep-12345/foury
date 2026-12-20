@@ -3,9 +3,6 @@ from fastapi import (
     APIRouter,
     Depends,
     Query,
-    Form,
-    File,
-    UploadFile,
     Response,
     status
 )
@@ -14,6 +11,8 @@ from datetime import date
 from app.database import get_db
 from app.core.security import get_current_user
 from app.schemas.blog import (
+    BlogCreate,
+    BlogUpdate,
     BlogResponse,
     BlogListResponse,
     BlogCommentCreate,
@@ -60,6 +59,7 @@ def get_blogs(
         limit=limit
     )
 
+
 @router.get(
     "/{blog_id}",
     response_model=BlogResponse
@@ -80,18 +80,14 @@ def get_blog_detail(
     status_code=status.HTTP_201_CREATED
 )
 def create_blog(
-    title: str = Form(...),
-    content: str = Form(...),
-    cover_image: UploadFile | None = File(default=None),
+    data: BlogCreate,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
     return blog_service.create_blog(
         db=db,
         user=current_user,
-        title=title,
-        content=content,
-        cover_image=cover_image
+        data=data
     )
 
 
@@ -101,10 +97,7 @@ def create_blog(
 )
 def update_blog(
     blog_id: int,
-    title: str | None = Form(default=None),
-    content: str | None = Form(default=None),
-    cover_image: UploadFile | None = File(default=None),
-    remove_cover_image: bool = Form(default=False),
+    data: BlogUpdate,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
@@ -112,10 +105,7 @@ def update_blog(
         db=db,
         blog_id=blog_id,
         user=current_user,
-        title=title,
-        content=content,
-        cover_image=cover_image,
-        remove_cover_image=remove_cover_image
+        data=data
     )
 
 
@@ -148,6 +138,7 @@ def get_blog_stats(
         db=db,
         blog_id=blog_id
     )
+
 
 # =========================
 # BLOG LIKES
