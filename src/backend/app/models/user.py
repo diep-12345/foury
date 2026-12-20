@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     Numeric,
     ForeignKey,
+    CheckConstraint,
     text,
     func,
 )
@@ -20,6 +21,17 @@ from app.database import Base
 
 class User(Base):
     __tablename__ = "users"
+
+    __table_args__ = (
+        CheckConstraint(
+            "total_spent >= 0",
+            name="ck_users_total_spent"
+        ),
+        CheckConstraint(
+            "completed_orders_count >= 0",
+            name="ck_users_completed_orders_count"
+        ),
+    )
 
     # Khóa chính
     user_id: Mapped[int] = mapped_column(
@@ -73,7 +85,8 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        server_default=func.now()
+        server_default=func.now(),
+        onupdate=func.now()
     )
 
     # Phiên bản token

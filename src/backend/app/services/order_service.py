@@ -1,13 +1,18 @@
 
 import os
 from decimal import Decimal, InvalidOperation
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.order import Order
 from app.models.order_item import OrderItem
-
+from app.models.user import User
+from app.models.membership_tier import MembershipTier
+from app.models.order_status_history import OrderStatusHistory
+from app.repositories import voucher_repository as voucher_repo
 from app.repositories import order_repository as repo
 
 
@@ -88,6 +93,7 @@ def get_checkout_data(
         )
 
     quantities = normalize_items(items)
+
     variants = repo.get_variants(
         db,
         list(quantities.keys()),
@@ -347,12 +353,11 @@ def cancel_order(
 
         old_status = order.status
 
-        # Hoàn lại tồn kho cho các biến thể còn tồn tại
+        from app.models.product_variant import ProductVariant
+
         for item in order.items:
             if item.variant_id is None:
                 continue
-
-            from app.models.product_variant import ProductVariant
 
             variant = db.get(
                 ProductVariant,
@@ -408,6 +413,157 @@ def get_order_history(
     return {
         "items": repo.get_order_status_history(db, order_id)
     }
+
+
+def update_membership_after_delivery(
+    db: Session,
+    order: Order,
+    allow_upgrade: bool = True
+):
+    now = datetime.now(timezone.utc)
+    one_year_ago = now - timedelta(days=365)
+
+    # Khóa user để tránh hai đơn cập nhật membership đồng thời
+    user = (
+        db.query(User)
+        .filter(User.user_id == order.user_id)
+        .with_for_update()
+        .first()
+    )
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy người dùng"
+        )
+
+    # Lấy danh sách ID đơn đã giao trong 365 ngày gần nhất.
+    # DISTINCT tránh đếm trùng nếu lịch sử có nhiều bản ghi delivered.
+    delivered_orders = (
+        db.query(
+            OrderStatusHistory.order_id.label("order_id")
+        )
+        .join(
+            Order,
+            Order.order_id == OrderStatusHistory.order_id
+        )
+        .filter(
+            Order.user_id == order.user_id,
+            Order.status == "delivered",
+            OrderStatusHistory.new_status == "delivered",
+            OrderStatusHistory.created_at >= one_year_ago,
+            OrderStatusHistory.created_at <= now
+        )
+        .distinct()
+        .subquery()
+    )
+
+    # Tính tổng chi tiêu và số đơn đã giao.
+    # Không tính phí vận chuyển vào chi tiêu thành viên.
+    spent, completed_orders = (
+        db.query(
+            func.coalesce(
+                func.sum(
+                    Order.total_amount
+                    - func.coalesce(Order.shipping_fee, 0)
+                ),
+                0
+            ),
+            func.count(Order.order_id)
+        )
+        .join(
+            delivered_orders,
+            delivered_orders.c.order_id == Order.order_id
+        )
+        .filter(
+            Order.user_id == order.user_id
+        )
+        .one()
+    )
+
+    # Lấy thời điểm giao hàng gần nhất
+    last_delivered_at = (
+        db.query(func.max(OrderStatusHistory.created_at))
+        .join(
+            Order,
+            Order.order_id == OrderStatusHistory.order_id
+        )
+        .filter(
+            Order.user_id == order.user_id,
+            Order.status == "delivered",
+            OrderStatusHistory.new_status == "delivered",
+            OrderStatusHistory.created_at >= one_year_ago,
+            OrderStatusHistory.created_at <= now
+        )
+        .scalar()
+    )
+
+    user.total_spent = spent
+    user.completed_orders_count = completed_orders
+    user.last_delivered_order_at = last_delivered_at
+
+    # Lấy các hạng thành viên
+    tiers = (
+        db.query(MembershipTier)
+        .order_by(MembershipTier.tier_level.desc())
+        .all()
+    )
+
+    if not tiers:
+        raise HTTPException(
+            status_code=500,
+            detail="Chưa cấu hình hạng thành viên"
+        )
+
+    current_tier = next(
+        (
+            tier for tier in tiers
+            if tier.tier_id == user.tier_id
+        ),
+        None
+    )
+
+    if not current_tier:
+        raise HTTPException(
+            status_code=500,
+            detail="Hạng thành viên hiện tại không hợp lệ"
+        )
+
+    # Tìm hạng cao nhất đủ điều kiện
+    eligible_tier = next(
+        (
+            tier for tier in tiers
+            if spent >= tier.min_spent
+            and completed_orders >= tier.min_orders
+        ),
+        None
+    )
+
+    if not eligible_tier:
+        return
+
+    # Chỉ nâng hạng khi đơn giao thành công.
+    # Khi đơn bị trả lại, cập nhật lại số liệu nhưng không tự hạ hạng.
+    if (
+        allow_upgrade
+        and eligible_tier.tier_level > current_tier.tier_level
+    ):
+        user.tier_id = eligible_tier.tier_id
+        user.tier_updated_at = now
+
+        # Cấp voucher cho hạng mới.
+        # UniqueConstraint trong user_vouchers ngăn cấp trùng.
+        vouchers = voucher_repo.get_eligible_vouchers_for_tier(
+            db,
+            eligible_tier.tier_id
+        )
+
+        voucher_repo.assign_vouchers_to_user(
+            db,
+            user.user_id,
+            vouchers
+        )
+
 
 def admin_update_order_status(
     db: Session,
@@ -480,10 +636,10 @@ def admin_update_order_status(
                 if variant:
                     variant.stock_quantity += item.quantity
 
-        # 4. Cập nhật trạng thái
+        # 4. Cập nhật trạng thái đơn
         order.status = new_status
 
-        # 5. Ghi lịch sử
+        # 5. Ghi lịch sử trước khi tính membership
         repo.create_status_history(
             db=db,
             order_id=order.order_id,
@@ -493,7 +649,27 @@ def admin_update_order_status(
             note=note
         )
 
-        # 6. Commit transaction
+        # Đảm bảo lịch sử delivered đã được ghi vào transaction
+        db.flush()
+
+        # 6. Đơn giao thành công: cập nhật chi tiêu và xét nâng hạng
+        if new_status == "delivered":
+            update_membership_after_delivery(
+                db=db,
+                order=order,
+                allow_upgrade=True
+            )
+
+        # 7. Đơn bị trả lại: tính lại số đơn và chi tiêu.
+        # Không tự động hạ hạng tại đây.
+        elif new_status == "returned":
+            update_membership_after_delivery(
+                db=db,
+                order=order,
+                allow_upgrade=False
+            )
+
+        # 8. Commit toàn bộ transaction
         db.commit()
         db.refresh(order)
 
