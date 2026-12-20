@@ -36,8 +36,8 @@ cors_origins = [
 ] or DEFAULT_CORS_ORIGINS
 
 app = FastAPI(
-    title="Soléa API",
-    description="Backend for Soléa",
+    title="Foury API",
+    description="Backend for Foury",
     version="1.0.0"
 )
 
@@ -74,7 +74,7 @@ app.include_router(returns.router)
 
 @app.get("/")
 def home():
-    return {"message": "Soléa API is running!"}
+    return {"message": "Foury API is running!"}
 
 @app.get("/health/db")
 def check_database():

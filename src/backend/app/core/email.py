@@ -13,13 +13,13 @@ async def send_verification_email(
 
     message["From"] = os.getenv("MAIL_FROM")
     message["To"] = recipient
-    message["Subject"] = "Xác thực tài khoản - Soléa"
+    message["Subject"] = "Xác thực tài khoản - Foury"
 
     message.set_content(
         f"""
 Xin chào!
 
-Cảm ơn bạn đã đăng ký tài khoản tại Soléa.
+Cảm ơn bạn đã đăng ký tài khoản tại Foury.
 
 Vui lòng nhấn vào đường link bên dưới để xác thực email:
 
@@ -30,7 +30,7 @@ Link có hiệu lực trong 15 phút và chỉ được sử dụng một lần.
 Nếu bạn không thực hiện đăng ký, vui lòng bỏ qua email này.
 
 Trân trọng,
-Soléa
+Foury
 """
     )
 
@@ -52,13 +52,13 @@ async def send_password_reset_email(
 
     message["From"] = os.getenv("MAIL_FROM")
     message["To"] = recipient
-    message["Subject"] = "Khôi phục mật khẩu - Soléa"
+    message["Subject"] = "Khôi phục mật khẩu - Foury"
 
     message.set_content(
         f"""
 Xin chào!
 
-Soléa nhận được yêu cầu khôi phục mật khẩu cho tài khoản của bạn.
+Foury nhận được yêu cầu khôi phục mật khẩu cho tài khoản của bạn.
 
 Vui lòng nhấn vào đường link bên dưới để đặt lại mật khẩu:
 
@@ -69,7 +69,7 @@ Link có hiệu lực trong 15 phút và chỉ được sử dụng một lần.
 Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.
 
 Trân trọng,
-Soléa
+Foury
 """
     )
 
