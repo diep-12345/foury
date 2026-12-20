@@ -18,7 +18,7 @@ from app.routers import chatbot
 from app.routers import orders
 from app.routers import addresses
 from app.routers import returns
-
+from app.routers import vouchers
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -71,7 +71,7 @@ app.include_router(chatbot.router)
 app.include_router(orders.router)
 app.include_router(addresses.router)
 app.include_router(returns.router)
-
+app.include_router(vouchers.router)
 @app.get("/")
 def home():
     return {"message": "Foury API is running!"}
