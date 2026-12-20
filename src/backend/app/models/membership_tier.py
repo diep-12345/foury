@@ -96,3 +96,9 @@ class MembershipTier(Base):
         "User",
         back_populates="membership_tier"
     )
+
+    # Quan hệ với Voucher
+    vouchers: Mapped[list["Voucher"]] = relationship(
+        "Voucher",
+        back_populates="membership_tier"
+    )

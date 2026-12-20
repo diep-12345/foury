@@ -26,6 +26,8 @@ from app.models.return_image import ReturnImage
 from app.models.return_status_history import ReturnStatusHistory
 from app.models.refund import Refund
 from app.models.password_reset_token import PasswordResetToken
+from app.models.voucher import Voucher
+from app.models.user_voucher import UserVoucher
 
 __all__ = [
     "User",
@@ -55,5 +57,7 @@ __all__ = [
     "ReturnStatusHistory",
     "Refund",
     "PasswordResetToken",
-    "MembershipTier"
+    "MembershipTier",
+    "Voucher",
+    "UserVoucher"
 ]

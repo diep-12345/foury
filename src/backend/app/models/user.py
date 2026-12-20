@@ -140,3 +140,9 @@ class User(Base):
         "MembershipTier",
         back_populates="users"
     )
+
+    # Quan hệ với bảng user_vouchers
+    user_vouchers: Mapped[list["UserVoucher"]] = relationship(
+        "UserVoucher",
+        back_populates="user"
+    )
