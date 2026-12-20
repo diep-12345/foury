@@ -1,5 +1,3 @@
-from app.utils.image_upload import save_image
-
 from fastapi import (
     APIRouter,
     Depends,
@@ -67,7 +65,7 @@ def create_return(
     "/orders/{order_id}/returns/images",
     response_model=ReturnImageUploadResponse,
 )
-async def upload_return_images(
+def upload_return_images(
     order_id: int,
     files: list[UploadFile] = File(...),
     db: Session = Depends(get_db),

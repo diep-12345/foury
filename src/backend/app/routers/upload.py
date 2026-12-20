@@ -13,22 +13,29 @@ router = APIRouter(
 
 
 @router.post("/image")
-async def upload_image(
-    folder: Literal["avatars", "products", "reviews", "blogs"],
+def upload_image(
+    folder: Literal[
+        "avatars",
+        "products",
+        "reviews",
+        "blogs",
+        "returns"
+    ],
     file: UploadFile = File(...),
     current_user=Depends(get_current_user)
 ):
-    # Chỉ Admin được upload ảnh sản phẩm
     if folder == "products" and current_user.role != "admin":
         raise HTTPException(
             status_code=403,
             detail="Only admin can upload product images"
         )
 
-    image_url = await save_image(
+    image_url = save_image(
         file=file,
         folder=folder
     )
+
+    file.file.close()
 
     return {
         "message": "Image uploaded successfully",
