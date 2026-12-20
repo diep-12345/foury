@@ -56,9 +56,9 @@ class Voucher(Base):
         nullable=False
     )
 
-    title: Mapped[str] = mapped_column(
+    title: Mapped[str | None] = mapped_column(
         String(150),
-        nullable=False
+        nullable=True
     )
 
     description: Mapped[str | None] = mapped_column(
@@ -73,18 +73,18 @@ class Voucher(Base):
     )
 
     discount_value: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2),
+        Numeric(14, 0),
         nullable=False
     )
 
     min_order_amount: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2),
+        Numeric(14, 0),
         nullable=False,
         server_default=text("0")
     )
 
     max_discount_amount: Mapped[Decimal | None] = mapped_column(
-        Numeric(14, 2),
+        Numeric(14, 0),
         nullable=True
     )
 

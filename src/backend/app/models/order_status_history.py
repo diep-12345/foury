@@ -8,6 +8,7 @@ from sqlalchemy import (
     Text,
     DateTime,
     ForeignKey,
+    CheckConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -55,6 +56,19 @@ class OrderStatusHistory(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "old_status IS NULL OR old_status IN "
+            "('pending','confirmed','shipping','delivered','cancelled','returned')",
+            name="ck_order_history_old_status"
+        ),
+        CheckConstraint(
+            "new_status IN "
+            "('pending','confirmed','shipping','delivered','cancelled','returned')",
+            name="ck_order_history_new_status"
+        ),
     )
 
     order = relationship(

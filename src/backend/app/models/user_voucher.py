@@ -1,4 +1,4 @@
-
+from sqlalchemy import BigInteger
 from datetime import datetime
 
 from sqlalchemy import (
@@ -33,7 +33,7 @@ class UserVoucher(Base):
 
     # Khóa chính
     user_voucher_id: Mapped[int] = mapped_column(
-        Integer,
+        BigInteger,
         primary_key=True,
         autoincrement=True
     )
