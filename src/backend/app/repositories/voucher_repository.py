@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.voucher import Voucher
@@ -18,15 +19,26 @@ def get_eligible_vouchers_for_tier(
     if not tier:
         return []
 
+    now = datetime.now(timezone.utc)
+
     return (
         db.query(Voucher)
-        .join(
+        .outerjoin(
             MembershipTier,
             Voucher.min_tier_id == MembershipTier.tier_id
         )
         .filter(
-            MembershipTier.tier_level <= tier.tier_level,
-            Voucher.is_active.is_(True)
+            Voucher.is_active.is_(True),
+            Voucher.start_at <= now,
+            Voucher.end_at > now,
+            (
+                Voucher.min_tier_id.is_(None)
+                | (MembershipTier.tier_level <= tier.tier_level)
+            ),
+            (
+                Voucher.usage_limit.is_(None)
+                | (Voucher.used_count < Voucher.usage_limit)
+            )
         )
         .all()
     )
@@ -50,10 +62,10 @@ def assign_vouchers_to_user(
         if existing:
             continue
 
-        user_voucher = UserVoucher(
-            user_id=user_id,
-            voucher_id=voucher.voucher_id,
-            status="available"
+        db.add(
+            UserVoucher(
+                user_id=user_id,
+                voucher_id=voucher.voucher_id,
+                status="available"
+            )
         )
-
-        db.add(user_voucher)
