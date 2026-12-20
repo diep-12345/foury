@@ -10,7 +10,7 @@ from fastapi import (
     status
 )
 from sqlalchemy.orm import Session
-
+from datetime import date
 from app.database import get_db
 from app.core.security import get_current_user
 
@@ -44,6 +44,8 @@ router = APIRouter(
 def get_blogs(
     keyword: str | None = Query(default=None, max_length=255),
     author_id: int | None = Query(default=None, gt=0),
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
     db: Session = Depends(get_db)
@@ -52,10 +54,11 @@ def get_blogs(
         db=db,
         keyword=keyword,
         author_id=author_id,
+        start_date=start_date,
+        end_date=end_date,
         page=page,
         limit=limit
     )
-
 
 @router.get(
     "/{blog_id}",

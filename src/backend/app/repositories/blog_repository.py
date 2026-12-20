@@ -2,7 +2,7 @@
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
-
+from datetime import date, datetime, time, timedelta
 from app.models.blog import Blog
 from app.models.blog_comment import BlogComment
 from app.models.blog_like import BlogLike
@@ -25,6 +25,8 @@ def get_blogs(
     db: Session,
     keyword: str | None = None,
     author_id: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
     page: int = 1,
     limit: int = 10
 ):
@@ -46,6 +48,17 @@ def get_blogs(
     if author_id is not None:
         query = query.filter(Blog.user_id == author_id)
 
+    if start_date is not None:
+        start_datetime = datetime.combine(start_date, time.min)
+        query = query.filter(Blog.created_at >= start_datetime)
+
+    if end_date is not None:
+        end_datetime = datetime.combine(
+            end_date + timedelta(days=1),
+            time.min
+        )
+        query = query.filter(Blog.created_at < end_datetime)
+
     total = query.count()
 
     items = (
@@ -57,8 +70,6 @@ def get_blogs(
     )
 
     return items, total
-
-
 def create_blog(
     db: Session,
     user_id: int,

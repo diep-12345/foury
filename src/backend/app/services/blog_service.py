@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session
-
+from datetime import date
 from app.repositories import blog_repository
 from app.schemas.blog import (
     BlogResponse,
@@ -213,15 +213,25 @@ def get_blogs(
     db: Session,
     keyword: str | None = None,
     author_id: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
     page: int = 1,
     limit: int = 10
 ):
     keyword = keyword.strip() if keyword else None
 
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(
+            status_code=422,
+            detail="Ngày bắt đầu không được lớn hơn ngày kết thúc"
+        )
+
     items, total = blog_repository.get_blogs(
         db=db,
         keyword=keyword or None,
         author_id=author_id,
+        start_date=start_date,
+        end_date=end_date,
         page=page,
         limit=limit
     )
@@ -230,7 +240,6 @@ def get_blogs(
         items=[_build_blog_response(blog) for blog in items],
         total=total
     )
-
 
 def get_blog_detail(db: Session, blog_id: int):
     blog = _get_blog_or_404(db, blog_id)
