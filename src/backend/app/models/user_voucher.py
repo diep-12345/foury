@@ -29,6 +29,13 @@ class UserVoucher(Base):
             "status IN ('available', 'used', 'expired')",
             name="ck_user_vouchers_status"
         ),
+
+        CheckConstraint(
+            "(status = 'used' AND used_at IS NOT NULL) "
+            "OR (status IN ('available', 'expired') AND used_at IS NULL)",
+            name="ck_user_vouchers_used_at"
+        ),
+
     )
 
     # Khóa chính

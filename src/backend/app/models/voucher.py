@@ -40,6 +40,20 @@ class Voucher(Base):
             "used_count >= 0",
             name="ck_vouchers_used_count"
         ),
+
+        CheckConstraint(
+            "discount_type != 'percent' OR discount_value <= 100",
+            name="ck_vouchers_percent_max"
+        ),
+        CheckConstraint(
+            "end_at > start_at",
+            name="ck_vouchers_date_range"
+        ),
+        CheckConstraint(
+            "per_user_limit > 0",
+            name="ck_vouchers_per_user_limit"
+        ),
+
         UniqueConstraint("code", name="uq_vouchers_code"),
     )
 
