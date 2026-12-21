@@ -28,6 +28,8 @@ from app.models.refund import Refund
 from app.models.password_reset_token import PasswordResetToken
 from app.models.voucher import Voucher
 from app.models.user_voucher import UserVoucher
+from app.models.product_favorite import ProductFavorite
+from app.models.user_product_interaction import UserProductInteraction
 
 __all__ = [
     "User",
@@ -59,5 +61,7 @@ __all__ = [
     "PasswordResetToken",
     "MembershipTier",
     "Voucher",
-    "UserVoucher"
+    "UserVoucher",
+    "ProductFavorite",
+    "UserProductInteraction"
 ]
