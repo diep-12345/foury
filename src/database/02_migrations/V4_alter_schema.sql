@@ -517,16 +517,35 @@ CREATE TABLE IF NOT EXISTS user_product_interactions (
     interaction_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     product_id INT NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
-    interaction_type VARCHAR(30) NOT NULL CHECK ( interaction_type IN ('view',
-                                                                        'favorite',
-                                                                        'unfavorite',
-                                                                        'add_to_cart',
-                                                                        'remove_from_cart',
-                                                                        'purchase'
-                                                                    )
+    interaction_type VARCHAR(30) NOT NULL,
+    order_id INT REFERENCES orders(order_id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_interactions_type CHECK (
+        interaction_type IN (
+            'view', 'favorite', 'unfavorite',
+            'add_to_cart', 'remove_from_cart', 'purchase'
+        )
     ),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    CONSTRAINT ck_interactions_order_id CHECK (
+        interaction_type = 'purchase' OR order_id IS NULL
+    )
 );
+
+-- Thêm cột image_url vào order_items để lưu ảnh sản phẩm khi checkout
+ALTER TABLE order_items
+    ADD COLUMN IF NOT EXISTS image_url TEXT;
+
+-- Backfill ảnh cho các dòng order_items cũ (ưu tiên ảnh đúng màu, không có thì lấy ảnh is_primary)
+UPDATE order_items oi
+SET image_url = (
+    SELECT pi.image_url
+    FROM product_variants pv
+    JOIN product_images pi ON pi.product_id = pv.product_id
+    WHERE pv.variant_id = oi.variant_id
+    ORDER BY (pi.color = pv.color) DESC, pi.is_primary DESC, pi.image_id ASC
+    LIMIT 1
+)
+WHERE oi.image_url IS NULL AND oi.variant_id IS NOT NULL;
 
 COMMIT;
 
