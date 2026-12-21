@@ -1,6 +1,6 @@
 
 from sqlalchemy import select, func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.order import Order
 from app.models.order_item import OrderItem
@@ -82,6 +82,7 @@ def get_order_by_id(db: Session, order_id: int, lock: bool = False):
     return db.scalars(statement).unique().first()
 
 
+
 def get_orders_by_user(
     db: Session,
     user_id: int,
@@ -89,7 +90,13 @@ def get_orders_by_user(
     page: int,
     limit: int
 ):
-    statement = select(Order).where(Order.user_id == user_id)
+    statement = (
+        select(Order)
+        .options(
+            selectinload(Order.items)
+        )
+        .where(Order.user_id == user_id)
+    )
 
     count_statement = select(func.count(Order.order_id)).where(
         Order.user_id == user_id
@@ -103,13 +110,15 @@ def get_orders_by_user(
 
     orders = db.scalars(
         statement
-        .order_by(Order.created_at.desc(), Order.order_id.desc())
+        .order_by(
+            Order.created_at.desc(),
+            Order.order_id.desc()
+        )
         .offset((page - 1) * limit)
         .limit(limit)
     ).all()
 
     return orders, total
-
 
 def get_order_status_history(db: Session, order_id: int):
     return list(

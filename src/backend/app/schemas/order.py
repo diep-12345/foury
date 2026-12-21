@@ -100,6 +100,7 @@ class OrderListItemResponse(BaseModel):
     payment_status: str
     status: str
     created_at: datetime
+    items: list[OrderItemResponse]
 
 
 class OrderListResponse(BaseModel):
