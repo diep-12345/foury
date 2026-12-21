@@ -1,310 +1,414 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useCart } from '../../hooks/useCart.js'
+import { formatPrice } from '../../components/shop/ProductCard.jsx'
+import { resolveMediaUrl } from '../../services/apiClient.js'
+import { useAuth } from '../../contexts/AuthContext.jsx'
+import { getMyVouchers } from '../../services/voucherService.js'
+import '../../styles/Cart.css'
 
-import { useState } from 'react'
+export default function Cart({ onBack, onCheckout, onOpenAuth }) {
+    const { isAuthenticated } = useAuth()
+    const { items, changeQuantity, removeItem, totalItems } = useCart()
+    const [selectedIds, setSelectedIds] = useState(() => new Set())
+    const [error, setError] = useState('')
+    const [vouchers, setVouchers] = useState([])
+    const [selectedVoucherId, setSelectedVoucherId] = useState(null)
+    const [voucherLoading, setVoucherLoading] = useState(false)
+    const [voucherError, setVoucherError] = useState('')
+    const [showAllVouchers, setShowAllVouchers] = useState(false)
 
-function Cart({
-    items,
-    onClose,
-    onChangeQuantity,
-    onRemove,
-    onCheckout = () => { },
-}) {
-    const [checkoutOpen, setCheckoutOpen] = useState(false)
-    const [customer, setCustomer] = useState({
-        name: '',
-        phone: '',
-        address: '',
-        note: '',
-    })
+    useEffect(() => {
+        if (!isAuthenticated) {
+            setVouchers([])
+            setSelectedVoucherId(null)
+            return
+        }
+        let active = true
+        setVoucherLoading(true)
+        getMyVouchers()
+            .then(data => { if (active) setVouchers(Array.isArray(data) ? data : []) })
+            .catch(err => { if (active) setVoucherError(err.message || 'Không thể tải voucher.') })
+            .finally(() => { if (active) setVoucherLoading(false) })
+        return () => { active = false }
+    }, [isAuthenticated])
 
-    const total = items.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0
+    const selectedItems = useMemo(
+        () => items.filter((item) => selectedIds.has(item.id)),
+        [items, selectedIds]
     )
 
-    const formatPrice = (price) =>
-        price.toLocaleString('vi-VN') + ' đ'
+    const selectedSubtotal = useMemo(
+        () => selectedItems.reduce(
+            (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0),
+            0
+        ),
+        [selectedItems]
+    )
 
-    const handleChange = (e) => {
-        const { name, value } = e.target
-        setCustomer((prev) => ({
-            ...prev,
-            [name]: value,
-        }))
-    }
+    const selectedVoucher = useMemo(
+        () => vouchers.find(
+            item => Number(item.user_voucher_id) === Number(selectedVoucherId)
+        ) || null,
+        [vouchers, selectedVoucherId]
+    )
 
-    const handleSubmit = (e) => {
-        e.preventDefault()
+    const voucherDiscount = useMemo(() => {
+        if (!selectedVoucher?.voucher) return 0
 
-        const order = {
-            id: `SOLEA${Date.now()}`,
-            items: items.map((item) => ({ ...item })),
-            total,
-            customer: { ...customer },
-            paymentMethod: 'COD',
-            status: 'Đang xử lý',
-            createdAt: new Date().toISOString(),
+        const voucher = selectedVoucher.voucher
+        const minOrderAmount = Number(voucher.min_order_amount || 0)
+
+        if (selectedSubtotal < minOrderAmount) return 0
+
+        const discountValue = Number(voucher.discount_value || 0)
+        let discount = voucher.discount_type === 'percent'
+            ? selectedSubtotal * discountValue / 100
+            : discountValue
+
+        const maxDiscount = Number(
+            voucher.max_discount_amount ??
+            voucher.maximum_discount ??
+            voucher.max_discount ??
+            0
+        )
+
+        if (voucher.discount_type === 'percent' && maxDiscount > 0) {
+            discount = Math.min(discount, maxDiscount)
         }
 
-        onCheckout(order)
-        setCheckoutOpen(false)
-        onClose()
+        return Math.max(0, Math.min(Math.round(discount), selectedSubtotal))
+    }, [selectedVoucher, selectedSubtotal])
+
+    const estimatedTotal = Math.max(0, selectedSubtotal - voucherDiscount)
+
+    const allSelected = items.length > 0 && items.every((item) => selectedIds.has(item.id))
+
+    function toggleSelectAll() {
+        setSelectedIds(
+            allSelected
+                ? new Set()
+                : new Set(items.map((item) => item.id))
+        )
+    }
+
+    function toggleSelect(id) {
+        setSelectedIds((current) => {
+            const next = new Set(current)
+            if (next.has(id)) next.delete(id)
+            else next.add(id)
+            return next
+        })
+    }
+
+    async function change(id, quantity) {
+        setError('')
+
+        try {
+            if (quantity < 1) {
+                await removeItem(id)
+                setSelectedIds((current) => {
+                    const next = new Set(current)
+                    next.delete(id)
+                    return next
+                })
+                return
+            }
+
+            await changeQuantity(id, quantity)
+        } catch (err) {
+            setError(err.message || 'Không thể cập nhật giỏ hàng.')
+        }
+    }
+
+    async function removeSelected() {
+        if (!selectedIds.size) return
+
+        setError('')
+
+        try {
+            for (const id of selectedIds) {
+                await removeItem(id)
+            }
+            setSelectedIds(new Set())
+        } catch (err) {
+            setError(err.message || 'Không thể xóa sản phẩm đã chọn.')
+        }
+    }
+
+    function checkout() {
+        if (!selectedItems.length) return
+        if (selectedVoucherId && !isAuthenticated) { onOpenAuth?.(); return }
+        onCheckout?.(selectedItems, selectedVoucherId)
+    }
+
+    if (items.length === 0) {
+        return (
+            <main className="page-container foury-cart-page">
+                <button className="foury-cart-back" onClick={onBack}>
+                    <i className="fa-solid fa-arrow-left" />
+                    Tiếp tục mua sắm
+                </button>
+
+                <div className="foury-cart-empty">
+                    <div className="foury-cart-empty-icon">
+                        <i className="fa-solid fa-bag-shopping" />
+                    </div>
+                    <p className="section-eyebrow">FOURY SHOPPING</p>
+                    <h1>Giỏ hàng đang trống</h1>
+                    <p>Những thiết kế yêu thích đang chờ bạn khám phá.</p>
+                    <button className="foury-cart-primary" onClick={onBack}>
+                        Khám phá sản phẩm
+                    </button>
+                </div>
+            </main>
+        )
     }
 
     return (
-        <div
-            className="fixed inset-0 z-50 bg-black/40 flex justify-end"
-            onClick={onClose}
-        >
-            <div
-                className="bg-white w-full max-w-md h-full p-6 flex flex-col shadow-xl overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-            >
-                <div className="flex justify-between items-center pb-5 border-b border-[#ead7d0]">
-                    <div>
-                        <h2
-                            className="text-xl font-bold text-[#563b32]"
-                            style={{ fontFamily: 'Georgia, serif' }}
-                        >
-                            {checkoutOpen
-                                ? 'Thông tin thanh toán'
-                                : 'Giỏ hàng của bạn'}
-                        </h2>
+        <main className="page-container foury-cart-page">
+            <button className="foury-cart-back" onClick={onBack}>
+                <i className="fa-solid fa-arrow-left" />
+                Tiếp tục mua sắm
+            </button>
 
-                        <p className="text-xs text-gray-400 mt-1">
-                            {checkoutOpen
-                                ? 'Điền thông tin nhận hàng của bạn'
-                                : `${items.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm`}
-                        </p>
+            <header className="foury-cart-heading">
+                <p className="section-eyebrow">FOURY · YOUR SELECTION</p>
+                <h1>Giỏ hàng của bạn <span>({totalItems})</span></h1>
+                <div className="foury-cart-heading-line" />
+                <p>Những lựa chọn dành riêng cho phong cách của bạn.</p>
+            </header>
+
+            {error && <p className="form-error foury-cart-error">{error}</p>}
+
+            <div className="foury-cart-layout">
+                <section className="foury-cart-products">
+                    <div className="foury-cart-toolbar">
+                        <label className="foury-cart-check">
+                            <input
+                                type="checkbox"
+                                checked={allSelected}
+                                onChange={toggleSelectAll}
+                            />
+                            <span className="foury-cart-checkmark" />
+                            <span>Chọn tất cả <small>({items.length} sản phẩm)</small></span>
+                        </label>
+
+                        <button
+                            type="button"
+                            className="foury-cart-remove-selected"
+                            onClick={removeSelected}
+                            disabled={!selectedIds.size}
+                        >
+                            <i className="fa-regular fa-trash-can" />
+                            Xóa đã chọn ({selectedIds.size})
+                        </button>
                     </div>
 
-                    <button
-                        onClick={onClose}
-                        className="text-gray-400 hover:text-[#a96374] text-xl"
-                    >
-                        <i className="fa-solid fa-xmark" />
-                    </button>
-                </div>
+                    <div className="foury-cart-list">
+                        {items.map((item) => {
+                            const stock = Number(item.stock_quantity || 0)
+                            const canIncrease = !stock || item.quantity < stock
 
-                {!checkoutOpen ? (
-                    <>
-                        <div className="flex-1 overflow-y-auto">
-                            {items.length === 0 ? (
-                                <div className="text-center py-20">
-                                    <i className="fa-solid fa-bag-shopping text-4xl text-[#d6b4b4] mb-4" />
+                            return (
+                                <article className="foury-cart-item" key={item.id}>
+                                    <label className="foury-cart-check foury-cart-item-check">
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedIds.has(item.id)}
+                                            onChange={() => toggleSelect(item.id)}
+                                        />
+                                        <span className="foury-cart-checkmark" />
+                                        <span className="foury-cart-sr-only">
+                                            Chọn {item.name}
+                                        </span>
+                                    </label>
 
-                                    <p className="text-sm font-semibold text-[#563b32]">
-                                        Giỏ hàng đang trống
-                                    </p>
-
-                                    <p className="text-xs text-gray-400 mt-2">
-                                        Hãy khám phá và chọn những món đồ yêu thích nhé!
-                                    </p>
-
-                                    <button
-                                        onClick={onClose}
-                                        className="mt-5 px-5 py-2.5 rounded-xl bg-[#bd7887] text-white text-xs font-bold"
-                                    >
-                                        Tiếp tục mua sắm
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="divide-y divide-[#f0dfdc]">
-                                    {items.map((item) => (
-                                        <div key={item.id} className="flex gap-4 py-5">
-                                            <div className="w-20 h-20 shrink-0 bg-[#fffaf8] rounded-xl flex items-center justify-center">
-                                                <img
-                                                    src={item.img}
-                                                    alt={item.name}
-                                                    className="w-full h-full object-contain"
-                                                />
+                                    <div className="foury-cart-image">
+                                        {item.image ? (
+                                            <img
+                                                src={resolveMediaUrl(item.image)}
+                                                alt={item.name}
+                                                loading="lazy"
+                                            />
+                                        ) : (
+                                            <div className="foury-cart-image-placeholder">
+                                                <i className="fa-solid fa-shirt" />
                                             </div>
+                                        )}
+                                    </div>
 
-                                            <div className="flex-1 min-w-0">
-                                                <h3 className="text-sm font-bold text-[#563b32]">
-                                                    {item.name}
-                                                </h3>
-
-                                                <p className="text-sm font-bold text-[#b47783] mt-1">
-                                                    {formatPrice(item.price)}
+                                    <div className="foury-cart-item-content">
+                                        <div className="foury-cart-item-main">
+                                            <div className="foury-cart-item-copy">
+                                                <h2>{item.name}</h2>
+                                                <p>
+                                                    {[item.color, item.size].filter(Boolean).join(' · ') || 'Phân loại mặc định'}
                                                 </p>
-
-                                                <div className="flex justify-between items-center mt-3">
-                                                    <div className="flex items-center border border-[#ead7d0] rounded-lg overflow-hidden">
-                                                        <button
-                                                            onClick={() => onChangeQuantity(item.id, -1)}
-                                                            className="px-3 py-1 text-[#a96374] hover:bg-[#f7eeeb]"
-                                                        >
-                                                            −
-                                                        </button>
-
-                                                        <span className="px-2 text-xs">
-                                                            {item.quantity}
-                                                        </span>
-
-                                                        <button
-                                                            onClick={() => onChangeQuantity(item.id, 1)}
-                                                            className="px-3 py-1 text-[#a96374] hover:bg-[#f7eeeb]"
-                                                        >
-                                                            +
-                                                        </button>
-                                                    </div>
-
-                                                    <button
-                                                        onClick={() => onRemove(item.id)}
-                                                        className="text-xs text-gray-400 hover:text-red-500"
-                                                    >
-                                                        <i className="fa-regular fa-trash-can mr-1" />
-                                                        Xóa
-                                                    </button>
-                                                </div>
                                             </div>
+
+                                            <button
+                                                type="button"
+                                                className="foury-cart-remove"
+                                                onClick={() => change(item.id, 0)}
+                                                aria-label={`Xóa ${item.name}`}
+                                                title="Xóa sản phẩm"
+                                            >
+                                                <i className="fa-regular fa-trash-can" />
+                                            </button>
                                         </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
 
-                        {items.length > 0 && (
-                            <div className="border-t border-[#ead7d0] pt-5">
-                                <div className="flex justify-between items-center mb-5">
-                                    <span className="text-sm text-gray-500">
-                                        Tổng thanh toán
-                                    </span>
+                                        <div className="foury-cart-item-bottom">
+                                            <div className="foury-cart-price">
+                                                {formatPrice(item.price)}
+                                            </div>
 
-                                    <span className="text-lg font-bold text-[#a96374]">
-                                        {formatPrice(total)}
-                                    </span>
-                                </div>
+                                            <div className="foury-cart-quantity" aria-label="Điều chỉnh số lượng">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => change(item.id, item.quantity - 1)}
+                                                    aria-label="Giảm số lượng"
+                                                >
+                                                    −
+                                                </button>
+                                                <span>{item.quantity}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => change(item.id, item.quantity + 1)}
+                                                    disabled={!canIncrease}
+                                                    aria-label="Tăng số lượng"
+                                                >
+                                                    +
+                                                </button>
+                                            </div>
 
-                                <button
-                                    onClick={() => setCheckoutOpen(true)}
-                                    className="w-full py-3 rounded-xl bg-[#bd7887] text-white text-sm font-bold hover:bg-[#a96374] transition"
-                                >
-                                    Tiến hành thanh toán
-                                </button>
+                                            <strong className="foury-cart-line-total">
+                                                {formatPrice(Number(item.price || 0) * Number(item.quantity || 0))}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </article>
+                            )
+                        })}
+                    </div>
+
+                    <div className="foury-cart-list-footer">
+                        <span>{selectedItems.length} / {items.length} sản phẩm được chọn</span>
+                        <button type="button" onClick={onBack}>
+                            Tiếp tục chọn đồ
+                            <i className="fa-solid fa-arrow-right" />
+                        </button>
+                    </div>
+                </section>
+
+                <aside className="foury-cart-summary">
+                    <div className="foury-cart-summary-heading">
+                        <p className="section-eyebrow">ORDER SUMMARY</p>
+                        <h2>Tóm tắt đơn hàng</h2>
+                    </div>
+
+                    <div className="foury-cart-summary-row">
+                        <span>Sản phẩm đã chọn</span>
+                        <strong>{selectedItems.length}</strong>
+                    </div>
+
+                    <div className="foury-cart-summary-row">
+                        <span>Tổng số lượng</span>
+                        <strong>
+                            {selectedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)}
+                        </strong>
+                    </div>
+
+                    <div className="foury-cart-voucher">
+                        <label>VOUCHER CỦA BẠN</label>
+                        {!isAuthenticated ? (
+                            <div className="foury-voucher-login">
+                                <p>Đăng nhập để xem và sử dụng voucher được cấp riêng cho bạn.</p>
+                                <button type="button" onClick={onOpenAuth}>Đăng nhập</button>
+                            </div>
+                        ) : voucherLoading ? (
+                            <p>Đang tải voucher...</p>
+                        ) : voucherError ? (
+                            <p className="form-error">{voucherError}</p>
+                        ) : vouchers.filter(v => v.status === 'available').length === 0 ? (
+                            <p>Bạn chưa có voucher khả dụng.</p>
+                        ) : (
+                            <div className="foury-voucher-list">
+                                {vouchers
+                                    .filter(v => v.status === 'available')
+                                    .slice(0, showAllVouchers ? undefined : 3)
+                                    .map(userVoucher => {
+                                    const voucher = userVoucher.voucher
+                                    const eligible = selectedSubtotal >= Number(voucher.min_order_amount || 0)
+                                    const selected = Number(selectedVoucherId) === Number(userVoucher.user_voucher_id)
+                                    return (
+                                        <label className={`foury-voucher-option ${selected ? 'selected' : ''} ${!eligible ? 'disabled' : ''}`} key={userVoucher.user_voucher_id}>
+                                            <input type="radio" name="foury-voucher" checked={selected} disabled={!eligible} onChange={() => setSelectedVoucherId(userVoucher.user_voucher_id)} />
+                                            <span className="foury-voucher-option-content">
+                                                <strong>{voucher.title || voucher.code}</strong>
+                                                <small>{voucher.discount_type === 'percent' ? `Giảm ${Number(voucher.discount_value)}%` : `Giảm ${formatPrice(voucher.discount_value)}`}</small>
+                                                <small>Đơn tối thiểu {formatPrice(voucher.min_order_amount)}</small>
+                                                {!eligible && <small>Chưa đủ điều kiện đơn hàng</small>}
+                                            </span>
+                                        </label>
+                                    )
+                                })}
+                                {vouchers.filter(v => v.status === 'available').length > 3 && (
+                                    <button
+                                        type="button"
+                                        className="foury-voucher-show-more"
+                                        onClick={() => setShowAllVouchers(current => !current)}
+                                    >
+                                        {showAllVouchers
+                                            ? 'Thu gọn'
+                                            : `Xem thêm (${vouchers.filter(v => v.status === 'available').length - 3} voucher)`}
+                                    </button>
+                                )}
+                                {selectedVoucherId && <button type="button" className="foury-voucher-remove" onClick={() => setSelectedVoucherId(null)}>Bỏ chọn voucher</button>}
                             </div>
                         )}
-                    </>
-                ) : (
-                    <form onSubmit={handleSubmit} className="flex-1 flex flex-col">
-                        <div className="flex-1 py-5 space-y-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-[#563b32] mb-2">
-                                    Họ và tên người nhận *
-                                </label>
+                    </div>
 
-                                <input
-                                    name="name"
-                                    value={customer.name}
-                                    onChange={handleChange}
-                                    required
-                                    placeholder="Nhập họ và tên"
-                                    className="w-full border border-[#ead7d0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#bd7887]"
-                                />
-                            </div>
+                    <div className="foury-cart-summary-total">
+                        <span>Tạm tính</span>
+                        <strong>{formatPrice(selectedSubtotal)}</strong>
+                    </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-[#563b32] mb-2">
-                                    Số điện thoại *
-                                </label>
-
-                                <input
-                                    name="phone"
-                                    type="tel"
-                                    value={customer.phone}
-                                    onChange={handleChange}
-                                    required
-                                    pattern="[0-9]{10}"
-                                    title="Số điện thoại phải gồm 10 chữ số"
-                                    placeholder="Nhập số điện thoại"
-                                    className="w-full border border-[#ead7d0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#bd7887]"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-[#563b32] mb-2">
-                                    Địa chỉ nhận hàng *
-                                </label>
-
-                                <textarea
-                                    name="address"
-                                    value={customer.address}
-                                    onChange={handleChange}
-                                    required
-                                    rows={3}
-                                    placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"
-                                    className="w-full border border-[#ead7d0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#bd7887] resize-none"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-[#563b32] mb-2">
-                                    Ghi chú đơn hàng
-                                </label>
-
-                                <textarea
-                                    name="note"
-                                    value={customer.note}
-                                    onChange={handleChange}
-                                    rows={2}
-                                    placeholder="Ghi chú thêm nếu có..."
-                                    className="w-full border border-[#ead7d0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#bd7887] resize-none"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-[#563b32] mb-2">
-                                    Phương thức thanh toán
-                                </label>
-
-                                <div className="flex items-center gap-3 p-3 rounded-xl border border-[#ead7d0]">
-                                    <input
-                                        type="radio"
-                                        checked
-                                        readOnly
-                                        className="accent-[#bd7887]"
-                                    />
-
-                                    <span className="text-sm text-[#563b32]">
-                                        Thanh toán khi nhận hàng (COD)
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="bg-[#f7eeeb] rounded-xl p-4">
-                                <div className="flex justify-between items-center">
-                                    <span className="text-sm text-[#765e55]">
-                                        Tổng thanh toán
-                                    </span>
-
-                                    <span className="text-lg font-bold text-[#a96374]">
-                                        {formatPrice(total)}
-                                    </span>
-                                </div>
-                            </div>
+                    {selectedVoucherId && (
+                        <div className="foury-cart-summary-total">
+                            <span>Giảm giá voucher</span>
+                            <strong style={{ color: voucherDiscount > 0 ? '#a77c83' : 'inherit' }}>
+                                {voucherDiscount > 0
+                                    ? `-${formatPrice(voucherDiscount)}`
+                                    : formatPrice(0)}
+                            </strong>
                         </div>
+                    )}
 
-                        <div className="border-t border-[#ead7d0] pt-4 space-y-3">
-                            <button
-                                type="submit"
-                                className="w-full py-3 rounded-xl bg-[#bd7887] text-white text-sm font-bold hover:bg-[#a96374] transition"
-                            >
-                                Xác nhận đặt hàng
-                            </button>
+                    <div className="foury-cart-summary-total">
+                        <span>Tổng tạm tính</span>
+                        <strong>{formatPrice(estimatedTotal)}</strong>
+                    </div>
 
-                            <button
-                                type="button"
-                                onClick={() => setCheckoutOpen(false)}
-                                className="w-full py-2 text-sm text-[#a96374] hover:underline"
-                            >
-                                Quay lại giỏ hàng
-                            </button>
-                        </div>
-                    </form>
-                )}
+                    <p className="foury-cart-shipping-note">
+                        Phí vận chuyển sẽ được tính ở bước thanh toán. Tổng tiền cuối cùng sẽ được xác nhận tại bước này.
+                    </p>
+
+                    <button
+                        type="button"
+                        className="foury-cart-primary foury-cart-checkout"
+                        onClick={checkout}
+                        disabled={!selectedItems.length}
+                    >
+                        <i className="fa-solid fa-bag-shopping" />
+                        Thanh toán ({selectedItems.length})
+                    </button>
+
+                    <div className="foury-cart-secure-note">
+                        <i className="fa-solid fa-shield-heart" />
+                        <span>Mua sắm an tâm cùng Foury</span>
+                    </div>
+                </aside>
             </div>
-        </div>
+        </main>
     )
 }
-
-export default Cart

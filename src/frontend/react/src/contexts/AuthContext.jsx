@@ -1,21 +1,32 @@
+//quản lý trạng thái xác thực và thông tin đăng nhập của người dùng trên toàn bộ frontend Foury.
+// Khai báo thư viện react
 import {
+    // tạo kho lưu trữ
     createContext,
+    // gọi lại hàm, tránh việc tạo lại hàm khi component re-render
     useCallback,
     useContext,
+    // thực hiện các tác dụng phụ, ví dụ: gọi API, đăng ký sự kiện, ...
     useEffect,
+    //  ghi nhớ giá trị, lưu trữ trạng thái
     useMemo,
     useState,
 } from 'react'
-
+// lấy các hàm xác thực từ authService.js và profileService.js để sử dụng
 import {
     login as loginRequest,
     logout as logoutRequest,
+    // 	Hàm đăng ký
     register as registerRequest,
+    verifyEmail as verifyEmailRequest,
+    resendVerificationEmail as resendVerificationEmailRequest,
+    forgotPassword as forgotPasswordRequest,
+    resetPassword as resetPasswordRequest,
 } from '../services/authService.js'
 
 import { getMyProfile } from '../services/profileService.js'
 
-import {
+import {// xóa, lấy, lưu trữ token xác thực từ localStorage
     clearAuthToken,
     getAuthToken,
     setAuthToken,
@@ -26,13 +37,13 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null)
     const [loading, setLoading] = useState(true)
-
+    // Hàm refreshProfile được sử dụng để lấy thông tin hồ sơ người dùng hiện tại từ API và cập nhật trạng thái user trong context. Nó được sử dụng trong quá trình đăng nhập để đảm bảo rằng thông tin người dùng luôn được cập nhật sau khi đăng nhập thành công.
     const refreshProfile = useCallback(async () => {
         const profile = await getMyProfile()
         setUser(profile)
         return profile
     }, [])
-
+// check backend xem user này đã đăng ký chưa, nếu đã đăng ký thì trả về access_token và thông tin user, nếu chưa đăng ký thì trả về lỗi. Nếu có access_token thì lưu vào localStorage để sử dụng cho các request tiếp theo. Nếu có thông tin user thì lưu vào state user, nếu không thì gọi refreshProfile để lấy thông tin user từ API.
     const signIn = useCallback(async (credentials) => {
         const result = await loginRequest(credentials)
 
@@ -58,18 +69,20 @@ export function AuthProvider({ children }) {
     }, [refreshProfile])
 
     const signOut = useCallback(async () => {
-        try {
-            if (getAuthToken()) {
-                await logoutRequest()
-            }
-        } catch {
-            // Token hết hạn hoặc lỗi mạng: vẫn đăng xuất phía client
-        } finally {
-            clearAuthToken()
-            setUser(null)
+    try {
+        if (getAuthToken()) {
+            await logoutRequest()
         }
-    }, [])
+    } catch (error) {
+        console.error('Lỗi API đăng xuất:', error)
+    } finally {
+        clearAuthToken()
+        setUser(null)
 
+        alert('Đăng xuất thành công!')
+    }
+}, [])
+// chưa có tài khoản thì gọi để đăng ký tài khoản
     const signUp = useCallback((data) => registerRequest(data), [])
 
     useEffect(() => {
@@ -111,24 +124,28 @@ export function AuthProvider({ children }) {
             setUser(null)
         }
 
-        window.addEventListener('solea:unauthorized', handleUnauthorized)
+        window.addEventListener('foury:unauthorized', handleUnauthorized)
 
         return () => {
-            window.removeEventListener('solea:unauthorized', handleUnauthorized)
+            window.removeEventListener('foury:unauthorized', handleUnauthorized)
         }
     }, [])
-
+// gom các thông tin và hàm liên quan đến xác thực thành một object 
     const value = useMemo(() => ({
-        user,
-        loading,
-        isAuthenticated: Boolean(user),
-        isAdmin: String(user?.role || '').toLowerCase() === 'admin',
-        login: signIn,
-        logout: signOut,
-        register: signUp,
-        refreshProfile,
-    }), [user, loading, signIn, signOut, signUp, refreshProfile])
-
+    user,
+    loading,
+    isAuthenticated: Boolean(user),
+    isAdmin: String(user?.role || '').toLowerCase() === 'admin',
+    login: signIn,
+    logout: signOut,
+    register: signUp,
+    verifyEmail: verifyEmailRequest,
+    resendVerificationEmail: resendVerificationEmailRequest,
+    forgotPassword: forgotPasswordRequest,
+    resetPassword: resetPasswordRequest,
+    refreshProfile,
+}), [user, loading, signIn, signOut, signUp, refreshProfile])
+// chia sẻ dữa liệu cho các component con thông qua AuthContext.Provider, truyền vào value chứa thông tin và hàm xác thực
     return (
         <AuthContext.Provider value={value}>
             {children}
