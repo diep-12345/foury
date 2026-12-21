@@ -12,10 +12,10 @@
     "dev:backend": "cd ../../backend && ..\\..\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
   },
   "dependencies": {
+    "lucide-react": "^0.468.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.1.5",
-    "lucide-react": "^0.468.0"
+    "react-router-dom": "^7.1.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
