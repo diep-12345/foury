@@ -1,43 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { fetchAdminLogs } from '../../services/admin/adminService.js'
+import AdminPagination from '../../components/admin/AdminPagination.jsx'
+import {
+  formatActionLabel,
+  formatActorDisplay,
+  formatDateTime,
+  formatNumber,
+  formatTargetLabel,
+  formatTimeStamp,
+} from '../../utils/adminLogMapper.js'
 
+const ACTION_OPTIONS = [
+  'APPROVE_RETURN',
+  'REJECT_RETURN',
+  'UPDATE_RETURN_STATUS',
+  'REFUND_RETURN',
+  'UPDATE_STOCK',
+  'CREATE_PRODUCT',
+  'UPDATE_PRODUCT',
+  'DELETE_PRODUCT',
+  'UPDATE_ORDER_STATUS',
+  'CREATE_VOUCHER',
+  'UPDATE_VOUCHER',
+  'DELETE_VOUCHER',
+  'UPDATE_USER_ROLE',
+  'REVIEW_MEMBERSHIP',
+]
 
-// Dictionary mapping mã hành động backend -> nhãn tiếng Việt dễ hiểu
-const ACTION_LABELS = {
-  create_product: 'Thêm sản phẩm mới',
-  update_product: 'Cập nhật thông tin sản phẩm',
-  hide_product: 'Ẩn / ngừng bán sản phẩm',
-  delete_product: 'Xóa sản phẩm khỏi hệ thống',
-  create_variant: 'Thêm biến thể sản phẩm',
-  update_order_status: 'Cập nhật trạng thái đơn hàng',
-  confirm_order: 'Xác nhận đơn hàng',
-  reject_order: 'Từ chối / hủy đơn hàng',
-  change_user_role: 'Thay đổi vai trò tài khoản',
-  block_user: 'Khóa tài khoản người dùng',
-  unblock_user: 'Mở khóa tài khoản người dùng',
-  delete_user: 'Xóa tài khoản người dùng',
-  decide_return: 'Phê duyệt / từ chối hoàn trả',
-  process_return: 'Cập nhật tiến độ thu hồi hàng',
-  record_refund: 'Ghi nhận hoàn tiền',
-  create_blog: 'Tạo bài viết mới',
-  update_blog: 'Cập nhật bài viết',
-  approve_blog: 'Duyệt bài viết',
-  reject_blog: 'Từ chối bài viết',
-  delete_blog: 'Xóa bài viết',
-  delete_review: 'Ẩn đánh giá sản phẩm',
-}
-
-// Dictionary mapping tên bảng dữ liệu -> nhãn tiếng Việt
-const TABLE_LABELS = {
-  products: 'Sản phẩm',
-  product_variants: 'Biến thể sản phẩm',
-  categories: 'Danh mục',
-  orders: 'Đơn hàng',
-  users: 'Người dùng',
-  returns: 'Yêu cầu hoàn trả',
-  return_requests: 'Yêu cầu hoàn trả',
-  blogs: 'Bài viết',
-  reviews: 'Đánh giá sản phẩm',
+function formatDetails(log) {
+  const details = log?.details ?? log?.metadata ?? log?.payload
+  if (!details) return '—'
+  if (typeof details === 'string') return details || '—'
+  try {
+    const entries = Object.entries(details)
+    if (!entries.length) return '—'
+    return entries.map(([k, v]) => `${k}: ${String(v)}`).join(' · ')
+  } catch {
+    return '—'
+  }
 }
 
 export default function AdminLogs() {
@@ -45,47 +46,56 @@ export default function AdminLogs() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
-  const [actionFilter, setActionFilter] = useState('')
-  const [actorId, setActorId] = useState('')
+
+  const [actionInput, setActionInput] = useState('')
+  const [actorInput, setActorInput] = useState('')
+  const [filters, setFilters] = useState({ action: '', actor_id: '' })
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [lastUpdated, setLastUpdated] = useState('')
 
-  async function load(targetPage = page, targetLimit = limit) {
+  const loadLogs = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const params = { page: targetPage, limit: targetLimit }
-      if (actionFilter) params.action = actionFilter
-      if (actorId.trim()) params.actor_id = Number(actorId.trim())
-
-      const data = await fetchAdminLogs(params)
-      setLogs(Array.isArray(data?.items) ? data.items : [])
-      setTotal(Number(data?.total || 0))
+      const res = await fetchAdminLogs({
+        page,
+        limit,
+        ...(filters.action ? { action: filters.action } : {}),
+        ...(filters.actor_id ? { actor_id: filters.actor_id } : {}),
+      })
+      const items = Array.isArray(res) ? res : res?.items ?? []
+      setLogs(items)
+      setTotal(Number(res?.total ?? items.length))
+      setLastUpdated(formatTimeStamp())
     } catch (err) {
-      setError(err.message || 'Không tải được nhật ký hoạt động.')
+      setError(err?.message || 'Không tải được nhật ký hoạt động.')
+      setLogs([])
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, limit, filters])
 
   useEffect(() => {
-    load(page, limit)
-  }, [page, limit])
+    loadLogs()
+  }, [loadLogs])
 
-  function handleFilter(e) {
+  function handleFilterSubmit(e) {
     e.preventDefault()
     setPage(1)
-    load(1, limit)
+    setFilters({
+      action: actionInput,
+      actor_id: actorInput.trim(),
+    })
   }
 
   function handleReset() {
-    setActionFilter('')
-    setActorId('')
+    setActionInput('')
+    setActorInput('')
+    setFilters({ action: '', actor_id: '' })
     setPage(1)
-    load(1, limit)
   }
-
-  const totalPages = Math.max(1, Math.ceil(total / limit))
 
   return (
     <section className="admin-page">
@@ -93,49 +103,85 @@ export default function AdminLogs() {
         <div>
           <p className="admin-eyebrow">HỆ THỐNG</p>
           <h1>Nhật ký <span>hoạt động</span></h1>
-          <p className="admin-subtitle">Theo dõi lịch sử thao tác quản trị trên toàn bộ hệ thống Soléa.</p>
+          <p className="admin-subtitle">
+            Theo dõi lịch sử thao tác quản trị trên toàn bộ hệ thống Soléa.
+          </p>
         </div>
-        <button className="admin-outline-button" onClick={() => load(page, limit)} disabled={loading}>
-          {loading ? 'Đang tải...' : '↻ Làm mới'}
-        </button>
+        <div className="admin-heading-actions">
+          {lastUpdated && (
+            <span className="admin-updated-at">Cập nhật lúc {lastUpdated}</span>
+          )}
+          <button
+            type="button"
+            className="admin-outline-button"
+            onClick={loadLogs}
+            disabled={loading}
+          >
+            <RefreshCw size={14} className={loading ? 'admin-spin' : ''} /> Làm mới
+          </button>
+        </div>
       </div>
 
       {error && (
         <div className="admin-alert error">
           <span>{error}</span>
-          <button onClick={() => setError('')}>×</button>
+          <button type="button" onClick={() => setError('')}>×</button>
         </div>
       )}
 
       <article className="admin-panel">
-        <form className="admin-toolbar" onSubmit={handleFilter}>
-          <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
+        <form className="admin-toolbar" onSubmit={handleFilterSubmit}>
+          <select
+            value={actionInput}
+            onChange={(e) => setActionInput(e.target.value)}
+            aria-label="Lọc theo hành động"
+          >
             <option value="">Tất cả hành động</option>
-            {Object.entries(ACTION_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>{label}</option>
+            {ACTION_OPTIONS.map((action) => (
+              <option key={action} value={action}>
+                {formatActionLabel(action)}
+              </option>
             ))}
           </select>
+
           <input
-            type="number"
-            min="1"
+            type="text"
+            value={actorInput}
+            onChange={(e) => setActorInput(e.target.value)}
             placeholder="Mã người thực hiện (ID)..."
-            value={actorId}
-            onChange={(e) => setActorId(e.target.value)}
+            style={{
+              height: 37,
+              border: '1px solid #eee7e8',
+              borderRadius: 8,
+              padding: '0 11px',
+              fontSize: 12,
+              minWidth: 180,
+            }}
           />
+
           <select
             value={limit}
             onChange={(e) => {
               setLimit(Number(e.target.value))
               setPage(1)
             }}
+            aria-label="Số dòng mỗi trang"
           >
             <option value={20}>20 dòng / trang</option>
             <option value={50}>50 dòng / trang</option>
             <option value={100}>100 dòng / trang</option>
           </select>
-          <button type="submit" className="admin-primary-button" disabled={loading}>Lọc</button>
-          <button type="button" className="admin-outline-button" onClick={handleReset} disabled={loading}>Đặt lại</button>
-          <span className="admin-result-count">Tổng: {total.toLocaleString('vi-VN')} bản ghi</span>
+
+          <button type="submit" className="admin-primary-button" disabled={loading}>
+            Lọc
+          </button>
+          <button type="button" className="admin-outline-button" onClick={handleReset}>
+            Đặt lại
+          </button>
+
+          <span className="admin-result-count">
+            Tổng: {formatNumber(total)} bản ghi
+          </span>
         </form>
 
         <div className="admin-table-wrap">
@@ -151,52 +197,66 @@ export default function AdminLogs() {
               </tr>
             </thead>
             <tbody>
-              {loading && (
-                <tr><td colSpan="6" className="table-message">Đang tải nhật ký...</td></tr>
-              )}
-              {!loading && logs.length === 0 && (
-                <tr><td colSpan="6" className="table-message">Chưa có bản ghi nhật ký phù hợp.</td></tr>
-              )}
-              {!loading && logs.map((log) => (
-                <tr key={log.log_id}>
-                  <td>{log.created_at ? new Date(log.created_at).toLocaleString('vi-VN') : '—'}</td>
-                  <td>
-                    <b>{log.actor_name || `Quản trị viên #${log.actor_id}`}</b>
-                    <small>ID #{log.actor_id}</small>
+              {loading ? (
+                <tr>
+                  <td colSpan="6" className="table-message">
+                    Đang tải nhật ký hoạt động...
                   </td>
-                  <td>
-                    <span className="admin-badge pink">
-                      {ACTION_LABELS[log.action] || log.action}
-                    </span>
-                  </td>
-                  <td>{TABLE_LABELS[log.target_table] || log.target_table || '—'}</td>
-                  <td><b>{log.target_id ? `#${log.target_id}` : '—'}</b></td>
-                  <td>{log.detail || log.note || '—'}</td>
                 </tr>
-              ))}
+              ) : logs.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="table-message">
+                    Không có bản ghi nhật ký phù hợp.
+                  </td>
+                </tr>
+              ) : (
+                logs.map((log, idx) => {
+                  const actor = formatActorDisplay(log)
+                  const targetId =
+                    log.target_id ?? log.entity_id ?? log.record_id ?? null
+                  const detailText = formatDetails(log)
+
+                  return (
+                    <tr key={log.log_id ?? log.id ?? idx}>
+                      <td>{formatDateTime(log.created_at ?? log.timestamp)}</td>
+                      <td>
+                        <b>{actor.name}</b>
+                        <small>{actor.subLabel}</small>
+                      </td>
+                      <td>
+                        <span className="admin-badge info" title={log.action}>
+                          {formatActionLabel(log.action)}
+                        </span>
+                      </td>
+                      <td>
+                        {formatTargetLabel(log.target_table ?? log.target_type)}
+                      </td>
+                      <td>
+                        <b>{targetId ? `#${targetId}` : '—'}</b>
+                      </td>
+                      <td title={detailText === '—' ? undefined : detailText}>
+                        {detailText}
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
             </tbody>
           </table>
         </div>
 
-        <div className="admin-table-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>Trang {page} / {totalPages}</span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              className="admin-outline-button"
-              disabled={loading || page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              ← Trước
-            </button>
-            <button
-              className="admin-outline-button"
-              disabled={loading || page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              Sau →
-            </button>
-          </div>
-        </div>
+        <AdminPagination
+          page={page}
+          limit={limit}
+          total={total}
+          label="bản ghi"
+          pageSizeOptions={[20, 50, 100]}
+          onPageChange={setPage}
+          onLimitChange={(next) => {
+            setLimit(next)
+            setPage(1)
+          }}
+        />
       </article>
     </section>
   )
