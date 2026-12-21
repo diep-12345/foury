@@ -38,6 +38,26 @@ def get_unit_price(product):
     return base_price
 
 
+def get_variant_image(variant):
+    """Chọn ảnh đại diện cho biến thể: đúng màu > ảnh chính > ảnh đầu tiên."""
+    images = list(variant.product.images or [])
+
+    if not images:
+        return None
+
+    variant_color = (variant.color or "").strip().lower()
+
+    for image in images:
+        if image.color and image.color.strip().lower() == variant_color:
+            return image.image_url
+
+    for image in images:
+        if image.is_primary:
+            return image.image_url
+
+    return images[0].image_url
+
+
 def normalize_items(items):
     quantities = {}
 
@@ -54,31 +74,6 @@ def normalize_items(items):
             )
 
     return quantities
-
-
-def calculate_voucher_discount(
-    voucher: Voucher,
-    subtotal: Decimal
-):
-    if voucher.discount_type == "percent":
-        discount = (
-            subtotal * Decimal(voucher.discount_value)
-            / Decimal("100")
-        )
-    else:
-        discount = Decimal(voucher.discount_value)
-
-    # Giới hạn mức giảm tối đa
-    if voucher.max_discount_amount is not None:
-        discount = min(
-            discount,
-            Decimal(voucher.max_discount_amount)
-        )
-
-    # Không giảm vượt quá giá trị sản phẩm
-    discount = min(discount, subtotal)
-
-    return discount
 
 
 def get_checkout_data(
@@ -147,6 +142,7 @@ def get_checkout_data(
             "variant": variant,
             "product_name": product.name,
             "variant_info": f"{variant.size} - {variant.color}",
+            "image_url": get_variant_image(variant),
             "quantity": quantity,
             "unit_price": unit_price,
             "subtotal": item_subtotal
@@ -165,16 +161,17 @@ def get_checkout_data(
     # Nếu khách chọn voucher thì kiểm tra điều kiện
     if user_voucher_id is not None:
         voucher_result = voucher_service.validate_user_voucher(
-        db=db,
-        user_id=user_id,
-        user_voucher_id=user_voucher_id,
-        subtotal=subtotal,
-        lock=lock_stock
-    )
+            db=db,
+            user_id=user_id,
+            user_voucher_id=user_voucher_id,
+            subtotal=subtotal,
+            lock=lock_stock
+        )
 
-    user_voucher = voucher_result["user_voucher"]
-    voucher = voucher_result["voucher"]
-    discount_amount = voucher_result["discount_amount"]
+        user_voucher = voucher_result["user_voucher"]
+        voucher = voucher_result["voucher"]
+        discount_amount = voucher_result["discount_amount"]
+
     total = subtotal - discount_amount + shipping_fee
 
     return {
@@ -210,6 +207,7 @@ def checkout(
                 "variant_id": item["variant"].variant_id,
                 "product_name": item["product_name"],
                 "variant_info": item["variant_info"],
+                "image_url": item["image_url"],
                 "quantity": item["quantity"],
                 "unit_price": item["unit_price"],
                 "subtotal": item["subtotal"]
@@ -226,7 +224,6 @@ def checkout(
         "voucher_title": (
             result["voucher"].title if result["voucher"] else None
         ),
-         "total": result["total"],
         "payment_method": "COD"
     }
 
@@ -293,6 +290,7 @@ def create_order(
                 variant_id=variant.variant_id,
                 product_name=item["product_name"],
                 variant_info=item["variant_info"],
+                image_url=item["image_url"],
                 quantity=item["quantity"],
                 unit_price=item["unit_price"]
             )
@@ -340,47 +338,6 @@ def create_order(
     except Exception:
         db.rollback()
         raise
-
-
-def restore_order_voucher(
-    db: Session,
-    order: Order
-):
-    """
-    Hoàn lại voucher khi đơn hàng bị hủy.
-    """
-
-    if order.voucher_id is None:
-        return
-
-    user_voucher = (
-        db.query(UserVoucher)
-        .filter(
-            UserVoucher.order_id == order.order_id,
-            UserVoucher.user_id == order.user_id,
-            UserVoucher.voucher_id == order.voucher_id,
-            UserVoucher.status == "used"
-        )
-        .with_for_update()
-        .first()
-    )
-
-    if not user_voucher:
-        return
-
-    voucher = (
-        db.query(Voucher)
-        .filter(Voucher.voucher_id == order.voucher_id)
-        .with_for_update()
-        .first()
-    )
-
-    user_voucher.status = "available"
-    user_voucher.used_at = None
-    user_voucher.order_id = None
-
-    if voucher and voucher.used_count > 0:
-        voucher.used_count -= 1
 
 
 def get_my_orders(
@@ -538,113 +495,6 @@ def get_order_history(
     }
 
 
-def update_membership_after_delivery(
-    db: Session,
-    order: Order
-):
-    """
-    Cập nhật số liệu thành viên trong năm dương lịch hiện tại.
-
-    Không nâng hạng, hạ hạng hoặc cấp voucher tại đây.
-    Việc xét hạng được thực hiện vào ngày 01/01 hằng năm.
-    """
-
-    now = datetime.now(timezone.utc)
-
-    # Sử dụng múi giờ Việt Nam (UTC+7)
-    vietnam_tz = timezone(timedelta(hours=7))
-    current_year = now.astimezone(vietnam_tz).year
-
-    year_start = datetime(
-        current_year,
-        1,
-        1,
-        tzinfo=vietnam_tz
-    )
-
-    year_end = datetime(
-        current_year + 1,
-        1,
-        1,
-        tzinfo=vietnam_tz
-    )
-
-    user = (
-        db.query(User)
-        .filter(User.user_id == order.user_id)
-        .with_for_update()
-        .first()
-    )
-
-    if not user:
-        raise HTTPException(
-            status_code=404,
-            detail="Không tìm thấy người dùng"
-        )
-
-    delivered_orders = (
-        db.query(
-            OrderStatusHistory.order_id.label("order_id")
-        )
-        .join(
-            Order,
-            Order.order_id == OrderStatusHistory.order_id
-        )
-        .filter(
-            Order.user_id == order.user_id,
-            Order.status == "delivered",
-            OrderStatusHistory.new_status == "delivered",
-            OrderStatusHistory.created_at >= year_start,
-            OrderStatusHistory.created_at < year_end
-        )
-        .distinct()
-        .subquery()
-    )
-
-    spent, completed_orders = (
-        db.query(
-            func.coalesce(
-                func.sum(
-                    Order.total_amount
-                    - func.coalesce(Order.shipping_fee, 0)
-                ),
-                0
-            ),
-            func.count(Order.order_id)
-        )
-        .join(
-            delivered_orders,
-            delivered_orders.c.order_id == Order.order_id
-        )
-        .filter(
-            Order.user_id == order.user_id
-        )
-        .one()
-    )
-
-    last_delivered_at = (
-        db.query(
-            func.max(OrderStatusHistory.created_at)
-        )
-        .join(
-            Order,
-            Order.order_id == OrderStatusHistory.order_id
-        )
-        .filter(
-            Order.user_id == order.user_id,
-            Order.status == "delivered",
-            OrderStatusHistory.new_status == "delivered",
-            OrderStatusHistory.created_at >= year_start,
-            OrderStatusHistory.created_at < year_end
-        )
-        .scalar()
-    )
-
-    user.total_spent = spent
-    user.completed_orders_count = completed_orders
-    user.last_delivered_order_at = last_delivered_at
-
-
 def admin_update_order_status(
     db: Session,
     order_id: int,
@@ -656,7 +506,7 @@ def admin_update_order_status(
         "pending": {"confirmed", "cancelled"},
         "confirmed": {"shipping", "cancelled"},
         "shipping": {"delivered"},
-        "delivered": {"returned"},
+        "delivered": set(),  # "returned" chỉ đi qua quy trình hoàn hàng
         "cancelled": set(),
         "returned": set()
     }
@@ -686,6 +536,15 @@ def admin_update_order_status(
             raise HTTPException(
                 status_code=409,
                 detail="Đơn hàng đang ở trạng thái này"
+            )
+
+        if new_status == "returned":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Đơn hàng chỉ chuyển sang 'returned' "
+                    "thông qua quy trình hoàn hàng"
+                )
             )
 
         if new_status not in allowed_transitions.get(old_status, set()):
@@ -724,6 +583,10 @@ def admin_update_order_status(
         # 2. Cập nhật trạng thái đơn hàng
         order.status = new_status
 
+        # Giao thành công = đã thu tiền COD
+        if new_status == "delivered":
+            order.payment_status = "paid"
+
         # 3. Lưu lịch sử trạng thái
         repo.create_status_history(
             db=db,
@@ -734,16 +597,7 @@ def admin_update_order_status(
             note=note
         )
 
-        db.flush()
-
-        # 4. Cập nhật thống kê thành viên
-        if new_status in {"delivered", "returned"}:
-            update_membership_after_delivery(
-                db=db,
-                order=order
-            )
-
-        # 5. Lưu thay đổi
+        # 4. Lưu thay đổi
         db.commit()
         db.refresh(order)
 

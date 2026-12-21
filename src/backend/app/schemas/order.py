@@ -51,6 +51,7 @@ class CheckoutItemResponse(BaseModel):
     variant_id: int
     product_name: str
     variant_info: str
+    image_url: str | None = None
     quantity: int
     unit_price: Decimal
     subtotal: Decimal
@@ -63,6 +64,7 @@ class OrderItemResponse(BaseModel):
     variant_id: int | None
     product_name: str
     variant_info: str
+    image_url: str | None = None
     quantity: int
     unit_price: Decimal
 

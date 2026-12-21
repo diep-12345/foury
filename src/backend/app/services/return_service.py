@@ -1,6 +1,6 @@
 
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -10,6 +10,7 @@ from app.models.return_item import ReturnItem
 from app.models.return_image import ReturnImage
 from app.models.return_status_history import ReturnStatusHistory
 from app.models.refund import Refund
+from app.models.product_variant import ProductVariant
 
 from app.schemas.returns import (
     ReturnCreate,
@@ -19,6 +20,8 @@ from app.schemas.returns import (
 )
 
 from app.repositories import return_repository as repo
+from app.repositories import order_repository as order_repo
+from app.utils.image_upload import is_valid_image_url
 
 
 # =====================================================
@@ -48,7 +51,7 @@ def _validate_return_image_urls(image_urls: list[str]):
         )
 
     if any(
-        not url.startswith("/uploads/returns/")
+        not is_valid_image_url(url, "returns")
         for url in image_urls
     ):
         raise HTTPException(
@@ -76,6 +79,103 @@ def _add_history(
     )
 
     repo.create_return_history(db, history)
+
+
+def _complete_return(db: Session, admin, return_request):
+    """
+    Khi hàng trả đã kiểm tra xong (completed):
+    1. Nhập lại tồn kho.
+    2. Nếu toàn bộ sản phẩm của đơn đã được trả xong -> đơn chuyển sang returned.
+    """
+    order = repo.get_order_by_id_for_update(
+        db,
+        return_request.order_id,
+    )
+
+    if not order:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy đơn hàng",
+        )
+
+    return_items = repo.get_return_items(
+        db,
+        return_request.return_id,
+    )
+
+    # Khóa theo thứ tự variant_id để tránh deadlock
+    for item in sorted(
+        return_items,
+        key=lambda i: (i.order_item.variant_id or 0) if i.order_item else 0,
+    ):
+        order_item = item.order_item
+
+        if order_item is None or order_item.variant_id is None:
+            continue
+
+        variant = db.get(
+            ProductVariant,
+            order_item.variant_id,
+            with_for_update=True,
+        )
+
+        if variant:
+            variant.stock_quantity += item.quantity
+
+    # Autoflush đang tắt, cần flush để truy vấn bên dưới thấy trạng thái completed
+    db.flush()
+
+    returned_quantities = repo.get_completed_returned_quantities(
+        db,
+        order.order_id,
+    )
+
+    fully_returned = all(
+        returned_quantities.get(order_item.order_item_id, 0)
+        >= order_item.quantity
+        for order_item in repo.get_order_items(db, order.order_id)
+    )
+
+    if fully_returned and order.status == "delivered":
+        old_order_status = order.status
+        order.status = "returned"
+
+        order_repo.create_status_history(
+            db=db,
+            order_id=order.order_id,
+            old_status=old_order_status,
+            new_status="returned",
+            changed_by=admin.user_id,
+            note=(
+                f"Hoàn hàng toàn bộ đơn "
+                f"(yêu cầu hoàn hàng #{return_request.return_id})"
+            ),
+        )
+
+
+def _expected_refund_amount(order, return_items) -> Decimal:
+    """
+    Số tiền hoàn = giá trị hàng trả, trừ phần voucher đã giảm theo tỷ lệ.
+    """
+    items_value = sum(
+        (item.unit_price * item.quantity for item in return_items),
+        Decimal("0"),
+    )
+
+    order_subtotal = (
+        order.total_amount
+        - order.shipping_fee
+        + order.discount_amount
+    )
+
+    if order.discount_amount and order_subtotal > 0:
+        items_value = (
+            items_value
+            * (order_subtotal - order.discount_amount)
+            / order_subtotal
+        )
+
+    return items_value.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
 
 # =====================================================
@@ -147,11 +247,11 @@ def create_return_request(
                 detail="Đã quá thời hạn 3 ngày kể từ khi giao hàng thành công",
             )
 
-        # Solea chỉ hỗ trợ pickup
+        # Foury chỉ hỗ trợ pickup
         if data.return_method != "pickup":
             raise HTTPException(
                 status_code=422,
-                detail="Solea chỉ hỗ trợ phương thức pickup",
+                detail="Foury chỉ hỗ trợ phương thức pickup",
             )
 
         # Kiểm tra sản phẩm và số lượng hoàn
@@ -457,6 +557,9 @@ def update_return_processing_status(
             note=data.note,
         )
 
+        if new_status == "completed":
+            _complete_return(db, admin, return_request)
+
         _commit(db)
 
         return {
@@ -522,15 +625,17 @@ def record_refund(
             return_id,
         )
 
-        expected_amount = sum(
-            (
-                item.unit_price * item.quantity
-                for item in return_items
-            ),
-            Decimal("0"),
+        order = repo.get_order_by_id_for_update(
+            db,
+            return_request.order_id,
         )
 
-        if data.amount != expected_amount:
+        expected_amount = _expected_refund_amount(
+            order,
+            return_items,
+        )
+
+        if data.amount.quantize(Decimal("1")) != expected_amount:
             raise HTTPException(
                 status_code=409,
                 detail={
@@ -559,6 +664,10 @@ def record_refund(
         )
 
         return_request.refund_status = "refunded"
+
+        # Hoàn tiền cho đơn đã trả toàn bộ
+        if order.status == "returned":
+            order.payment_status = "refunded"
 
         _commit(db)
 

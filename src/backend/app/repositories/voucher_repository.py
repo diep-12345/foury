@@ -1,5 +1,5 @@
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.voucher import Voucher
@@ -136,3 +136,59 @@ def get_used_user_voucher_by_order(
         statement = statement.with_for_update()
 
     return db.scalar(statement)
+
+
+# =========================
+# CẤP VOUCHER THEO HẠNG
+# =========================
+
+def get_eligible_vouchers_for_tier(db: Session, tier_id: int):
+    """Voucher đang hoạt động, còn hạn, còn lượt, dành cho đúng hạng này."""
+    return list(
+        db.scalars(
+            select(Voucher).where(
+                Voucher.is_active.is_(True),
+                Voucher.min_tier_id == tier_id,
+                Voucher.end_at > func.now(),
+                or_(
+                    Voucher.usage_limit.is_(None),
+                    Voucher.used_count < Voucher.usage_limit
+                )
+            )
+        ).all()
+    )
+
+
+def assign_vouchers_to_user(db: Session, user_id: int, vouchers) -> int:
+    """Cấp voucher cho user, bỏ qua voucher user đã có. Trả về số voucher mới cấp."""
+    if not vouchers:
+        return 0
+
+    voucher_ids = [v.voucher_id for v in vouchers]
+
+    existing = set(
+        db.scalars(
+            select(UserVoucher.voucher_id).where(
+                UserVoucher.user_id == user_id,
+                UserVoucher.voucher_id.in_(voucher_ids)
+            )
+        ).all()
+    )
+
+    assigned = 0
+
+    for voucher in vouchers:
+        if voucher.voucher_id in existing:
+            continue
+
+        db.add(
+            UserVoucher(
+                user_id=user_id,
+                voucher_id=voucher.voucher_id,
+                status="available"
+            )
+        )
+        assigned += 1
+
+    db.flush()
+    return assigned

@@ -26,7 +26,10 @@ def get_variants(
 ):
     statement = (
         select(ProductVariant)
-        .options(joinedload(ProductVariant.product))
+        .options(
+            joinedload(ProductVariant.product)
+            .selectinload(Product.images)
+        )
         .where(ProductVariant.variant_id.in_(variant_ids))
         .order_by(ProductVariant.variant_id)
     )
