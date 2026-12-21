@@ -11,6 +11,8 @@ from app.middleware.error_handler import register_exception_handlers
 from app.routers import admin
 from app.routers import categories
 from app.routers import products
+from app.routers import product_interactions
+from app.routers import recommendations
 from app.routers import cart
 from app.routers import reviews
 from app.routers import blogs
@@ -64,7 +66,9 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(admin.router)
 app.include_router(categories.router)
+app.include_router(product_interactions.router)
 app.include_router(products.router)
+app.include_router(recommendations.router)
 app.include_router(cart.router)
 app.include_router(reviews.router)
 app.include_router(blogs.router)
