@@ -19,11 +19,9 @@ def create_verification_token(
     )
 
     db.add(verification)
-    db.commit()
-    db.refresh(verification)
+    db.flush()
 
     return verification
-
 
 def get_valid_verification_token(
     db: Session,
@@ -65,5 +63,3 @@ def invalidate_user_verification_tokens(
         {"used_at": datetime.now(timezone.utc)},
         synchronize_session=False
     )
-
-    db.commit()

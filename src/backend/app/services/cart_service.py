@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.cart import Cart
 from app.repositories import cart_repository
+from app.services import interaction_service
 from app.schemas.cart import CartItemResponse, CartResponse
 
 
@@ -137,6 +138,14 @@ def add_item_to_cart(
             quantity
         )
 
+    # Ghi nhận hành vi cho hệ thống đề xuất
+    interaction_service.log_safe(
+        db,
+        user_id,
+        product.product_id,
+        "add_to_cart"
+    )
+
     return get_my_cart(db, user_id)
 
 
@@ -209,10 +218,20 @@ def remove_cart_item(
             detail="Sản phẩm không có trong giỏ hàng"
         )
 
+    removed_product_id = item.variant.product_id
+
     cart_repository.delete_cart_item(
         db,
         cart,
         item
+    )
+
+    # Ghi nhận hành vi cho hệ thống đề xuất
+    interaction_service.log_safe(
+        db,
+        user_id,
+        removed_product_id,
+        "remove_from_cart"
     )
 
 

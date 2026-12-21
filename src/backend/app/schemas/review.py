@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -11,6 +12,10 @@ class ReviewCreate(BaseModel):
 class ReviewUpdate(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5)
     content: str | None = Field(default=None, max_length=2000)
+
+
+class ReviewImageUpload(BaseModel):
+    image_urls: list[str] = Field(min_length=1, max_length=5)
 
 
 class ReviewImageResponse(BaseModel):

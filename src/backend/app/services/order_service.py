@@ -1,15 +1,21 @@
 
-import os
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.order import Order
 from app.models.order_item import OrderItem
-
+from app.models.user import User
+from app.models.voucher import Voucher
+from app.models.user_voucher import UserVoucher
+from app.models.membership_tier import MembershipTier
+from app.models.order_status_history import OrderStatusHistory
 from app.repositories import order_repository as repo
-
+from app.services import voucher_service
+from app.services import interaction_service
 
 VALID_ORDER_STATUSES = {
     "pending",
@@ -19,26 +25,6 @@ VALID_ORDER_STATUSES = {
     "cancelled",
     "returned"
 }
-
-
-def get_shipping_fee() -> Decimal:
-    raw_fee = os.getenv("SHIPPING_FEE", "0")
-
-    try:
-        fee = Decimal(raw_fee)
-    except InvalidOperation:
-        raise HTTPException(
-            status_code=500,
-            detail="SHIPPING_FEE không hợp lệ"
-        )
-
-    if not fee.is_finite() or fee < 0:
-        raise HTTPException(
-            status_code=500,
-            detail="SHIPPING_FEE phải là số không âm"
-        )
-
-    return fee
 
 
 def get_unit_price(product):
@@ -51,6 +37,26 @@ def get_unit_price(product):
             return sale_price
 
     return base_price
+
+
+def get_variant_image(variant):
+    """Chọn ảnh đại diện cho biến thể: đúng màu > ảnh chính > ảnh đầu tiên."""
+    images = list(variant.product.images or [])
+
+    if not images:
+        return None
+
+    variant_color = (variant.color or "").strip().lower()
+
+    for image in images:
+        if image.color and image.color.strip().lower() == variant_color:
+            return image.image_url
+
+    for image in images:
+        if image.is_primary:
+            return image.image_url
+
+    return images[0].image_url
 
 
 def normalize_items(items):
@@ -77,9 +83,14 @@ def get_checkout_data(
     address_id: int,
     delivery_phone: str,
     items,
+    user_voucher_id: int | None = None,
     lock_stock: bool = False
 ):
-    address = repo.get_user_address(db, address_id, user_id)
+    address = repo.get_user_address(
+        db,
+        address_id,
+        user_id
+    )
 
     if not address:
         raise HTTPException(
@@ -88,6 +99,7 @@ def get_checkout_data(
         )
 
     quantities = normalize_items(items)
+
     variants = repo.get_variants(
         db,
         list(quantities.keys()),
@@ -131,6 +143,7 @@ def get_checkout_data(
             "variant": variant,
             "product_name": product.name,
             "variant_info": f"{variant.size} - {variant.color}",
+            "image_url": get_variant_image(variant),
             "quantity": quantity,
             "unit_price": unit_price,
             "subtotal": item_subtotal
@@ -138,7 +151,29 @@ def get_checkout_data(
 
         subtotal += item_subtotal
 
-    shipping_fee = get_shipping_fee()
+    # Foury hiện không thu phí vận chuyển trên website
+    shipping_fee = Decimal("0")
+
+    # Mặc định không áp dụng voucher
+    user_voucher = None
+    voucher = None
+    discount_amount = Decimal("0")
+
+    # Nếu khách chọn voucher thì kiểm tra điều kiện
+    if user_voucher_id is not None:
+        voucher_result = voucher_service.validate_user_voucher(
+            db=db,
+            user_id=user_id,
+            user_voucher_id=user_voucher_id,
+            subtotal=subtotal,
+            lock=lock_stock
+        )
+
+        user_voucher = voucher_result["user_voucher"]
+        voucher = voucher_result["voucher"]
+        discount_amount = voucher_result["discount_amount"]
+
+    total = subtotal - discount_amount + shipping_fee
 
     return {
         "address": address,
@@ -146,7 +181,10 @@ def get_checkout_data(
         "items": result_items,
         "subtotal": subtotal,
         "shipping_fee": shipping_fee,
-        "total": subtotal + shipping_fee
+        "discount_amount": discount_amount,
+        "total": total,
+        "user_voucher": user_voucher,
+        "voucher": voucher
     }
 
 
@@ -160,7 +198,8 @@ def checkout(
         user_id=user_id,
         address_id=data.address_id,
         delivery_phone=data.delivery_phone,
-        items=data.items
+        items=data.items,
+        user_voucher_id=getattr(data, "user_voucher_id", None)
     )
 
     return {
@@ -169,6 +208,7 @@ def checkout(
                 "variant_id": item["variant"].variant_id,
                 "product_name": item["product_name"],
                 "variant_info": item["variant_info"],
+                "image_url": item["image_url"],
                 "quantity": item["quantity"],
                 "unit_price": item["unit_price"],
                 "subtotal": item["subtotal"]
@@ -177,7 +217,14 @@ def checkout(
         ],
         "subtotal": result["subtotal"],
         "shipping_fee": result["shipping_fee"],
+        "discount_amount": result["discount_amount"],
         "total": result["total"],
+        "voucher_code": (
+        result["voucher"].code if result["voucher"] else None
+        ),
+        "voucher_title": (
+            result["voucher"].title if result["voucher"] else None
+        ),
         "payment_method": "COD"
     }
 
@@ -190,7 +237,7 @@ def create_order(
     if data.payment_method != "COD":
         raise HTTPException(
             status_code=422,
-            detail="Hiện tại Solea chỉ hỗ trợ thanh toán COD"
+            detail="Hiện tại Foury chỉ hỗ trợ thanh toán COD"
         )
 
     try:
@@ -200,6 +247,7 @@ def create_order(
             address_id=data.address_id,
             delivery_phone=data.delivery_phone,
             items=data.items,
+            user_voucher_id=getattr(data, "user_voucher_id", None),
             lock_stock=True
         )
 
@@ -208,7 +256,6 @@ def create_order(
         shipping_address = ", ".join([
             address.street_address,
             address.ward,
-            address.district,
             address.province
         ])
 
@@ -219,6 +266,11 @@ def create_order(
             shipping_address=shipping_address,
             total_amount=result["total"],
             shipping_fee=result["shipping_fee"],
+            voucher_id=(
+                result["voucher"].voucher_id
+                if result["voucher"] else None
+            ),
+            discount_amount=result["discount_amount"],
             payment_method="COD",
             payment_status="unpaid",
             status="pending",
@@ -226,7 +278,9 @@ def create_order(
         )
 
         repo.create_order(db, order)
+        db.flush()
 
+        # Trừ tồn kho và tạo chi tiết đơn hàng
         for item in result["items"]:
             variant = item["variant"]
 
@@ -237,11 +291,23 @@ def create_order(
                 variant_id=variant.variant_id,
                 product_name=item["product_name"],
                 variant_info=item["variant_info"],
+                image_url=item["image_url"],
                 quantity=item["quantity"],
                 unit_price=item["unit_price"]
             )
 
             repo.create_order_item(db, order_item)
+
+        # Đánh dấu voucher đã sử dụng
+        if result["user_voucher"]:
+            user_voucher = result["user_voucher"]
+            voucher = result["voucher"]
+
+            user_voucher.status = "used"
+            user_voucher.used_at = datetime.now(timezone.utc)
+            user_voucher.order_id = order.order_id
+
+            voucher.used_count += 1
 
         repo.create_status_history(
             db=db,
@@ -258,6 +324,14 @@ def create_order(
         return {
             "order_id": order.order_id,
             "status": order.status,
+            "subtotal": result["subtotal"],
+            "discount_amount": order.discount_amount,
+            "voucher_code": (
+                result["voucher"].code if result["voucher"] else None
+            ),
+            "voucher_title": (
+                result["voucher"].title if result["voucher"] else None
+            ),
             "total": order.total_amount,
             "payment_status": order.payment_status
         }
@@ -325,7 +399,11 @@ def cancel_order(
     reason: str
 ):
     try:
-        order = repo.get_order_by_id(db, order_id, lock=True)
+        order = repo.get_order_by_id(
+            db,
+            order_id,
+            lock=True
+        )
 
         if not order:
             raise HTTPException(
@@ -347,12 +425,12 @@ def cancel_order(
 
         old_status = order.status
 
-        # Hoàn lại tồn kho cho các biến thể còn tồn tại
+        from app.models.product_variant import ProductVariant
+
+        # 1. Hoàn lại tồn kho
         for item in order.items:
             if item.variant_id is None:
                 continue
-
-            from app.models.product_variant import ProductVariant
 
             variant = db.get(
                 ProductVariant,
@@ -363,8 +441,16 @@ def cancel_order(
             if variant:
                 variant.stock_quantity += item.quantity
 
+        # 2. Khôi phục voucher nếu đơn có sử dụng
+        voucher_service.restore_user_voucher_for_order(
+            db=db,
+            order=order
+        )
+
+        # 3. Cập nhật trạng thái đơn hàng
         order.status = "cancelled"
 
+        # 4. Lưu lịch sử trạng thái
         repo.create_status_history(
             db=db,
             order_id=order.order_id,
@@ -374,6 +460,7 @@ def cancel_order(
             note=reason
         )
 
+        # 5. Lưu toàn bộ thay đổi
         db.commit()
 
         return {
@@ -384,7 +471,6 @@ def cancel_order(
     except Exception:
         db.rollback()
         raise
-
 
 def get_order_history(
     db: Session,
@@ -409,6 +495,7 @@ def get_order_history(
         "items": repo.get_order_status_history(db, order_id)
     }
 
+
 def admin_update_order_status(
     db: Session,
     order_id: int,
@@ -420,13 +507,12 @@ def admin_update_order_status(
         "pending": {"confirmed", "cancelled"},
         "confirmed": {"shipping", "cancelled"},
         "shipping": {"delivered"},
-        "delivered": {"returned"},
+        "delivered": set(),  # "returned" chỉ đi qua quy trình hoàn hàng
         "cancelled": set(),
         "returned": set()
     }
 
     try:
-        # 1. Lấy và khóa đơn hàng
         order = repo.get_order_by_id(
             db,
             order_id,
@@ -441,7 +527,6 @@ def admin_update_order_status(
 
         old_status = order.status
 
-        # 2. Kiểm tra trạng thái mới
         if new_status not in VALID_ORDER_STATUSES:
             raise HTTPException(
                 status_code=422,
@@ -454,6 +539,15 @@ def admin_update_order_status(
                 detail="Đơn hàng đang ở trạng thái này"
             )
 
+        if new_status == "returned":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Đơn hàng chỉ chuyển sang 'returned' "
+                    "thông qua quy trình hoàn hàng"
+                )
+            )
+
         if new_status not in allowed_transitions.get(old_status, set()):
             raise HTTPException(
                 status_code=409,
@@ -463,10 +557,11 @@ def admin_update_order_status(
                 )
             )
 
-        # 3. Nếu Admin hủy đơn, hoàn lại tồn kho
+        # 1. Nếu Admin hủy đơn thì hoàn tồn kho và voucher
         if new_status == "cancelled":
             from app.models.product_variant import ProductVariant
 
+            # Hoàn lại tồn kho
             for item in order.items:
                 if item.variant_id is None:
                     continue
@@ -480,10 +575,37 @@ def admin_update_order_status(
                 if variant:
                     variant.stock_quantity += item.quantity
 
-        # 4. Cập nhật trạng thái
+            # Khôi phục voucher
+            voucher_service.restore_user_voucher_for_order(
+                db=db,
+                order=order
+            )
+
+        # 2. Cập nhật trạng thái đơn hàng
         order.status = new_status
 
-        # 5. Ghi lịch sử
+        # Giao thành công = đã thu tiền COD
+        if new_status == "delivered":
+            order.payment_status = "paid"
+
+            # Ghi nhận "mua hàng thành công" cho hệ thống đề xuất
+            # (mỗi sản phẩm một dòng, cùng transaction với đổi trạng thái)
+            purchased_product_ids = {
+                item.variant.product_id
+                for item in order.items
+                if item.variant is not None
+            }
+
+            for purchased_product_id in sorted(purchased_product_ids):
+                interaction_service.log_in_transaction(
+                    db,
+                    order.user_id,
+                    purchased_product_id,
+                    "purchase",
+                    order_id=order.order_id
+                )
+
+        # 3. Lưu lịch sử trạng thái
         repo.create_status_history(
             db=db,
             order_id=order.order_id,
@@ -493,7 +615,7 @@ def admin_update_order_status(
             note=note
         )
 
-        # 6. Commit transaction
+        # 4. Lưu thay đổi
         db.commit()
         db.refresh(order)
 

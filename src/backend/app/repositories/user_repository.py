@@ -17,18 +17,20 @@ def create_user(
     email: str,
     phone: str,
     password_hash: str,
-    full_name: str
+    full_name: str,
+    tier_id: int
 ):
     new_user = User(
         email=email,
         phone=phone,
         password_hash=password_hash,
-        full_name=full_name
+        full_name=full_name,
+        tier_id=tier_id,
+        is_email_verified=False
     )
 
     db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    db.flush()
 
     return new_user
 
