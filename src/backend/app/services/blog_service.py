@@ -17,7 +17,7 @@ from app.schemas.blog import (
     BlogStatsResponse,
 )
 
-from app.utils.image_upload import delete_image
+from app.utils.image_upload import delete_image, is_valid_image_url
 
 
 # =========================
@@ -37,8 +37,9 @@ def _check_owner_or_admin(user, owner_id: int):
 
 
 def _validate_blog_image_url(image_url: str | None):
-    if image_url is not None and not image_url.startswith(
-        "/uploads/blogs/"
+    if image_url is not None and not is_valid_image_url(
+        image_url,
+        "blogs"
     ):
         raise HTTPException(
             status_code=422,
