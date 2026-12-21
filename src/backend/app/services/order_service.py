@@ -15,6 +15,7 @@ from app.models.membership_tier import MembershipTier
 from app.models.order_status_history import OrderStatusHistory
 from app.repositories import order_repository as repo
 from app.services import voucher_service
+from app.services import interaction_service
 
 VALID_ORDER_STATUSES = {
     "pending",
@@ -586,6 +587,23 @@ def admin_update_order_status(
         # Giao thành công = đã thu tiền COD
         if new_status == "delivered":
             order.payment_status = "paid"
+
+            # Ghi nhận "mua hàng thành công" cho hệ thống đề xuất
+            # (mỗi sản phẩm một dòng, cùng transaction với đổi trạng thái)
+            purchased_product_ids = {
+                item.variant.product_id
+                for item in order.items
+                if item.variant is not None
+            }
+
+            for purchased_product_id in sorted(purchased_product_ids):
+                interaction_service.log_in_transaction(
+                    db,
+                    order.user_id,
+                    purchased_product_id,
+                    "purchase",
+                    order_id=order.order_id
+                )
 
         # 3. Lưu lịch sử trạng thái
         repo.create_status_history(
