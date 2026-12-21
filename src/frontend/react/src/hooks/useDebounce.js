@@ -1,3 +1,4 @@
+// Tránh việc gọi API quá nhiều lần khi người dùng nhập dữ liệu, ví dụ: tìm kiếm sản phẩm, lọc sản phẩm, ...
 import { useEffect, useState } from 'react'
 
 export default function useDebounce(value, delay = 300) {
