@@ -14,7 +14,7 @@ from app.models.user_voucher import UserVoucher
 from app.models.membership_tier import MembershipTier
 from app.models.order_status_history import OrderStatusHistory
 from app.repositories import order_repository as repo
-
+from app.services import voucher_service
 
 VALID_ORDER_STATUSES = {
     "pending",
@@ -79,137 +79,6 @@ def calculate_voucher_discount(
     discount = min(discount, subtotal)
 
     return discount
-
-
-def validate_user_voucher(
-    db: Session,
-    user_id: int,
-    user_voucher_id: int,
-    subtotal: Decimal,
-    lock: bool = False
-):
-    # 1. Kiểm tra voucher đã được cấp cho người dùng
-    query = db.query(UserVoucher).filter(
-        UserVoucher.user_voucher_id == user_voucher_id,
-        UserVoucher.user_id == user_id
-    )
-
-    if lock:
-        query = query.with_for_update()
-
-    user_voucher = query.first()
-
-    if not user_voucher:
-        raise HTTPException(
-            status_code=404,
-            detail="Voucher không tồn tại hoặc không thuộc tài khoản của bạn"
-        )
-
-    if user_voucher.status != "available":
-        raise HTTPException(
-            status_code=409,
-            detail="Voucher này không còn khả dụng"
-        )
-
-    # 2. Lấy và khóa voucher gốc
-    voucher_query = db.query(Voucher).filter(
-        Voucher.voucher_id == user_voucher.voucher_id
-    )
-
-    if lock:
-        voucher_query = voucher_query.with_for_update()
-
-    voucher = voucher_query.first()
-
-    if not voucher:
-        raise HTTPException(
-            status_code=404,
-            detail="Không tìm thấy thông tin voucher"
-        )
-
-    # 3. Kiểm tra trạng thái voucher
-    if not voucher.is_active:
-        raise HTTPException(
-            status_code=409,
-            detail="Voucher hiện không hoạt động"
-        )
-
-    now = datetime.now(timezone.utc)
-
-    if now < voucher.start_at or now > voucher.end_at:
-        raise HTTPException(
-            status_code=409,
-            detail="Voucher chưa có hiệu lực hoặc đã hết hạn"
-        )
-
-    # 4. Kiểm tra tổng lượt sử dụng
-    if (
-        voucher.usage_limit is not None
-        and voucher.used_count >= voucher.usage_limit
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="Voucher đã hết lượt sử dụng"
-        )
-
-    # 5. Kiểm tra giá trị đơn hàng tối thiểu
-    if subtotal < Decimal(voucher.min_order_amount):
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"Đơn hàng phải đạt tối thiểu "
-                f"{voucher.min_order_amount} để sử dụng voucher"
-            )
-        )
-
-    # 6. Kiểm tra hạng thành viên
-    if voucher.min_tier_id is not None:
-        user = (
-            db.query(User)
-            .filter(User.user_id == user_id)
-            .first()
-        )
-
-        if not user or user.tier_id is None:
-            raise HTTPException(
-                status_code=403,
-                detail="Bạn chưa có hạng thành viên phù hợp để sử dụng voucher"
-            )
-
-        required_tier = db.query(MembershipTier).filter(
-            MembershipTier.tier_id == voucher.min_tier_id
-        ).first()
-
-        current_tier = db.query(MembershipTier).filter(
-            MembershipTier.tier_id == user.tier_id
-        ).first()
-
-        if not required_tier or not current_tier:
-            raise HTTPException(
-                status_code=409,
-                detail="Không thể xác định hạng thành viên của voucher"
-            )
-
-        if current_tier.tier_level < required_tier.tier_level:
-            raise HTTPException(
-                status_code=403,
-                detail=(
-                    f"Voucher yêu cầu hạng "
-                    f"{required_tier.name} trở lên"
-                )
-            )
-
-    # 7. Tính số tiền giảm
-    discount_amount = calculate_voucher_discount(
-        voucher=voucher,
-        subtotal=subtotal
-    )
-
-    return {
-        "user_voucher": user_voucher,
-        "voucher": voucher,
-        "discount_amount": discount_amount
-    }
 
 
 def get_checkout_data(
@@ -295,18 +164,17 @@ def get_checkout_data(
 
     # Nếu khách chọn voucher thì kiểm tra điều kiện
     if user_voucher_id is not None:
-        voucher_result = validate_user_voucher(
-            db=db,
-            user_id=user_id,
-            user_voucher_id=user_voucher_id,
-            subtotal=subtotal,
-            lock=lock_stock
-        )
+        voucher_result = voucher_service.validate_user_voucher(
+        db=db,
+        user_id=user_id,
+        user_voucher_id=user_voucher_id,
+        subtotal=subtotal,
+        lock=lock_stock
+    )
 
-        user_voucher = voucher_result["user_voucher"]
-        voucher = voucher_result["voucher"]
-        discount_amount = voucher_result["discount_amount"]
-
+    user_voucher = voucher_result["user_voucher"]
+    voucher = voucher_result["voucher"]
+    discount_amount = voucher_result["discount_amount"]
     total = subtotal - discount_amount + shipping_fee
 
     return {
@@ -352,14 +220,13 @@ def checkout(
         "shipping_fee": result["shipping_fee"],
         "discount_amount": result["discount_amount"],
         "total": result["total"],
-        "voucher_id": (
-            result["voucher"].voucher_id
-            if result["voucher"] else None
+        "voucher_code": (
+        result["voucher"].code if result["voucher"] else None
         ),
-        "user_voucher_id": (
-            result["user_voucher"].user_voucher_id
-            if result["user_voucher"] else None
+        "voucher_title": (
+            result["voucher"].title if result["voucher"] else None
         ),
+         "total": result["total"],
         "payment_method": "COD"
     }
 
@@ -372,7 +239,7 @@ def create_order(
     if data.payment_method != "COD":
         raise HTTPException(
             status_code=422,
-            detail="Hiện tại Solea chỉ hỗ trợ thanh toán COD"
+            detail="Hiện tại Foury chỉ hỗ trợ thanh toán COD"
         )
 
     try:
@@ -460,6 +327,12 @@ def create_order(
             "status": order.status,
             "subtotal": result["subtotal"],
             "discount_amount": order.discount_amount,
+            "voucher_code": (
+                result["voucher"].code if result["voucher"] else None
+            ),
+            "voucher_title": (
+                result["voucher"].title if result["voucher"] else None
+            ),
             "total": order.total_amount,
             "payment_status": order.payment_status
         }
@@ -596,6 +469,7 @@ def cancel_order(
 
         from app.models.product_variant import ProductVariant
 
+        # 1. Hoàn lại tồn kho
         for item in order.items:
             if item.variant_id is None:
                 continue
@@ -609,11 +483,16 @@ def cancel_order(
             if variant:
                 variant.stock_quantity += item.quantity
 
-        # Hoàn lại voucher nếu đơn có sử dụng
-        restore_order_voucher(db, order)
+        # 2. Khôi phục voucher nếu đơn có sử dụng
+        voucher_service.restore_user_voucher_for_order(
+            db=db,
+            order=order
+        )
 
+        # 3. Cập nhật trạng thái đơn hàng
         order.status = "cancelled"
 
+        # 4. Lưu lịch sử trạng thái
         repo.create_status_history(
             db=db,
             order_id=order.order_id,
@@ -623,6 +502,7 @@ def cancel_order(
             note=reason
         )
 
+        # 5. Lưu toàn bộ thay đổi
         db.commit()
 
         return {
@@ -633,7 +513,6 @@ def cancel_order(
     except Exception:
         db.rollback()
         raise
-
 
 def get_order_history(
     db: Session,
@@ -818,10 +697,11 @@ def admin_update_order_status(
                 )
             )
 
-        # Nếu Admin hủy đơn thì hoàn tồn kho và voucher
+        # 1. Nếu Admin hủy đơn thì hoàn tồn kho và voucher
         if new_status == "cancelled":
             from app.models.product_variant import ProductVariant
 
+            # Hoàn lại tồn kho
             for item in order.items:
                 if item.variant_id is None:
                     continue
@@ -835,10 +715,16 @@ def admin_update_order_status(
                 if variant:
                     variant.stock_quantity += item.quantity
 
-            restore_order_voucher(db, order)
+            # Khôi phục voucher
+            voucher_service.restore_user_voucher_for_order(
+                db=db,
+                order=order
+            )
 
+        # 2. Cập nhật trạng thái đơn hàng
         order.status = new_status
 
+        # 3. Lưu lịch sử trạng thái
         repo.create_status_history(
             db=db,
             order_id=order.order_id,
@@ -850,12 +736,14 @@ def admin_update_order_status(
 
         db.flush()
 
+        # 4. Cập nhật thống kê thành viên
         if new_status in {"delivered", "returned"}:
             update_membership_after_delivery(
                 db=db,
                 order=order
             )
 
+        # 5. Lưu thay đổi
         db.commit()
         db.refresh(order)
 

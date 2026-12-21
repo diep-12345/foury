@@ -66,12 +66,17 @@ def create_status_history(
     return history
 
 
-def get_order_by_id(db: Session, order_id: int, lock: bool = False):
+def get_order_by_id(
+    db: Session,
+    order_id: int,
+    lock: bool = False
+):
     statement = (
         select(Order)
         .options(
-            joinedload(Order.items),
-            joinedload(Order.status_history)
+            selectinload(Order.items),
+            selectinload(Order.status_history),
+            joinedload(Order.voucher)
         )
         .where(Order.order_id == order_id)
     )
@@ -80,7 +85,6 @@ def get_order_by_id(db: Session, order_id: int, lock: bool = False):
         statement = statement.with_for_update(of=Order)
 
     return db.scalars(statement).unique().first()
-
 
 
 def get_orders_by_user(
@@ -93,7 +97,8 @@ def get_orders_by_user(
     statement = (
         select(Order)
         .options(
-            selectinload(Order.items)
+            selectinload(Order.items),
+            joinedload(Order.voucher)
         )
         .where(Order.user_id == user_id)
     )
@@ -104,7 +109,9 @@ def get_orders_by_user(
 
     if status:
         statement = statement.where(Order.status == status)
-        count_statement = count_statement.where(Order.status == status)
+        count_statement = count_statement.where(
+            Order.status == status
+        )
 
     total = db.scalar(count_statement) or 0
 
@@ -119,6 +126,7 @@ def get_orders_by_user(
     ).all()
 
     return orders, total
+
 
 def get_order_status_history(db: Session, order_id: int):
     return list(
