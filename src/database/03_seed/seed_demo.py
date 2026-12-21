@@ -14,6 +14,7 @@ from generators.seed_vouchers import gen_vouchers
 from generators.seed_carts_orders import gen_carts_orders
 from generators.seed_blogs_chat import gen_blogs_chat
 from generators.seed_reviews_returns import gen_reviews_returns
+from generators.seed_interactions import gen_favorites_interactions
 
 SEED_DIR = Path(__file__).resolve().parent
 TRUNCATE_SQL_PATH = SEED_DIR / "truncate_all.sql"
@@ -67,6 +68,14 @@ def run_demo_seed():
                 cur,
                 delivered_items=carts_orders_info["delivered_items"],
                 returnable_orders=carts_orders_info["returnable_orders"]
+            )
+            
+            gen_favorites_interactions(
+                cur,
+                user_ids=users_info["user_ids"],
+                num_views=300,
+                num_favorites=80,
+                days_back=365,
             )
 
         conn.commit()
