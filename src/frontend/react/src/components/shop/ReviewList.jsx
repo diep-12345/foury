@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../../contexts/AuthContext.jsx'
+import { useAuth } from '../../hooks/useAuth.js'
 import { createReview, getProductReviews, uploadReviewImages, updateReview, deleteReview } from '../../services/reviewService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
 
