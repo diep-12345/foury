@@ -83,10 +83,10 @@ class Order(Base):
 
     __table_args__ = (
         CheckConstraint("total_amount >= 0", name="ck_orders_total_amount"),
-        CheckConstraint("shipping_fee >= 0", name="ck_orders_shipping_fee"),
+        CheckConstraint("shipping_fee = 0", name="ck_orders_shipping_fee"),
         CheckConstraint("discount_amount >= 0", name="ck_orders_discount_amount"),
         CheckConstraint(
-            "payment_method IN ('COD','VNPAY','MOMO','BANK_TRANSFER','CREDIT_CARD')",
+            "payment_method = 'COD'",
             name="ck_orders_payment_method"
         ),
         CheckConstraint(

@@ -1,4 +1,4 @@
-
+from typing import Literal
 from datetime import datetime
 from decimal import Decimal
 
@@ -10,7 +10,7 @@ class VoucherBase(BaseModel):
     title: str | None = Field(default=None, max_length=150)
     description: str | None = None
 
-    discount_type: str
+    discount_type: Literal["percent", "fixed"]
     discount_value: Decimal = Field(gt=0)
     min_order_amount: Decimal = Field(default=Decimal("0"), ge=0)
     max_discount_amount: Decimal | None = Field(default=None, gt=0)
@@ -47,7 +47,7 @@ class VoucherUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=150)
     description: str | None = None
 
-    discount_type: str | None = None
+    discount_type: Literal["percent", "fixed"] | None = None
     discount_value: Decimal | None = Field(default=None, gt=0)
     min_order_amount: Decimal | None = Field(default=None, ge=0)
     max_discount_amount: Decimal | None = Field(default=None, gt=0)

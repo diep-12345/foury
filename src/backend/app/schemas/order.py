@@ -15,11 +15,11 @@ class CheckoutRequest(BaseModel):
     address_id: int = Field(gt=0)
     delivery_phone: str = Field(min_length=9, max_length=20)
     items: list[OrderItemCreate] = Field(min_length=1)
-
+    user_voucher_id: int | None = Field(default=None, gt=0)
 
 class OrderCreate(CheckoutRequest):
     note: str | None = Field(default=None, max_length=1000)
-    payment_method: str = "COD"
+    payment_method: Literal["COD"] = "COD"
 
 
 class CheckoutItemResponse(BaseModel):
@@ -33,6 +33,9 @@ class CheckoutItemResponse(BaseModel):
 
 class CheckoutResponse(BaseModel):
     items: list[CheckoutItemResponse]
+    discount_amount: Decimal = Decimal("0")
+    voucher_id: int | None = None
+    user_voucher_id: int | None = None
     subtotal: Decimal
     shipping_fee: Decimal
     total: Decimal
