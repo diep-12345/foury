@@ -80,6 +80,8 @@ LEFT JOIN refunds rf ON rf.return_id = rr.return_id;
 
 
 -- View 3: Tổng quan hạng thành viên, chu kỳ 1 năm và ví voucher khả dụng của từng khách hàng
+DROP VIEW IF EXISTS v_user_membership;
+
 CREATE OR REPLACE VIEW v_user_membership AS
 SELECT
     u.user_id,
