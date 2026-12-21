@@ -52,6 +52,10 @@ class ReturnCreate(BaseModel):
     return_method: Literal["pickup"] = "pickup"
     bank_account: BankAccountInput | None = None
 
+class ReturnCreateResponse(BaseModel):
+    return_id: int
+    status: str
+
 class ReturnImageUploadRequest(BaseModel):
     image_urls: list[NonEmptyString] = Field(
         min_length=1,
@@ -207,6 +211,3 @@ class RefundCreateResponse(BaseModel):
     refund_status: str
     processed_by: int | None = None
     refunded_at: datetime
-
-class ReturnImageUploadRequest(BaseModel):
-    image_urls: list[str] = Field(min_length=1, max_length=5)

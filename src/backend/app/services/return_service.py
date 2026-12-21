@@ -550,6 +550,7 @@ def record_refund(
             note=data.note,
             refund_status="refunded",
             processed_by=admin.user_id,
+            refunded_at=datetime.now(timezone.utc),
         )
 
         repo.create_refund(
@@ -563,7 +564,14 @@ def record_refund(
 
         return {
             "refund_id": refund.refund_id,
+            "return_id": refund.return_id,
+            "amount": refund.amount,
+            "method": refund.method,
+            "reference": refund.reference,
+            "note": refund.note,
             "refund_status": refund.refund_status,
+            "processed_by": refund.processed_by,
+            "refunded_at": refund.refunded_at,
         }
 
     except Exception:
