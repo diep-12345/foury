@@ -140,7 +140,7 @@ def fake_bcrypt_hash() -> str:
 
 def make_sku(product_id: int, size: str, color: str) -> str:
     # Sinh mã SKU chuẩn cho bảng product_variants
-    clean_color = remove_vn_accents(color).upper().replace(' ', '')[:4]
+    clean_color = remove_vn_accents(color).upper().replace(' ', '')[:8]
     clean_size = size.upper().replace(' ', '')
     return f"SP{product_id:05d}-{clean_color}-{clean_size}"
 
