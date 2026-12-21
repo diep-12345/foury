@@ -1,12 +1,9 @@
-
-// Trang cửa hàng với tìm kiếm, bộ lọc, sắp xếp và phân trang từ API
-
 import { useEffect, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
 import { getProducts } from '../../services/productService.js'
 import ProductCard from '../../components/shop/ProductCard.jsx'
-import ProductSearch from '../../components/shop/ProductSearch.jsx'
-import ProductFilter from '../../components/shop/ProductFilter.jsx'
+import Loading from '../../components/common/Loading.jsx'
+import '../../styles/Store.css'
 
 function extractProducts(response) {
     if (Array.isArray(response)) {
@@ -43,26 +40,31 @@ function extractCategories(response) {
     return []
 }
 
+const initialFilterValues = {
+    keyword: '',
+    category_id: '',
+    sort: 'newest',
+    page: 1,
+    limit: 12,
+}
+
+function normalizeInitialFilters(filters = {}) {
+    return {
+        ...initialFilterValues,
+        keyword: filters.keyword || '',
+        category_id: filters.category_id || '',
+        sort: filters.sort || 'newest',
+    }
+}
+
 export default function Store({ onSelectProduct, initialFilters = {} }) {
     const [categories, setCategories] = useState([])
-
-    const [filters, setFilters] = useState({
-        keyword: initialFilters.keyword || '',
-        category_id: initialFilters.category_id || '',
-        min_price: '',
-        max_price: '',
-        size: '',
-        color: '',
-        sort: 'newest',
-        page: 1,
-        limit: 12,
-    })
-
+    const [draftFilters, setDraftFilters] = useState(() => normalizeInitialFilters(initialFilters))
+    const [appliedFilters, setAppliedFilters] = useState(() => normalizeInitialFilters(initialFilters))
     const [data, setData] = useState({
         items: [],
         total: 0,
     })
-
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
@@ -72,10 +74,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
         async function loadCategories() {
             try {
                 const result = await getCategories()
-
-                if (active) {
-                    setCategories(extractCategories(result))
-                }
+                if (active) setCategories(extractCategories(result))
             } catch (err) {
                 console.error('Không thể tải danh mục:', err)
             }
@@ -91,162 +90,207 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
     useEffect(() => {
         let active = true
 
-        const timer = setTimeout(async () => {
+        async function loadProducts() {
             setLoading(true)
             setError('')
 
             try {
-                const result = await getProducts(filters)
-
-                if (active) {
-                    setData(extractProducts(result))
-                }
+                const result = await getProducts(appliedFilters)
+                if (active) setData(extractProducts(result))
             } catch (err) {
                 if (active) {
                     setError(err.message || 'Không thể tải danh sách sản phẩm.')
                     setData({ items: [], total: 0 })
                 }
             } finally {
-                if (active) {
-                    setLoading(false)
-                }
+                if (active) setLoading(false)
             }
-        }, 250)
+        }
+
+        loadProducts()
 
         return () => {
             active = false
-            clearTimeout(timer)
         }
-    }, [filters])
+    }, [appliedFilters])
 
-    function update(key, value) {
-        setFilters((current) => ({
+    function updateDraft(key, value) {
+        setDraftFilters(current => ({
             ...current,
             [key]: value,
-            page: 1,
         }))
     }
 
-    function reset() {
-        setFilters({
-            keyword: '',
-            category_id: '',
-            min_price: '',
-            max_price: '',
-            size: '',
-            color: '',
-            sort: 'newest',
+    function applyFilters() {
+        setAppliedFilters({
+            ...draftFilters,
             page: 1,
-            limit: 12,
+            limit: initialFilterValues.limit,
         })
+    }
+
+    function resetFilters() {
+        const reset = { ...initialFilterValues }
+        setDraftFilters(reset)
+        setAppliedFilters(reset)
+    }
+
+    function changePage(nextPage) {
+        setAppliedFilters(current => ({
+            ...current,
+            page: nextPage,
+        }))
+        setDraftFilters(current => ({
+            ...current,
+            page: nextPage,
+        }))
     }
 
     const totalPages = Math.max(
         1,
-        Math.ceil(data.total / filters.limit)
+        Math.ceil(data.total / appliedFilters.limit)
     )
+
+    function handleSearchKeyDown(event) {
+        if (event.key === 'Enter') {
+            event.preventDefault()
+            applyFilters()
+        }
+    }
 
     return (
         <main className="page-container store-page">
-            <div className="store-title">
+            <header className="store-hero">
                 <p className="section-eyebrow">DISCOVER YOUR STYLE</p>
-                <h1>Cửa hàng Soléa</h1>
+                <h1>Cửa hàng Foury</h1>
+                <div className="store-hero-divider">
+                    <span />
+                    <i className="fa-solid fa-star-of-life" />
+                    <span />
+                </div>
                 <p>Tìm thiết kế phù hợp với phong cách và nhịp sống của bạn.</p>
-            </div>
+            </header>
 
-            <section className="store-toolbar">
-                <label className="search-field">
+            <section className="store-toolbar" aria-label="Tìm kiếm và lọc sản phẩm">
+                <div className="store-toolbar-left">
+                    <label className="store-select-wrap">
+                        <i className="fa-solid fa-border-all" />
+                        <select
+                            aria-label="Danh mục sản phẩm"
+                            value={draftFilters.category_id}
+                            onChange={event => {
+                                const categoryId = event.target.value
+                                setDraftFilters(current => ({
+                                    ...current,
+                                    category_id: categoryId,
+                                    page: 1,
+                                }))
+                                setAppliedFilters(current => ({
+                                    ...current,
+                                    category_id: categoryId,
+                                    page: 1,
+                                    limit: initialFilterValues.limit,
+                                }))
+                            }}
+                        >
+                            <option value="">Tất cả danh mục</option>
+                            {categories.map(category => (
+                                <option
+                                    key={category.category_id ?? category.id}
+                                    value={category.category_id ?? category.id}
+                                >
+                                    {category.name}
+                                </option>
+                            ))}
+                        </select>
+                        <i className="fa-solid fa-chevron-down store-select-chevron" />
+                    </label>
+
+                    <label className="store-select-wrap store-sort-wrap">
+                        <i className="fa-solid fa-arrow-down-wide-short" />
+                        <select
+                            aria-label="Sắp xếp sản phẩm"
+                            value={draftFilters.sort}
+                            onChange={event => {
+                                const sort = event.target.value
+                                setDraftFilters(current => ({
+                                    ...current,
+                                    sort,
+                                    page: 1,
+                                }))
+                                setAppliedFilters(current => ({
+                                    ...current,
+                                    sort,
+                                    page: 1,
+                                    limit: initialFilterValues.limit,
+                                }))
+                            }}
+                        >
+                            <option value="newest">Mới nhất</option>
+                            <option value="price_asc">Giá thấp đến cao</option>
+                            <option value="price_desc">Giá cao đến thấp</option>
+                        </select>
+                        <i className="fa-solid fa-chevron-down store-select-chevron" />
+                    </label>
+
+                    <span className="store-toolbar-divider" />
+
+                    <button
+                        type="button"
+                        className="store-apply-filter"
+                        onClick={applyFilters}
+                        disabled={loading}
+                    >
+                        <i className="fa-solid fa-filter" />
+                        Lọc sản phẩm
+                    </button>
+
+                    <button
+                        type="button"
+                        className="store-reset-filter"
+                        onClick={resetFilters}
+                    >
+                        <i className="fa-solid fa-rotate" />
+                        Xóa bộ lọc
+                    </button>
+                </div>
+
+                <span className="store-toolbar-divider store-search-divider" />
+
+                <label className="store-search">
                     <i className="fa-solid fa-magnifying-glass" />
                     <input
-                        value={filters.keyword}
-                        onChange={(e) => update('keyword', e.target.value)}
+                        type="search"
+                        value={draftFilters.keyword}
+                        onChange={event => updateDraft('keyword', event.target.value)}
+                        onKeyDown={handleSearchKeyDown}
                         placeholder="Tìm kiếm sản phẩm..."
+                        aria-label="Tìm kiếm sản phẩm"
                     />
-                </label>
-
-                <select
-                    value={filters.category_id}
-                    onChange={(e) => update('category_id', e.target.value)}
-                >
-                    <option value="">Tất cả danh mục</option>
-                    {categories.map((category) => (
-                        <option
-                            key={category.category_id ?? category.id}
-                            value={category.category_id ?? category.id}
+                    {draftFilters.keyword && (
+                        <button
+                            type="button"
+                            aria-label="Xóa từ khóa tìm kiếm"
+                            onClick={() => updateDraft('keyword', '')}
                         >
-                            {category.name}
-                        </option>
-                    ))}
-                </select>
-
-                <select
-                    value={filters.sort}
-                    onChange={(e) => update('sort', e.target.value)}
-                >
-                    <option value="newest">Mới nhất</option>
-                    <option value="price_asc">Giá tăng dần</option>
-                    <option value="price_desc">Giá giảm dần</option>
-                </select>
+                            <i className="fa-solid fa-xmark" />
+                        </button>
+                    )}
+                </label>
             </section>
 
-            <section className="filter-row">
-                <label>
-                    Giá từ
-                    <input
-                        type="number"
-                        min="0"
-                        value={filters.min_price}
-                        onChange={(e) => update('min_price', e.target.value)}
-                        placeholder="0"
-                    />
-                </label>
-
-                <label>
-                    Đến
-                    <input
-                        type="number"
-                        min="0"
-                        value={filters.max_price}
-                        onChange={(e) => update('max_price', e.target.value)}
-                        placeholder="Không giới hạn"
-                    />
-                </label>
-
-                <label>
-                    Size
-                    <input
-                        value={filters.size}
-                        onChange={(e) => update('size', e.target.value)}
-                        placeholder="S, M, L..."
-                    />
-                </label>
-
-                <label>
-                    Màu sắc
-                    <input
-                        value={filters.color}
-                        onChange={(e) => update('color', e.target.value)}
-                        placeholder="Trắng, đen..."
-                    />
-                </label>
-
-                <button className="filter-reset" onClick={reset}>
-                    Xóa bộ lọc
-                </button>
-            </section>
-
-            <div className="results-heading">
-                <span>{data.total} sản phẩm</span>
-                <span>Trang {filters.page}/{totalPages}</span>
+            <div className="store-results-heading">
+                <span>{data.total.toLocaleString('vi-VN')} sản phẩm</span>
+                <span>Trang {appliedFilters.page}/{totalPages}</span>
             </div>
 
             {error && <p className="form-error">{error}</p>}
 
             {loading ? (
-                <p className="loading-text">Đang tải sản phẩm...</p>
+                <Loading text="Đang tải sản phẩm..." />
             ) : data.items.length ? (
                 <div className="product-grid">
-                    {data.items.map((product) => (
+                    {data.items.map(product => (
                         <ProductCard
                             key={product.product_id ?? product.id}
                             product={product}
@@ -260,40 +304,34 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                 <div className="empty-state store-empty">
                     <i className="fa-regular fa-face-smile" />
                     <h3>Chưa tìm thấy sản phẩm</h3>
-                    <p>Thử thay đổi từ khóa hoặc bộ lọc nhé.</p>
-                    <button className="secondary-button" onClick={reset}>
+                    <p>Thử thay đổi từ khóa hoặc danh mục nhé.</p>
+                    <button className="secondary-button" onClick={resetFilters}>
                         Xóa bộ lọc
                     </button>
                 </div>
             )}
 
-            <div className="pagination">
-                <button
-                    disabled={filters.page <= 1 || loading}
-                    onClick={() =>
-                        setFilters((current) => ({
-                            ...current,
-                            page: current.page - 1,
-                        }))
-                    }
-                >
-                    Trước
-                </button>
+            {totalPages > 1 && (
+                <div className="store-pagination">
+                    <button
+                        disabled={appliedFilters.page <= 1 || loading}
+                        onClick={() => changePage(appliedFilters.page - 1)}
+                    >
+                        <i className="fa-solid fa-chevron-left" />
+                        Trước
+                    </button>
 
-                <span>{filters.page} / {totalPages}</span>
+                    <span>{appliedFilters.page} / {totalPages}</span>
 
-                <button
-                    disabled={filters.page >= totalPages || loading}
-                    onClick={() =>
-                        setFilters((current) => ({
-                            ...current,
-                            page: current.page + 1,
-                        }))
-                    }
-                >
-                    Sau
-                </button>
-            </div>
+                    <button
+                        disabled={appliedFilters.page >= totalPages || loading}
+                        onClick={() => changePage(appliedFilters.page + 1)}
+                    >
+                        Sau
+                        <i className="fa-solid fa-chevron-right" />
+                    </button>
+                </div>
+            )}
         </main>
     )
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAuth } from '../contexts/AuthContext.jsx'
+import { useAuth } from '../hooks/useAuth.js'
 import AdminLayout from '../components/admin/layout/AdminLayout.jsx'
 import AdminDashboard from '../pages/admin/AdminDashboard.jsx'
 import AdminProducts from '../pages/admin/AdminProducts.jsx'

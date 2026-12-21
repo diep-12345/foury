@@ -1,54 +1,543 @@
+
 import { useEffect, useState } from 'react'
-import { useAuth } from '../../contexts/AuthContext.jsx'
-import { createBlog, deleteBlog, getBlogs, likeBlog, unlikeBlog, updateBlog } from '../../services/blogService.js'
-import { resolveMediaUrl } from '../../services/apiClient.js'
+import { useAuth } from '../../hooks/useAuth.js'
+import {
+    createBlog,
+    deleteBlog,
+    getBlogs,
+    getBlogStats,
+    likeBlog,
+    unlikeBlog,
+    updateBlog
+} from '../../services/blogService.js'
+import BlogCard from '../../components/shop/BlogCard.jsx'
+import '../../styles/Blog.css'
+
+const LIKES_KEY = 'Foury-blog-likes'
+const LIMIT = 12
+
+function readLikes() {
+    try {
+        return new Set(
+            JSON.parse(localStorage.getItem(LIKES_KEY) || '[]').map(String)
+        )
+    } catch {
+        return new Set()
+    }
+}
 
 export default function Blogs({ onOpenBlog }) {
     const { isAuthenticated, user } = useAuth()
+
     const [items, setItems] = useState([])
-    const [likedIds, setLikedIds] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('solea-blog-likes') || '[]')) } catch { return new Set() } })
+    const [likedIds, setLikedIds] = useState(readLikes)
     const [error, setError] = useState('')
     const [formOpen, setFormOpen] = useState(false)
-    const [form, setForm] = useState({ title: '', content: '', cover_image: null })
+    const [form, setForm] = useState({
+        title: '',
+        content: '',
+        cover_image: null
+    })
     const [busy, setBusy] = useState(false)
-    async function load() { try { const result = await getBlogs({ page: 1, limit: 30 }); setItems(result.items || []) } catch (e) { setError(e.message) } }
-    useEffect(() => { load() }, [])
-    async function submit(e) {
-        e.preventDefault(); setBusy(true); setError('')
-        try { await createBlog(form); setForm({ title: '', content: '', cover_image: null }); setFormOpen(false); await load() }
-        catch (e) { setError(e.message) } finally { setBusy(false) }
-    }
-    async function toggleLike(blog) {
-        const liked = likedIds.has(blog.blog_id)
+    const [filterBusy, setFilterBusy] = useState(false)
+    const [total, setTotal] = useState(0)
+    const [page, setPage] = useState(1)
+
+    const [keyword, setKeyword] = useState('')
+    const [dateFrom, setDateFrom] = useState('')
+    const [dateTo, setDateTo] = useState('')
+    const [authorName, setAuthorName] = useState('')
+
+    const [appliedFilters, setAppliedFilters] = useState({
+        keyword: '',
+        author_id: '',
+        start_date: '',
+        end_date: ''
+    })
+
+    async function load(pageNum = page, filters = appliedFilters) {
+        setFilterBusy(true)
+        setError('')
+
         try {
-            if (liked) await unlikeBlog(blog.blog_id)
-            else await likeBlog(blog.blog_id)
+            const params = {
+                page: pageNum,
+                limit: LIMIT,
+                keyword: filters.keyword || undefined,
+                author_name: filters.author_name || undefined,
+                start_date: filters.start_date || undefined,
+                end_date: filters.end_date || undefined
+            }
+
+            const result = await getBlogs(params)
+            const loadedItems = result.items || []
+
+            const itemsWithStats = await Promise.all(
+                loadedItems.map(async item => {
+                    try {
+                        const stats = await getBlogStats(item.blog_id)
+                        return {
+                            ...item,
+                            like_count: Number(stats.like_count || 0),
+                        }
+                    } catch {
+                        return {
+                            ...item,
+                            like_count: Number(item.like_count || 0),
+                        }
+                    }
+                })
+            )
+
+            setItems(itemsWithStats)
+            setTotal(result.total || 0)
+        } catch (e) {
+            setError(e.message || 'Không thể tải bài viết.')
+        } finally {
+            setFilterBusy(false)
+        }
+    }
+
+    useEffect(() => {
+        load(page, appliedFilters)
+    }, [page, appliedFilters])
+
+    const totalPages = Math.max(1, Math.ceil(total / LIMIT))
+
+    function applyFilters(e) {
+        e.preventDefault()
+
+        if (dateFrom && dateTo && dateFrom > dateTo) {
+            setError('Ngày bắt đầu không được lớn hơn ngày kết thúc.')
+            return
+        }
+
+        setError('')
+        setPage(1)
+
+        setAppliedFilters({
+            keyword: keyword.trim(),
+            author_name: authorName.trim(),
+            start_date: dateFrom,
+            end_date: dateTo
+        })
+    }
+
+    function resetFilters() {
+        setKeyword('')
+        setDateFrom('')
+        setDateTo('')
+        setAuthorName('')
+        setPage(1)
+
+        setAppliedFilters({
+            keyword: '',
+            author_name: '',
+            start_date: '',
+            end_date: ''
+        })
+    }
+
+    async function submit(e) {
+        e.preventDefault()
+
+        if (busy) return
+
+        setBusy(true)
+        setError('')
+
+        try {
+            await createBlog(form)
+
+            setForm({
+                title: '',
+                content: '',
+                cover_image: null
+            })
+
+            setFormOpen(false)
+            setPage(1)
+
+            await load(1)
+        } catch (e) {
+            setError(e.message || 'Không thể đăng bài.')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    async function toggleLike(blog) {
+        const id = String(blog.blog_id)
+        const liked = likedIds.has(id)
+
+        try {
+            const result = liked
+                ? await unlikeBlog(blog.blog_id)
+                : await likeBlog(blog.blog_id)
+
             setLikedIds(current => {
                 const next = new Set(current)
-                if (liked) next.delete(blog.blog_id)
-                else next.add(blog.blog_id)
-                localStorage.setItem('solea-blog-likes', JSON.stringify([...next]))
+
+                if (liked) {
+                    next.delete(id)
+                } else {
+                    next.add(id)
+                }
+
+                localStorage.setItem(
+                    LIKES_KEY,
+                    JSON.stringify([...next])
+                )
+
                 return next
             })
-        } catch (e) { setError(e.message) }
+
+            setItems(current => current.map(item =>
+                String(item.blog_id) === id
+                    ? {
+                        ...item,
+                        like_count: result?.like_count ??
+                            Math.max(
+                                0,
+                                (item.like_count || 0) +
+                                (liked ? -1 : 1)
+                            )
+                    }
+                    : item
+            ))
+        } catch (e) {
+            setError(e.message || 'Không thể cập nhật lượt thích.')
+        }
     }
+
     async function edit(blog) {
-        const title = window.prompt('Tiêu đề bài viết', blog.title)
+        const title = window.prompt(
+            'Tiêu đề bài viết',
+            blog.title
+        )
+
         if (title === null) return
-        const content = window.prompt('Nội dung bài viết', blog.content)
+
+        const content = window.prompt(
+            'Nội dung bài viết',
+            blog.content
+        )
+
         if (content === null) return
-        try { await updateBlog(blog.blog_id, { title, content }); await load() }
-        catch (e) { setError(e.message) }
+
+        if (!title.trim() || !content.trim()) {
+            setError('Tiêu đề và nội dung không được để trống.')
+            return
+        }
+
+        try {
+            await updateBlog(blog.blog_id, {
+                title: title.trim(),
+                content: content.trim()
+            })
+
+            await load()
+        } catch (e) {
+            setError(e.message || 'Không thể cập nhật bài viết.')
+        }
     }
+
     async function remove(blog) {
         if (!window.confirm('Xóa bài viết này?')) return
-        try { await deleteBlog(blog.blog_id); await load() } catch (e) { setError(e.message) }
+
+        try {
+            await deleteBlog(blog.blog_id)
+            await load()
+        } catch (e) {
+            setError(e.message || 'Không thể xóa bài viết.')
+        }
     }
-    return <main className="page-container blog-page"><header className="store-title"><p className="section-eyebrow">THE SOLEÁ JOURNAL</p><h1>Câu chuyện phong cách</h1><p>Chia sẻ cảm hứng và những câu chuyện thời trang.</p></header>
-        {isAuthenticated && <button className="primary-button" onClick={() => setFormOpen(v => !v)}>Viết bài mới</button>}
-        {formOpen && <form className="blog-editor" onSubmit={submit}><h2>Bài viết mới</h2><label>Tiêu đề<input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></label><label>Nội dung<textarea required rows="7" value={form.content} onChange={e => setForm({ ...form, content: e.target.value })} /></label><label>Ảnh bìa<input type="file" accept="image/*" onChange={e => setForm({ ...form, cover_image: e.target.files?.[0] || null })} /></label><button className="primary-button" disabled={busy}>{busy ? 'Đang đăng...' : 'Đăng bài'}</button></form>}
-        {error && <p className="form-error">{error}</p>}
-        <div className="blog-grid">{items.map(blog => <article className="blog-card" key={blog.blog_id}>{blog.thumbnail_url && <img src={resolveMediaUrl(blog.thumbnail_url)} alt={blog.title} />}<div><p className="section-eyebrow">{blog.author?.full_name || 'Cộng đồng Soléa'}</p><h2>{blog.title}</h2><p>{blog.content.slice(0, 180)}{blog.content.length > 180 ? '…' : ''}</p><div className="button-row"><button className="text-link" onClick={() => onOpenBlog(blog.blog_id)}>Đọc tiếp</button><button className="text-link" onClick={() => toggleLike(blog)}>{likedIds.has(blog.blog_id) ? '♥ Bỏ thích' : '♡ Thích'}</button>{Number(user?.user_id) === Number(blog.user_id) && <><button className="text-link" onClick={() => edit(blog)}>Sửa</button><button className="text-link danger-link" onClick={() => remove(blog)}>Xóa</button></>}</div></div></article>)}</div>
-        {!items.length && !error && <p className="empty-inline">Chưa có bài viết nào.</p>}
-    </main>
+
+    return (
+        <main className="page-container blog-page">
+            <header className="blog-hero">
+                <p className="section-eyebrow">
+                    THE FOURY JOURNAL
+                </p>
+
+                <h1>Nhật kí mặc đẹp</h1>
+
+                <p>
+                    Nơi chia sẻ những mẩu chuyện nhỏ từ tủ đồ của bạn.
+                </p>
+
+                <span className="blog-hero-line" />
+            </header>
+
+            <div className="blog-toolbar">
+                <div>
+                    <p className="blog-toolbar-kicker">
+                        GÓC NHÌN FOURY
+                    </p>
+
+                    <h2>Khám phá câu chuyện mới nhất</h2>
+                </div>
+
+                {isAuthenticated && !formOpen && (
+                    <button
+                        className="primary-button"
+                        onClick={() => setFormOpen(true)}
+                    >
+                        ＋ Viết bài mới
+                    </button>
+                )}
+            </div>
+
+            {formOpen && (
+                <form
+                    className="blog-editor"
+                    onSubmit={submit}
+                >
+                    <h2>Chia sẻ câu chuyện của bạn</h2>
+
+                    <label>
+                        Tiêu đề
+
+                        <input
+                            required
+                            maxLength={200}
+                            value={form.title}
+                            onChange={e =>
+                                setForm({
+                                    ...form,
+                                    title: e.target.value
+                                })
+                            }
+                        />
+                    </label>
+
+                    <label>
+                        Nội dung
+
+                        <textarea
+                            required
+                            rows="7"
+                            value={form.content}
+                            onChange={e =>
+                                setForm({
+                                    ...form,
+                                    content: e.target.value
+                                })
+                            }
+                        />
+                    </label>
+
+                    <label>
+                        Ảnh bìa
+
+                        <input
+                            type="file"
+                            accept="image/*"
+                            onChange={e =>
+                                setForm({
+                                    ...form,
+                                    cover_image:
+                                        e.target.files?.[0] || null
+                                })
+                            }
+                        />
+                    </label>
+
+                    <div className="blog-editor-actions">
+                        <button
+                            className="primary-button"
+                            disabled={busy}
+                        >
+                            {busy
+                                ? 'Đang đăng...'
+                                : 'Đăng bài viết'}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="filter-reset"
+                            disabled={busy}
+                            onClick={() => {
+                                setForm({
+                                    title: '',
+                                    content: '',
+                                    cover_image: null
+                                })
+
+                                setFormOpen(false)
+                                setError('')
+                            }}
+                        >
+                            Hủy
+                        </button>
+                    </div>
+                </form>
+            )}
+
+            {error && (
+                <p className="form-error">{error}</p>
+            )}
+
+            <section className="blog-filter-panel">
+                <div className="blog-filter-heading">
+                    <span>BỘ LỌC BÀI VIẾT</span>
+                </div>
+
+                <form
+                    className="filter-row"
+                    onSubmit={applyFilters}
+                >
+                    <label>
+                        Từ khóa
+
+                        <input
+                            value={keyword}
+                            onChange={e =>
+                                setKeyword(e.target.value)
+                            }
+                            placeholder="Nhập tiêu đề hoặc nội dung..."
+                        />
+                    </label>
+
+                    <label>
+                        Từ ngày
+
+                        <input
+                            type="date"
+                            value={dateFrom}
+                            onChange={e =>
+                                setDateFrom(e.target.value)
+                            }
+                        />
+                    </label>
+
+                    <label>
+                        Đến ngày
+
+                        <input
+                            type="date"
+                            value={dateTo}
+                            min={dateFrom || undefined}
+                            onChange={e =>
+                                setDateTo(e.target.value)
+                            }
+                        />
+                    </label>
+
+                    <label>
+                        Tên tác giả
+
+                        <input
+                            type="text"
+                             value={authorName}
+                            onChange={e => setAuthorName(e.target.value)}
+                            placeholder="Nhập tên tác giả..."
+                        />
+                    </label>
+
+                    <div className="blog-filter-actions">
+                        <button
+                            type="submit"
+                            className="primary-button"
+                            disabled={filterBusy}
+                        >
+                            {filterBusy
+                                ? 'Đang lọc...'
+                                : 'Lọc bài viết'}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="filter-reset"
+                            onClick={resetFilters}
+                            disabled={filterBusy}
+                        >
+                            Đặt lại
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <div className="blog-results-heading">
+                <span>{total} BÀI VIẾT</span>
+
+                <span>
+                    Trang {page} / {totalPages}
+                </span>
+            </div>
+
+            {filterBusy && items.length === 0 && (
+                <p>Đang tải bài viết...</p>
+            )}
+
+            <div className="blog-grid">
+                {items.map(blog => (
+                    <BlogCard
+                        key={blog.blog_id}
+                        blog={blog}
+                        onClick={() =>
+                            onOpenBlog?.(blog.blog_id)
+                        }
+                        onLike={() => toggleLike(blog)}
+                        onEdit={() => edit(blog)}
+                        onDelete={() => remove(blog)}
+                        liked={likedIds.has(
+                            String(blog.blog_id)
+                        )}
+                        isOwner={
+                            Number(user?.user_id) ===
+                            Number(blog.user_id)
+                        }
+                    />
+                ))}
+            </div>
+
+            {totalPages > 1 && (
+                <nav
+                    className="blog-pagination"
+                    aria-label="Phân trang"
+                >
+                    <button
+                        className="pagination-button"
+                        disabled={page === 1 || filterBusy}
+                        onClick={() =>
+                            setPage(p => p - 1)
+                        }
+                    >
+                        <i className="fa-solid fa-chevron-left" />
+                        Trang trước
+                    </button>
+
+                    <span className="pagination-info">
+                        {page} / {totalPages}
+                    </span>
+
+                    <button
+                        className="pagination-button"
+                        disabled={
+                            page === totalPages || filterBusy
+                        }
+                        onClick={() =>
+                            setPage(p => p + 1)
+                        }
+                    >
+                        Trang sau
+                        <i className="fa-solid fa-chevron-right" />
+                    </button>
+                </nav>
+            )}
+
+            {!items.length && !filterBusy && !error && (
+                <div className="blog-empty">
+                    <i className="fa-regular fa-bookmark" />
+
+                    <h3>Không tìm thấy bài viết phù hợp</h3>
+
+                    <p>
+                        Thử thay đổi từ khóa hoặc điều kiện lọc nhé.
+                    </p>
+                </div>
+            )}
+        </main>
+    )
 }

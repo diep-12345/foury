@@ -1,7 +1,8 @@
+// quản lý trạng thái danh sách yêu thích và các hành động liên quan đến danh sách yêu thích trên toàn bộ frontend Foury.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
 const FavoritesContext = createContext(null)
-const STORAGE_KEY = 'solea-favorites'
+const STORAGE_KEY = 'foury-favorites'
 
 function readFavorites() {
     try {

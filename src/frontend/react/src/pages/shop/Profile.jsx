@@ -1,11 +1,27 @@
 
 import { useEffect, useState } from 'react'
-import { useAuth } from '../../contexts/AuthContext.jsx'
+import { useAuth } from '../../hooks/useAuth.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
 import {
     changePassword,
+    getMyMembership,
+    getMembershipTiers,
     updateMyProfile,
 } from '../../services/profileService.js'
+
+const tierNames = {
+    bronze: 'Đồng',
+    silver: 'Bạc',
+    gold: 'Vàng',
+    diamond: 'Kim cương',
+}
+
+function formatCompactMoney(value) {
+    const amount = Number(value || 0)
+    return new Intl.NumberFormat('vi-VN', {
+        maximumFractionDigits: 0,
+    }).format(amount) + 'đ'
+}
 
 export default function Profile({ onNavigate }) {
     const { user, refreshProfile, logout } = useAuth()
@@ -25,13 +41,52 @@ export default function Profile({ onNavigate }) {
     const [error, setError] = useState('')
     const [tab, setTab] = useState('profile')
     const [busy, setBusy] = useState(false)
-
+    const [showOldPassword, setShowOldPassword] = useState(false)
+    const [showNewPassword, setShowNewPassword] = useState(false)
+    const [membership, setMembership] = useState(null)
+    const [membershipLoading, setMembershipLoading] = useState(false)
+    const [tiers, setTiers] = useState([])
+    const [showTierBenefits, setShowTierBenefits] = useState(false)
+    
     useEffect(() => {
         setForm({
             full_name: user?.full_name || '',
             phone: user?.phone || '',
             avatar_url: user?.avatar_url || '',
         })
+    }, [user])
+
+    useEffect(() => {
+        if (!user) {
+            setMembership(null)
+            return
+        }
+
+        let active = true
+        setMembershipLoading(true)
+
+        getMyMembership()
+            .then(data => {
+                if (active) setMembership(data)
+            })
+            .catch(() => {
+                if (active) setMembership(null)
+            })
+            .finally(() => {
+                if (active) setMembershipLoading(false)
+            })
+
+        getMembershipTiers()
+            .then(data => {
+                if (active) setTiers(Array.isArray(data) ? data : [])
+            })
+            .catch(() => {
+                if (active) setTiers([])
+            })
+
+        return () => {
+            active = false
+        }
     }, [user])
 
     function clearNotice() {
@@ -87,7 +142,7 @@ export default function Profile({ onNavigate }) {
     return (
         <main className="page-container profile-page">
             <div className="store-title">
-                <p className="section-eyebrow">MY SOLEÁ</p>
+                <p className="section-eyebrow">MY FOURY</p>
                 <h1>Tài khoản của bạn</h1>
                 <p>Quản lý thông tin và bảo mật tài khoản.</p>
             </div>
@@ -152,9 +207,126 @@ export default function Profile({ onNavigate }) {
                     </div>
                 </aside>
 
-                <section className="profile-content">
+                <section className={`profile-content${tab === 'profile' ? ' profile-overview' : ''}`}>
                     {tab === 'profile' ? (
-                        <form onSubmit={saveProfile}>
+                        <div className="profile-overview-grid">
+                            <aside className="profile-membership-card">
+                                {membershipLoading ? (
+                                    <p className="profile-membership-loading">Đang tải hạng thành viên...</p>
+                                ) : membership ? (
+                                    <>
+                                        <div className="profile-membership-header">
+                                            <div className="profile-tier-icon">
+                                                <i className="fa-solid fa-crown" />
+                                            </div>
+                                            <div>
+                                                <span>Hạng thành viên</span>
+                                                <strong>
+                                                    {tierNames[membership.current_tier.code] || membership.current_tier.name}
+                                                </strong>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="profile-tier-view"
+                                                onClick={() => setShowTierBenefits(current => !current)}
+                                            >
+                                                Xem quyền lợi hạng
+                                                <i className="fa-solid fa-chevron-right" />
+                                            </button>
+                                        </div>
+
+                                        <div className="profile-membership-stats">
+                                            <div>
+                                                <i className="fa-solid fa-cart-shopping" />
+                                                <span>
+                                                    <strong>{formatCompactMoney(membership.total_spent)}</strong>
+                                                    <small>Tổng chi tiêu</small>
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <i className="fa-solid fa-bag-shopping" />
+                                                <span>
+                                                    <strong>{membership.completed_orders_count}</strong>
+                                                    <small>Đơn thành công</small>
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {membership.next_tier ? (
+                                            <div className="profile-tier-progress">
+                                                <div className="profile-tier-progress-title">
+                                                    <strong>
+                                                        Tiến độ lên hạng {tierNames[membership.next_tier.code] || membership.next_tier.name}
+                                                    </strong>
+                                                    <span>
+                                                        Còn {formatCompactMoney(membership.remaining_spent)}
+                                                    </span>
+                                                </div>
+                                                <div className="profile-tier-progress-track">
+                                                    <span
+                                                        style={{
+                                                            width: `${Math.max(
+                                                                membership.progress_spent_percent,
+                                                                membership.progress_orders_percent
+                                                            )}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                                <p>
+                                                    Cần thêm {formatCompactMoney(membership.remaining_spent)} và {membership.remaining_orders} đơn thành công.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <div className="profile-tier-progress profile-tier-max">
+                                                <strong>Bạn đang ở hạng cao nhất</strong>
+                                                <p>Tiếp tục mua sắm để giữ hạng và nhận ưu đãi.</p>
+                                            </div>
+                                        )}
+
+                                        {showTierBenefits && (
+                                            <div className="profile-tier-benefits">
+                                                <div className="profile-tier-benefits-heading">
+                                                    <strong>Quyền lợi hạng {tierNames[membership.current_tier.code] || membership.current_tier.name}</strong>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowTierBenefits(false)}
+                                                        aria-label="Đóng quyền lợi hạng"
+                                                    >
+                                                        <i className="fa-solid fa-xmark" />
+                                                    </button>
+                                                </div>
+                                                <p>
+                                                    {membership.current_tier.description ||
+                                                        'Nhận voucher và ưu đãi dành riêng cho hạng thành viên của bạn.'}
+                                                </p>
+                                                {tiers.length > 0 && (
+                                                    <div className="profile-tier-benefit-list">
+                                                        {tiers.map(tier => (
+                                                            <div
+                                                                className={
+                                                                    tier.tier_id === membership.current_tier.tier_id
+                                                                        ? 'current'
+                                                                        : ''
+                                                                }
+                                                                key={tier.tier_id}
+                                                            >
+                                                                <strong>{tierNames[tier.code] || tier.name}</strong>
+                                                                <span>
+                                                                    {formatCompactMoney(tier.min_spent)} · {tier.min_orders} đơn
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="profile-membership-loading">Chưa có dữ liệu hạng thành viên.</p>
+                                )}
+                            </aside>
+
+                            <form className="profile-info-card" onSubmit={saveProfile}>
                             <h2>Thông tin cá nhân</h2>
                             <p className="form-intro">
                                 Các thông tin dưới đây được đồng bộ với tài khoản của bạn.
@@ -206,7 +378,8 @@ export default function Profile({ onNavigate }) {
                             <button className="primary-button" disabled={busy}>
                                 {busy ? 'Đang lưu...' : 'Lưu thay đổi'}
                             </button>
-                        </form>
+                            </form>
+                        </div>
                     ) : (
                         <form onSubmit={savePassword}>
                             <h2>Đổi mật khẩu</h2>
@@ -214,38 +387,42 @@ export default function Profile({ onNavigate }) {
                                 Mật khẩu mới cần có ít nhất 8 ký tự.
                             </p>
 
-                            <label>
-                                Mật khẩu hiện tại
-                                <input
-                                    type="password"
-                                    autoComplete="current-password"
-                                    value={password.old_password}
-                                    onChange={(event) =>
-                                        setPassword({
-                                            ...password,
-                                            old_password: event.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </label>
+                           <label>
+    Mật khẩu hiện tại
+    <div className="password-field">
+        <input
+            type={showOldPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={password.old_password}
+            onChange={(event) =>
+                setPassword({ ...password, old_password: event.target.value })
+            }
+            required
+        />
+        <button type="button" className="password-toggle" onClick={() => setShowOldPassword(v => !v)}>
+            <i className={showOldPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'} />
+        </button>
+    </div>
+</label>
 
-                            <label>
-                                Mật khẩu mới
-                                <input
-                                    type="password"
-                                    autoComplete="new-password"
-                                    minLength={8}
-                                    value={password.new_password}
-                                    onChange={(event) =>
-                                        setPassword({
-                                            ...password,
-                                            new_password: event.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </label>
+<label>
+    Mật khẩu mới
+    <div className="password-field">
+        <input
+            type={showNewPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            minLength={8}
+            value={password.new_password}
+            onChange={(event) =>
+                setPassword({ ...password, new_password: event.target.value })
+            }
+            required
+        />
+        <button type="button" className="password-toggle" onClick={() => setShowNewPassword(v => !v)}>
+            <i className={showNewPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'} />
+        </button>
+    </div>
+</label>
 
                             <button className="primary-button" disabled={busy}>
                                 {busy ? 'Đang cập nhật...' : 'Đổi mật khẩu'}

@@ -1,0 +1,94 @@
+
+.foury-flying-product {
+    position: fixed;
+    z-index: 999999;
+    top: 0;
+    left: 0;
+    width: 72px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 10px;
+    pointer-events: none;
+    box-shadow: 0 8px 22px rgba(55, 38, 30, 0.25);
+    will-change: transform, opacity;
+    transform: translate3d(0, 0, 0);
+}
+
+@keyframes foury-fly-to-cart {
+    0% {
+        transform: translate(0, 0) scale(1) rotate(0deg);
+        opacity: 1;
+    }
+
+    35% {
+        transform:
+            translate(var(--foury-mid-x), var(--foury-mid-y))
+            scale(.8)
+            rotate(-8deg);
+        opacity: 1;
+    }
+
+    70% {
+        transform:
+            translate(var(--foury-late-x), var(--foury-late-y))
+            scale(.45)
+            rotate(8deg);
+        opacity: .9;
+    }
+
+    100% {
+        transform:
+            translate(var(--foury-fly-x), var(--foury-fly-y))
+            scale(.12)
+            rotate(15deg);
+        opacity: 0;
+    }
+}
+
+.cart-trigger.foury-cart-bump {
+    animation: foury-cart-bump 600ms ease;
+}
+
+@keyframes foury-cart-bump {
+    0%, 100% {
+        transform: scale(1);
+    }
+
+    25% {
+        transform: scale(1.2) rotate(-8deg);
+    }
+
+    50% {
+        transform: scale(.93) rotate(6deg);
+    }
+
+    75% {
+        transform: scale(1.1);
+    }
+}
+
+.cart-trigger .cart-count {
+    transition: transform .25s ease;
+}
+
+.cart-trigger.foury-cart-bump .cart-count {
+    animation: foury-count-pop 500ms ease;
+}
+
+@keyframes foury-count-pop {
+    0%, 100% {
+        transform: scale(1);
+    }
+
+    45% {
+        transform: scale(1.4);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .foury-flying-product,
+    .cart-trigger.foury-cart-bump,
+    .cart-trigger.foury-cart-bump .cart-count {
+        animation-duration: 1ms;
+    }
+}

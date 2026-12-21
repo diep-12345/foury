@@ -1,9 +1,11 @@
+// quản lý trạng thái giỏ hàng và các hành động liên quan đến giỏ hàng trên toàn bộ frontend Foury.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { getCart, addCartItem, updateCartItem, removeCartItem, clearRemoteCart } from '../services/cartService.js'
+import { getProductDetail } from '../services/productService.js'
 import { useAuth } from './AuthContext.jsx'
 
 const CartContext = createContext(null)
-const STORAGE_KEY = 'solea-guest-cart'
+const STORAGE_KEY = 'foury-guest-cart'
 
 function readGuestCart() {
     try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); return Array.isArray(value) ? value : [] }
@@ -16,23 +18,75 @@ function mapRemoteCart(cart) {
         name: item.product_name, size: item.size, color: item.color,
         sku: item.sku, quantity: item.quantity, stock_quantity: item.stock_quantity,
         price: Number(item.unit_price), line_total: Number(item.line_total),
-        image: item.image_url || '',
+        image: item.image_url || item.primary_image_url || item.product_image || item.thumbnail_url || '',
     }))
+}
+
+const productImageCache = new Map()
+
+function extractProductDetail(response) {
+    return response?.product ?? response?.data?.product ?? response?.data ?? response
+}
+
+function pickProductImage(product, color) {
+    const images = Array.isArray(product?.images) ? product.images : []
+    const variantColor = String(color || '').trim().toLowerCase()
+
+    if (variantColor) {
+        const colorImage = images.find(image =>
+            String(image?.color || '').trim().toLowerCase() === variantColor
+        )
+        if (colorImage?.image_url) return colorImage.image_url
+    }
+
+    return images.find(image => image?.is_primary)?.image_url
+        || images[0]?.image_url
+        || product?.image_url
+        || ''
+}
+
+async function hydrateCartImages(cart) {
+    const items = mapRemoteCart(cart)
+    const missingItems = items.filter(item => !item.image && item.product_id)
+    const productIds = [...new Set(missingItems.map(item => item.product_id))]
+
+    await Promise.all(productIds.map(async productId => {
+        if (productImageCache.has(productId)) return
+
+        try {
+            const response = await getProductDetail(productId)
+            productImageCache.set(productId, extractProductDetail(response))
+        } catch {
+            productImageCache.set(productId, null)
+        }
+    }))
+
+    return items.map(item => {
+        if (item.image) return item
+        const product = productImageCache.get(item.product_id)
+        return {
+            ...item,
+            image: pickProductImage(product, item.color),
+        }
+    })
 }
 export function CartProvider({ children }) {
     const { isAuthenticated } = useAuth()
     const [items, setItems] = useState(readGuestCart)
     const [subtotal, setSubtotal] = useState(0)
     const [loading, setLoading] = useState(false)
+    const applyRemoteCart = useCallback(async cart => {
+        setItems(await hydrateCartImages(cart))
+        setSubtotal(Number(cart?.subtotal || 0))
+    }, [])
     const refreshCart = useCallback(async () => {
         if (!isAuthenticated) return
         setLoading(true)
         try {
             const cart = await getCart()
-            setItems(mapRemoteCart(cart))
-            setSubtotal(Number(cart?.subtotal || 0))
+            await applyRemoteCart(cart)
         } finally { setLoading(false) }
-    }, [isAuthenticated])
+    }, [isAuthenticated, applyRemoteCart])
     useEffect(() => {
         let active = true
         async function sync() {
@@ -50,15 +104,13 @@ export function CartProvider({ children }) {
                 }
                 localStorage.removeItem(STORAGE_KEY)
                 if (active) {
-                    setItems(mapRemoteCart(cart))
-                    setSubtotal(Number(cart?.subtotal || 0))
+                    await applyRemoteCart(cart)
                 }
             } catch {
                 if (active) {
                     try {
                         const cart = await getCart()
-                        setItems(mapRemoteCart(cart))
-                        setSubtotal(Number(cart?.subtotal || 0))
+                        await applyRemoteCart(cart)
                     } catch {}
                 }
             } finally {
@@ -67,7 +119,7 @@ export function CartProvider({ children }) {
         }
         sync()
         return () => { active = false }
-    }, [isAuthenticated])
+    }, [isAuthenticated, applyRemoteCart])
     useEffect(() => {
         if (!isAuthenticated) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
@@ -78,22 +130,31 @@ export function CartProvider({ children }) {
         if (!variant?.variant_id) throw new Error('Sản phẩm cần chọn phân loại hợp lệ trước khi thêm vào giỏ.')
         if (isAuthenticated) {
             const cart = await addCartItem(variant.variant_id, quantity)
-            setItems(mapRemoteCart(cart)); setSubtotal(Number(cart?.subtotal || 0)); return
+            await applyRemoteCart(cart)
+            return
         }
         setItems(current => {
             const found = current.find(item => item.variant_id === variant.variant_id)
             if (found) return current.map(item => item.variant_id === variant.variant_id ? { ...item, quantity: item.quantity + quantity } : item)
-            const image = product.images?.find(x => x.is_primary)?.image_url || product.images?.[0]?.image_url || ''
+            const images = Array.isArray(product.images) ? product.images : []
+            const variantColor = String(variant.color || '').trim().toLowerCase()
+            const image = images.find(image =>
+                variantColor && String(image?.color || '').trim().toLowerCase() === variantColor
+            )?.image_url
+                || images.find(x => x.is_primary)?.image_url
+                || images[0]?.image_url
+                || product.image_url
+                || ''
             return [...current, { id: variant.variant_id, variant_id: variant.variant_id, product_id: product.product_id, name: product.name, size: variant.size, color: variant.color, quantity, stock_quantity: variant.stock_quantity, price: Number(product.sale_price ?? product.base_price), image }]
         })
-    }, [isAuthenticated])
+    }, [isAuthenticated, applyRemoteCart])
     const changeQuantity = useCallback(async (itemId, quantity) => {
         if (quantity < 1) return
         if (isAuthenticated) {
             const cart = await updateCartItem(itemId, quantity)
-            setItems(mapRemoteCart(cart)); setSubtotal(Number(cart?.subtotal || 0))
+            await applyRemoteCart(cart)
         } else setItems(current => current.map(item => item.id === itemId ? { ...item, quantity: Math.min(quantity, item.stock_quantity || quantity) } : item))
-    }, [isAuthenticated])
+    }, [isAuthenticated, applyRemoteCart])
     const removeItem = useCallback(async itemId => {
         if (isAuthenticated) {
             await removeCartItem(itemId)

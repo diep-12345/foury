@@ -3,40 +3,35 @@
 import { useEffect, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
 import { getProducts } from '../../services/productService.js'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 import ProductCard from '../../components/shop/ProductCard.jsx'
 
-const seasons = [
-    {
-        title: 'Spring Bloom',
-        subtitle: 'Nhẹ nhàng đón nắng mới',
-        image: '/images/banners/season-spring.svg',
-        description: 'Sắc màu dịu dàng và chất liệu thoải mái cho những ngày đầy nắng.',
-    },
-    {
-        title: 'Summer Muse',
-        subtitle: 'Tự do trong từng chuyển động',
-        image: '/images/banners/season-summer.svg',
-        description: 'Những thiết kế thoáng nhẹ, đồng hành cùng bạn trong mùa hè.',
-    },
-]
 
-const inspirations = [
-    {
-        title: 'Soft & Feminine',
-        subtitle: 'Nét dịu dàng trong từng chi tiết',
-        image: '/images/banners/inspiration-soft.svg',
-    },
-    {
-        title: 'Everyday Chic',
-        subtitle: 'Đơn giản nhưng vẫn cuốn hút',
-        image: '/images/banners/inspiration-chic.svg',
-    },
-    {
-        title: 'Modern Classic',
-        subtitle: 'Thanh lịch theo cách riêng',
-        image: '/images/banners/inspiration-classic.svg',
-    },
-]
+// Font Awesome bản miễn phí không có icon quần / chân váy nên vẽ SVG riêng
+const PantsIcon = () => (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+        <path d="M7 2h10l1.2 20h-4.9L12 9.5 10.7 22H5.8z" />
+    </svg>
+)
+
+const SkirtIcon = () => (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+        <path d="M9 2h6l.6 3H8.4z" />
+        <path d="M8 6.5h8L21 21H3z" />
+    </svg>
+)
+
+// Chọn icon theo tên danh mục
+function CategoryIcon({ name = '' }) {
+    const n = name.toLowerCase()
+
+    if (n.includes('chân váy')) return <SkirtIcon />
+    if (n.includes('đầm') || n.includes('váy liền')) return <i className="fa-solid fa-person-dress" />
+    if (n.includes('quần')) return <PantsIcon />
+    if (n.includes('áo')) return <i className="fa-solid fa-shirt" />
+
+    return <i className="fa-regular fa-gem" />   // danh mục khác
+}
 
 function extractList(response, keys = []) {
     if (Array.isArray(response)) return response
@@ -55,13 +50,16 @@ export default function Home({ onSelectProduct, onNavigate }) {
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
-    const [newsletterNotice, setNewsletterNotice] = useState('')
+
     useEffect(() => {
         let active = true
 
-        async function load() {
-            setLoading(true)
-            setError('')
+        // silent = true: lần làm mới ngầm, không hiện "Đang tải..." và không xóa dữ liệu cũ
+        async function load(silent = false) {
+            if (!silent) {
+                setLoading(true)
+                setError('')
+            }
 
             const [categoryResult, productResult] = await Promise.allSettled([
                 getCategories(),
@@ -87,29 +85,41 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 )
 
                 setProducts(productList)
-            } else {
+                setError('')
+            } else if (!silent) {
                 setError(
                     productResult.reason?.message || 'Không thể tải sản phẩm.'
                 )
             }
 
-            setLoading(false)
+            if (!silent) setLoading(false)
         }
 
         load()
 
+        // Tự làm mới mỗi 60 giây để banner và danh sách cập nhật khi có sản phẩm mới
+        const timer = setInterval(() => load(true), 60000)
+
         return () => {
             active = false
+            clearInterval(timer)
         }
     }, [])
 
     const displayedCategories = categories
 
+    // Sản phẩm mới nhất có ảnh -> dùng làm ảnh banner
+    const heroProduct = products.find((p) => p.images?.length > 0)
+    const heroImage = heroProduct
+        ? (heroProduct.images.find((img) => img.is_primary)?.image_url
+            || heroProduct.images[0]?.image_url)
+        : ''
+
     return (
         <main>
             <section className="hero-shell page-container">
                 <div className="hero-copy">
-                    <p className="section-eyebrow">FASHION FOR A BRIGHTER YOU</p>
+                    <p className="section-eyebrow">FOUR SEASONS, FOUR STORIES</p>
                     <h1>
                         Phong cách của bạn,
                         <br />
@@ -128,7 +138,20 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 </div>
 
                 <div className="hero-visual">
-                    <img src="/images/banners/hero-editorial.svg" alt="Bộ sưu tập Soléa" />
+                    {heroImage ? (
+                        <button
+                            type="button"
+                            className="hero-visual-link"
+                            onClick={() =>
+                                onSelectProduct(heroProduct.product_id ?? heroProduct.id)
+                            }
+                            aria-label={`Xem ${heroProduct.name}`}
+                        >
+                            <img src={resolveMediaUrl(heroImage)} alt={heroProduct.name} />
+                        </button>
+                    ) : (
+                        <img src="/images/banners/hero-editorial.svg" alt="Bộ sưu tập Foury" />
+                    )}
                 </div>
             </section>
 
@@ -144,7 +167,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 </div>
 
                 <div className="category-grid">
-                    {displayedCategories.slice(0, 8).map((category, index) => {
+                    {displayedCategories.slice(0, 8).map((category) => {
                         const categoryId = category.category_id ?? category.id ?? ''
 
                         return (
@@ -161,46 +184,12 @@ export default function Home({ onSelectProduct, onNavigate }) {
                                 }
                             >
                                 <span className="category-icon">
-                                    <i
-                                        className={[
-                                            'fa-solid fa-person-dress',
-                                            'fa-solid fa-shirt',
-                                            'fa-solid fa-socks',
-                                            'fa-regular fa-gem',
-                                        ][index % 4]}
-                                    />
+                                    <CategoryIcon name={category.name} />
                                 </span>
                                 <span>{category.name}</span>
                             </button>
                         )
                     })}
-                </div>
-            </section>
-
-            <section className="section-block page-container">
-                <div className="center-heading">
-                    <p className="section-eyebrow">CURATED FOR YOU</p>
-                    <h2>Chạm vào sắc mùa</h2>
-                    <p>Những cảm hứng nhỏ cho tủ đồ của bạn.</p>
-                </div>
-
-                <div className="season-grid">
-                    {seasons.map((season) => (
-                        <article className="season-card" key={season.title}>
-                            <img src={season.image} alt={season.title} />
-                            <div>
-                                <span>{season.subtitle}</span>
-                                <h3>{season.title}</h3>
-                                <p>{season.description}</p>
-                                <button
-                                    className="text-link"
-                                    onClick={() => onNavigate('store')}
-                                >
-                                    Khám phá <i className="fa-solid fa-arrow-right" />
-                                </button>
-                            </div>
-                        </article>
-                    ))}
                 </div>
             </section>
 
@@ -234,51 +223,6 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 ) : (
                     <p className="empty-inline">Chưa có sản phẩm để hiển thị.</p>
                 )}
-            </section>
-
-            <section className="section-block page-container inspiration-section">
-                <div className="center-heading">
-                    <p className="section-eyebrow">THE SOLEÁ EDIT</p>
-                    <h2>Cảm hứng mặc đẹp</h2>
-                    <p>
-                        Mỗi ngày là một cơ hội để kể câu chuyện phong cách của riêng bạn.
-                    </p>
-                </div>
-
-                <div className="inspiration-grid">
-                    {inspirations.map((item) => (
-                        <article className="inspiration-card" key={item.title}>
-                            <img src={item.image} alt={item.title} />
-                            <div>
-                                <h3>{item.title}</h3>
-                                <p>{item.subtitle}</p>
-                            </div>
-                        </article>
-                    ))}
-                </div>
-            </section>
-
-            <section className="newsletter page-container">
-                <p className="section-eyebrow">A LITTLE NOTE FROM SOLÉA</p>
-                <h2>Nhận cảm hứng mới mỗi tuần</h2>
-                <p>Những bộ sưu tập mới và gợi ý phối đồ dành riêng cho bạn.</p>
-
-                <form
-                    onSubmit={(event) => {
-                        event.preventDefault()
-                        setNewsletterNotice('Backend chưa có API đăng ký nhận bản tin.')
-                    }}
-                >
-                    <input
-                        type="email"
-                        placeholder="Địa chỉ email của bạn"
-                        required
-                    />
-                    <button className="primary-button" type="submit">
-                        Đăng ký
-                    </button>
-                </form>
-                {newsletterNotice && <p className="form-error">{newsletterNotice}</p>}
             </section>
         </main>
     )
