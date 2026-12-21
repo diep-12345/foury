@@ -1,12 +1,17 @@
+import { get, post, put, patch, remove, upload } from './apiClient.js'
 
-import { get, post, patch, remove } from './apiClient.js'
+const BASE_URL = '/blogs'
+
+// =========================
+// BLOG
+// =========================
 
 export function getBlogs(params = {}) {
-    return get('/blogs', params)
+    return get(BASE_URL, params)
 }
 
 export function getBlogDetail(blogId) {
-    return get(`/blogs/${blogId}`)
+    return get(`${BASE_URL}/${blogId}`)
 }
 
 export function createBlog(data) {
@@ -19,7 +24,7 @@ export function createBlog(data) {
         formData.append('cover_image', data.cover_image)
     }
 
-    return postForm('/blogs', formData)
+    return upload(BASE_URL, formData)
 }
 
 export function updateBlog(blogId, data) {
@@ -41,54 +46,45 @@ export function updateBlog(blogId, data) {
         formData.append('remove_cover_image', 'true')
     }
 
-    return patchForm(`/blogs/${blogId}`, formData)
+    return upload(`${BASE_URL}/${blogId}`, formData, { method: 'PATCH' })
 }
 
 export function deleteBlog(blogId) {
-    return remove(`/blogs/${blogId}`)
+    return remove(`${BASE_URL}/${blogId}`)
 }
 
+// =========================
+// BLOG LIKES
+// =========================
+
 export function likeBlog(blogId) {
-    return putBlog(`/blogs/${blogId}/like`)
+    return put(`${BASE_URL}/${blogId}/like`)
 }
 
 export function unlikeBlog(blogId) {
-    return deleteBlogLike(`/blogs/${blogId}/like`)
+    return remove(`${BASE_URL}/${blogId}/like`)
 }
 
+// =========================
+// BLOG COMMENTS
+// =========================
+
 export function getBlogComments(blogId, params = {}) {
-    return get(`/blogs/${blogId}/comments`, params)
+    return get(`${BASE_URL}/${blogId}/comments`, params)
 }
 
 export function createBlogComment(blogId, data) {
-    return post(`/blogs/${blogId}/comments`, data)
+    return post(`${BASE_URL}/${blogId}/comments`, data)
 }
 
 export function updateBlogComment(commentId, data) {
-    return patch(`/blogs/comments/${commentId}`, data)
+    return patch(`${BASE_URL}/comments/${commentId}`, data)
 }
 
 export function deleteBlogComment(commentId) {
-    return remove(`/blogs/comments/${commentId}`)
+    return remove(`${BASE_URL}/comments/${commentId}`)
 }
 
-import {
-    upload,
-    put,
-} from './apiClient.js'
-
-function postForm(url, body) {
-    return upload(url, body)
-}
-
-function patchForm(url, body) {
-    return upload(url, body, { method: 'PATCH' })
-}
-
-function putBlog(url) {
-    return put(url)
-}
-
-function deleteBlogLike(url) {
-    return remove(url)
+export function getBlogStats(blogId) {
+    return get(`${BASE_URL}/${blogId}/stats`)
 }
