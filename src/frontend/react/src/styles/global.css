@@ -1,4 +1,4 @@
-/* Thiết lập font chữ, bảng màu và kiểu dáng nền tảng của Soléa */
+/* Thiết lập font chữ, bảng màu và kiểu dáng nền tảng của Foury */
 :root {
   --font-body: 'Manrope', Arial, sans-serif;
   --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
@@ -7,28 +7,454 @@
   background: #fffaf8;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --solea-bg: #fffaf8;
-  --solea-50: #f7eeeb;
-  --solea-100: #f2e3de;
-  --solea-200: #ead7d0;
-  --solea-300: #bd7887;
-  --solea-400: #a96374;
-  --solea-500: #654a42;
-  --solea-brown: #563b32;
-  --solea-text: #765e55;
-  --solea-muted: #9a837a;
-  --solea-rose: #b47783;
-  --solea-hero: #f5e7e2;
-  --solea-border: #ead7d0;
+  --foury-bg: #fffaf8;
+  --foury-50: #f7eeeb;
+  --foury-100: #f2e3de;
+  --foury-200: #ead7d0;
+  --foury-300: #bd7887;
+  --foury-400: #a96374;
+  --foury-500: #654a42;
+  --foury-brown: #563b32;
+  --foury-text: #765e55;
+  --foury-muted: #9a837a;
+  --foury-rose: #b47783;
+  --foury-hero: #f5e7e2;
+  --foury-border: #ead7d0;
   font-optical-sizing: auto;
 }
 * { box-sizing: border-box; }
 html { min-width: 320px; scroll-behavior: smooth; }
-body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--solea-bg); }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--foury-bg); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
-h1, h2, h3, .brand, .footer-logo { font-family: var(--font-heading); }
-::selection { background: #ead7d0; color: #563b32; }
+h1, h2, h3, .brand, .footer-logo { font-family: 'Playfair Display', Georgia, serif; }
+::selection { background: var(--foury-200); color: var(--foury-brown); }
+
+/* Component dùng chung: Input (form-field), Loading (spinner) */
+.form-field { display: grid; gap: 7px; margin: 0 0 16px; color: var(--foury-brown); font-size: 12px; font-weight: 700; }
+.form-field input, .form-field select, .form-field textarea { width: 100%; border: 1px solid var(--foury-200); border-radius: 8px; padding: 11px 12px; background: white; color: var(--foury-text); font: inherit; }
+.loading-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--foury-muted); font-size: 12px; }
+.loading-spinner { width: 14px; height: 14px; border: 2px solid var(--foury-200); border-top-color: var(--foury-300); border-radius: 8px; display: inline-block; animation: foury-spin .7s linear infinite; }
+.loading-text .loading-spinner { margin-right: 8px; vertical-align: middle; }
+@keyframes foury-spin { to { transform: rotate(360deg); } }
+
+
+/* Dark Mode theo phong cách Luxury Editorial */
+[data-theme="dark"] {
+  color-scheme: dark;
+  color: #F5F2ED;
+  background: #101010;
+
+  /* Nền & bề mặt phân tầng */
+  --foury-bg: #101010;                    /* Background chính */
+  --foury-50: #1C1C1C;                    /* Surface: card, header, modal, input */
+  --foury-100: #262626;                   /* Hover, dropdown, tag */
+  --foury-200: rgba(245, 242, 237, 0.12); /* Viền mảnh trong suốt */
+
+  /* Accent: Beige / Champagne sang trọng */
+  --foury-300: #D8C8AD;
+  --foury-400: #E4D7C1;
+  --foury-rose: #D8C8AD;
+
+  /* Hệ chữ: Trắng ngà & xám trung tính */
+  --foury-500: #F5F2ED;                   /* Tiêu đề nổi bật */
+  --foury-brown: #F5F2ED;                 /* Chữ chính */
+  --foury-text: #BDB8B1;                  /* Chữ nội dung phụ */
+  --foury-muted: #827E78;                 /* Chữ mờ, placeholder, caption */
+
+  --foury-hero: #181818;                  /* Nền hero banner */
+  --foury-border: rgba(245, 242, 237, 0.1);
+}
+
+/* Chuyển màu mượt khi bấm nút Sáng / Tối */
+body,
+.site-header,
+.form-field input,
+.form-field select,
+.form-field textarea {
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+/* Ô nhập liệu trên nền tối */
+[data-theme="dark"] .form-field input,
+[data-theme="dark"] .form-field select,
+[data-theme="dark"] .form-field textarea {
+  background: var(--foury-50);
+  border-color: var(--foury-200);
+  color: var(--foury-brown);
+}
+
+[data-theme="dark"] .form-field input::placeholder,
+[data-theme="dark"] .form-field textarea::placeholder {
+  color: var(--foury-muted);
+}
+
+[data-theme="dark"] .form-field input:focus,
+[data-theme="dark"] .form-field select:focus,
+[data-theme="dark"] .form-field textarea:focus {
+  outline: none;
+  border-color: var(--foury-300);
+  box-shadow: 0 0 0 3px rgba(216, 200, 173, 0.18);
+}
+
+/* Header kính mờ đồng bộ tông #101010 */
+[data-theme="dark"] .site-header {
+  background: rgba(16, 16, 16, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--foury-border);
+}
+
+/* Đổi màu bôi đen chữ */
+[data-theme="dark"] ::selection {
+  background: #D8C8AD;
+  color: #101010;
+}
+.theme-toggle {
+  transition: transform 0.25s ease, color 0.25s ease;
+}
+
+.theme-toggle:hover {
+  transform: rotate(20deg);
+}
+
+/* Khi bật chế độ tối, icon mặt trời chuyển sang màu vàng */
+[data-theme="dark"] .theme-toggle {
+  color: #f3da9f;
+}
+
+
+/* Footer */
+.site-footer {
+    width: 100%;
+    box-sizing: border-box;
+    padding: clamp(30px, 5vw, 70px) clamp(20px, 5vw, 75px) 24px;
+    background: #f3e9e6;
+    color: #49352e;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.footer-inner {
+    width: 100%;
+    max-width: 1440px;
+    margin: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: clamp(25px, 4vw, 60px);
+    padding-bottom: 45px;
+}
+
+.footer-inner > div {
+    min-width: 0;
+}
+
+.footer-contact,
+.footer-connect {
+    border-left: 1px solid #d8c5be;
+    padding-left: clamp(15px, 3vw, 40px);
+}
+
+.footer-logo {
+    font-family: "Abhaya Libre", serif;
+    font-size: clamp(42px, 5vw, 64px);
+}
+
+.footer-slogan {
+    font-family: "Abhaya Libre", serif;
+    font-size: clamp(17px, 2vw, 22px);
+    font-style: italic;
+}
+
+.footer-support {
+    margin-top: 30px;
+}
+
+.footer-inner h3 {
+    font-size: clamp(14px, 1.5vw, 17px);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 22px;
+}
+
+.footer-support button,
+.footer-contact a,
+.footer-contact p {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    color: #6f5a52;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* Phần kết nối: chỉ giữ lại Zalo và Facebook */
+.footer-social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 25px 0;
+}
+
+.footer-social a {
+    display: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #d8c5be;
+    color: #987a7b;
+    font-size: 18px;
+    transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.footer-social a[href*="zalo"],
+.footer-social a[href*="facebook"],
+.footer-social a[aria-label*="Zalo" i],
+.footer-social a[aria-label*="Facebook" i],
+.footer-social a[title*="Zalo" i],
+.footer-social a[title*="Facebook" i] {
+    display: inline-flex;
+}
+
+.footer-social a:hover {
+    transform: translateY(-2px);
+    border-color: #6f5a52;
+    color: #49352e;
+}
+
+.footer-note {
+    max-width: 340px;
+    color: #766a64;
+    font-family: "Abhaya Libre", serif;
+    font-size: 17px;
+    font-style: italic;
+    line-height: 1.7;
+}
+
+.footer-bottom {
+    max-width: 1440px;
+    margin: auto;
+    padding-top: 22px;
+    border-top: 1px solid #d8c5be;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    font-size: 12px;
+}
+
+/* Dark Mode cho Footer */
+[data-theme="dark"] .site-footer {
+    background: #1C1C1C;
+    color: #F5F2ED;
+    border-top: 1px solid rgba(245, 242, 237, 0.1);
+}
+
+[data-theme="dark"] .footer-contact,
+[data-theme="dark"] .footer-connect {
+    border-left-color: rgba(245, 242, 237, 0.12);
+}
+
+[data-theme="dark"] .footer-support button,
+[data-theme="dark"] .footer-contact a,
+[data-theme="dark"] .footer-contact p,
+[data-theme="dark"] .footer-note {
+    color: #BDB8B1;
+}
+
+[data-theme="dark"] .footer-social a {
+    background: #101010;
+    border-color: rgba(245, 242, 237, 0.14);
+    color: #F5F2ED;
+}
+
+[data-theme="dark"] .footer-social a:hover {
+    border-color: #D8C8AD;
+    color: #D8C8AD;
+}
+
+[data-theme="dark"] .footer-bottom {
+    border-top-color: rgba(245, 242, 237, 0.12);
+    color: #827E78;
+}
+
+@media (max-width: 600px) {
+    .footer-contact,
+    .footer-connect {
+        border-left: none;
+        border-top: 1px solid #d8c5be;
+        padding: 25px 0 0;
+    }
+
+    [data-theme="dark"] .footer-contact,
+    [data-theme="dark"] .footer-connect {
+        border-top-color: rgba(245, 242, 237, 0.12);
+    }
+
+    .footer-inner {
+        gap: 30px;
+    }
+
+    .footer-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; overflow-x: hidden; }
+img, video, svg { max-width: 100%; height: auto; }
+
+.page-container {
+    width: 100%;
+    max-width: 1200px;
+    margin-inline: auto;
+    padding-inline: clamp(16px, 4vw, 40px);
+}
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: clamp(12px, 2vw, 24px);
+}
+.category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+    gap: 12px;
+}
+.inspiration-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 16px;
+}
+.product-image-wrap { aspect-ratio: 3 / 4; overflow: hidden; }
+.product-image-wrap img { width: 100%; height: 100%; object-fit: cover; }
+h1 { font-size: clamp(1.9rem, 5vw, 3.5rem); }
+h2 { font-size: clamp(1.4rem, 3.5vw, 2.2rem); }
+
+.hero-shell {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(20px, 4vw, 48px);
+    align-items: center;
+}
+.section-heading {
+    display: flex; justify-content: space-between;
+    align-items: flex-end; gap: 12px; flex-wrap: wrap;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+    .hero-shell { grid-template-columns: 1fr; }
+    .hero-visual { order: -1; }
+}
+
+/* Điện thoại */
+@media (max-width: 600px) {
+    .product-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .product-name { font-size: .9rem; }
+    .product-quick-add { flex-direction: column; align-items: stretch; }
+    .quick-add-btn { width: 100%; }
+    button, a, input { min-height: 40px; }   /* dễ bấm bằng ngón tay */
+    input, select, textarea { font-size: 16px; }  /* tránh iPhone tự zoom khi gõ */
+}
+/* ===== LƯỚI SẢN PHẨM: số cột cố định theo màn hình ===== */
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));  /* laptop/desktop: 4 cột */
+    gap: 20px;
+    align-items: start;          /* thẻ không bị kéo cao bằng nhau */
+}
+
+@media (max-width: 1100px) {
+    .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+@media (max-width: 800px) {
+    .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+/* điện thoại vẫn 2 cột, chỉ thu nhỏ chữ và khoảng cách */
+
+/* ===== THẺ SẢN PHẨM ===== */
+.product-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;                /* quan trọng: không cho thẻ phình theo nội dung */
+    max-width: 100%;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    background: #fff;
+    border: 1px solid #f0e2e2;
+    border-radius: 16px;
+    overflow: hidden;
+    font: inherit;
+}
+
+.product-image-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;         /* mọi ảnh cùng một khung */
+    overflow: hidden;
+    background: #f5eeee;
+}
+.product-image-wrap img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;           /* ảnh to nhỏ thế nào cũng vừa khung */
+}
+
+.product-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px 14px;
+}
+
+.product-name {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;       /* tên dài tối đa 2 dòng */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: calc(1.35em * 2);
+}
+
+.product-prices { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.product-prices strong { font-size: 1.05rem; }
+.product-prices del { font-size: .85rem; opacity: .6; }
+
+.product-meta-row { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; }
+.product-location span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== Ô SỐ LƯỢNG + NÚT THÊM ===== */
+.product-quick-add { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.qty-box { display: flex; align-items: center; border: 1px solid #e6d5d5; border-radius: 8px; overflow: hidden; flex-shrink: 0; }
+.qty-box button { width: 28px; height: 32px; border: 0; background: #faf3f3; cursor: pointer; }
+.qty-box input { width: 36px; height: 32px; border: 0; text-align: center; outline: none; font: inherit; }
+.quick-add-btn { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 8px; background: #a8707a; color: #fff; cursor: pointer; }
+.quick-add-btn:disabled { opacity: .6; }
+
+/* ===== ĐIỆN THOẠI ===== */
+@media (max-width: 600px) {
+    .product-card { border-radius: 12px; }
+    .product-info { padding: 8px 10px 10px; gap: 4px; }
+    .product-name { font-size: .85rem; min-height: calc(1.35em * 2); }
+    .product-prices strong { font-size: .95rem; }
+    .product-prices del, .product-sale-percent { font-size: .75rem; }
+    .product-meta-row { font-size: .75rem; flex-wrap: wrap; }
+    .product-discount { font-size: .7rem; padding: 2px 6px; }
+
+    .product-quick-add { flex-direction: column; align-items: stretch; gap: 6px; }
+    .qty-box { justify-content: space-between; }
+    .qty-box input { flex: 1; min-width: 0; }
+    .quick-add-btn { width: 100%; }
+}
