@@ -1,4 +1,5 @@
-import { get, put } from './apiClient.js'
+
+import { get, put, post } from './apiClient.js'
 
 const BASE_URL = '/api/users'
 
@@ -12,6 +13,32 @@ export function updateMyProfile(data) {
         phone: data.phone,
         avatar_url: data.avatar_url || null,
     })
+}
+
+export function uploadAvatar(file) {
+    if (!(file instanceof File)) {
+        throw new Error('Vui lòng chọn ảnh hợp lệ')
+    }
+
+    const allowedTypes = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/gif',
+    ]
+
+    if (!allowedTypes.includes(file.type)) {
+        throw new Error('Chỉ hỗ trợ ảnh JPG, PNG, WEBP hoặc GIF')
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        throw new Error('Ảnh không được vượt quá 5MB')
+    }
+
+    const formData = new FormData()
+    formData.append('file', file)
+
+    return post('/api/upload/image?folder=avatars', formData)
 }
 
 export function changePassword(data) {
