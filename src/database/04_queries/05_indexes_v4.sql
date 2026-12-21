@@ -26,6 +26,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_user_delivered
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
 
 -- Tối ưu job xét tụt hạng hàng năm (lọc user không mua hàng quá 1 năm)
+DROP INDEX IF EXISTS idx_users_tier_downgrade;
 CREATE INDEX IF NOT EXISTS idx_users_tier_downgrade
     ON users(last_delivered_order_at, last_tier_reviewed_at)
     WHERE role = 'user';
@@ -49,3 +50,12 @@ CREATE INDEX IF NOT EXISTS idx_interactions_product_type
 -- Tối ưu lọc hành vi theo loại và thời gian
 CREATE INDEX IF NOT EXISTS idx_interactions_type_created
     ON user_product_interactions(interaction_type, created_at DESC);
+
+-- Tối ưu truy vấn Hybrid Recommendation theo tổ hợp (user, product, type, time)
+CREATE INDEX IF NOT EXISTS idx_interactions_user_product_type_created
+    ON user_product_interactions(user_id, product_id, interaction_type, created_at DESC);
+    
+-- Tối ưu truy vấn tương tác gắn với đơn hàng
+CREATE INDEX IF NOT EXISTS idx_interactions_order_id
+    ON user_product_interactions(order_id)
+    WHERE order_id IS NOT NULL;
