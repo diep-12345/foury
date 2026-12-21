@@ -501,5 +501,32 @@ SET
     used_at = EXCLUDED.used_at,
     order_id = EXCLUDED.order_id;
 
+
+-- Cơ chế Yêu thích và Theo dõi tương tác đề xuất sản phẩm
+-- 1. Lưu danh sách sản phẩm user đang yêu thích
+CREATE TABLE IF NOT EXISTS product_favorites (
+    favorite_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    product_id INT NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_product_favorites_user_product UNIQUE (user_id, product_id)
+);
+
+-- 2. Lưu toàn bộ lịch sử hành vi để phân tích sở thích, đề xuất SP
+CREATE TABLE IF NOT EXISTS user_product_interactions (
+    interaction_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    product_id INT NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    interaction_type VARCHAR(30) NOT NULL CHECK ( interaction_type IN ('view',
+                                                                        'favorite',
+                                                                        'unfavorite',
+                                                                        'add_to_cart',
+                                                                        'remove_from_cart',
+                                                                        'purchase'
+                                                                    )
+    ),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 COMMIT;
 
