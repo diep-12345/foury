@@ -13,7 +13,6 @@ class UserAddress(Base):
     receiver_name: Mapped[str] = mapped_column(String(100), nullable=False)
     receiver_phone: Mapped[str] = mapped_column(String(20), nullable=False)
     province: Mapped[str] = mapped_column(String(100), nullable=False)
-    district: Mapped[str] = mapped_column(String(100), nullable=False)
     ward: Mapped[str] = mapped_column(String(100), nullable=False)
     street_address: Mapped[str] = mapped_column(Text, nullable=False)
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

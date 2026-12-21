@@ -1,6 +1,6 @@
 
 from sqlalchemy import select, func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.order import Order
 from app.models.order_item import OrderItem
@@ -26,7 +26,10 @@ def get_variants(
 ):
     statement = (
         select(ProductVariant)
-        .options(joinedload(ProductVariant.product))
+        .options(
+            joinedload(ProductVariant.product)
+            .selectinload(Product.images)
+        )
         .where(ProductVariant.variant_id.in_(variant_ids))
         .order_by(ProductVariant.variant_id)
     )
@@ -66,12 +69,17 @@ def create_status_history(
     return history
 
 
-def get_order_by_id(db: Session, order_id: int, lock: bool = False):
+def get_order_by_id(
+    db: Session,
+    order_id: int,
+    lock: bool = False
+):
     statement = (
         select(Order)
         .options(
-            joinedload(Order.items),
-            joinedload(Order.status_history)
+            selectinload(Order.items),
+            selectinload(Order.status_history),
+            joinedload(Order.voucher)
         )
         .where(Order.order_id == order_id)
     )
@@ -89,7 +97,14 @@ def get_orders_by_user(
     page: int,
     limit: int
 ):
-    statement = select(Order).where(Order.user_id == user_id)
+    statement = (
+        select(Order)
+        .options(
+            selectinload(Order.items),
+            joinedload(Order.voucher)
+        )
+        .where(Order.user_id == user_id)
+    )
 
     count_statement = select(func.count(Order.order_id)).where(
         Order.user_id == user_id
@@ -97,13 +112,18 @@ def get_orders_by_user(
 
     if status:
         statement = statement.where(Order.status == status)
-        count_statement = count_statement.where(Order.status == status)
+        count_statement = count_statement.where(
+            Order.status == status
+        )
 
     total = db.scalar(count_statement) or 0
 
     orders = db.scalars(
         statement
-        .order_by(Order.created_at.desc(), Order.order_id.desc())
+        .order_by(
+            Order.created_at.desc(),
+            Order.order_id.desc()
+        )
         .offset((page - 1) * limit)
         .limit(limit)
     ).all()

@@ -5,7 +5,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.core.security import get_current_user
 from app.schemas.user import UserResponse, UserUpdate, PasswordChange
-
+from app.schemas.membership import (
+    MembershipTierResponse,
+    MembershipOverviewResponse
+)
+from app.schemas.user_voucher import UserVoucherResponse
+from app.services import membership_service, voucher_service
 from app.services.user_service import (
     get_user_information,
     update_user_information,
@@ -53,4 +58,45 @@ def change_password(
         db,
         current_user.user_id,
         data
+    )
+
+
+# 4. Xem danh sách hạng thành viên
+@router.get(
+    "/membership/tiers",
+    response_model=list[MembershipTierResponse]
+)
+def get_membership_tiers_api(
+    db: Session = Depends(get_db)
+):
+    return membership_service.get_membership_tiers(db)
+
+
+# 5. Xem hạng và tiến độ của bản thân
+@router.get(
+    "/me/membership",
+    response_model=MembershipOverviewResponse
+)
+def get_my_membership_api(
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    return membership_service.get_membership_overview(
+        db,
+        current_user.user_id
+    )
+
+
+# 6. Xem voucher của bản thân
+@router.get(
+    "/me/vouchers",
+    response_model=list[UserVoucherResponse]
+)
+def get_my_vouchers_api(
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    return voucher_service.get_user_vouchers(
+        db,
+        current_user.user_id
     )

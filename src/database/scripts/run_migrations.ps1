@@ -50,15 +50,22 @@ if ($psqlCommand) {
     $psql = $psqlCommand.Source
 }
 else {
-    $postgresRoot = "C:\Program Files\PostgreSQL"
+    $regPaths = @(
+        "HKLM:\SOFTWARE\PostgreSQL\Installations\*",
+        "HKLM:\SOFTWARE\WOW6432Node\PostgreSQL\Installations\*"
+    )
 
-    if (Test-Path $postgresRoot) {
-        $psql = Get-ChildItem $postgresRoot `
-            -Filter psql.exe `
-            -Recurse `
-            -File `
-            -ErrorAction SilentlyContinue |
-            Select-Object -First 1 -ExpandProperty FullName
+    foreach ($regPath in $regPaths) {
+        $baseDir = Get-ItemProperty -Path $regPath -Name "Base Directory" -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty "Base Directory" -First 1
+
+        if ($baseDir) {
+            $candidate = Join-Path $baseDir "bin\psql.exe"
+            if (Test-Path $candidate) {
+                $psql = $candidate
+                break
+            }
+        }
     }
 }
 
@@ -83,6 +90,7 @@ $sqlFiles = @(
     "04_queries/05_indexes_v1.sql",
     "04_queries/05_indexes_v2.sql",
     "04_queries/05_indexes_v3.sql",
+    "04_queries/05_indexes_v4.sql",
     "04_queries/01_views.sql"
 )
 

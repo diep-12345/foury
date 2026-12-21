@@ -1,9 +1,3 @@
-from io import BytesIO
-from pathlib import Path
-from uuid import uuid4
-
-from fastapi import HTTPException, UploadFile
-from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
 from app.models.review import Review
@@ -17,15 +11,6 @@ from app.schemas.review import (
 
 MAX_IMAGES = 5
 MAX_FILE_SIZE = 5 * 1024 * 1024
-
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "reviews"
-
-ALLOWED_FORMATS = {
-    "JPEG": ".jpg",
-    "PNG": ".png",
-    "WEBP": ".webp"
-}
-
 
 def _build_review_response(review: Review):
     return ReviewResponse(
@@ -197,7 +182,7 @@ def upload_review_images(
     db: Session,
     review_id: int,
     current_user,
-    files: list[UploadFile]
+    image_urls: list[str]
 ):
     review = review_repository.get_review_by_id(
         db, review_id
@@ -209,90 +194,43 @@ def upload_review_images(
             detail="Đánh giá không tồn tại"
         )
 
-    if review.user_id != current_user.user_id and current_user.role != "admin":
+    if (
+        review.user_id != current_user.user_id
+        and current_user.role != "admin"
+    ):
         raise HTTPException(
             status_code=403,
-            detail="Bạn không có quyền tải ảnh cho đánh giá này"
+            detail="Bạn không có quyền thêm ảnh cho đánh giá này"
         )
 
-    if not files:
+    if not image_urls:
         raise HTTPException(
             status_code=422,
-            detail="Vui lòng chọn ít nhất một ảnh"
+            detail="Vui lòng cung cấp ít nhất một ảnh"
         )
 
-    if len(review.images) + len(files) > MAX_IMAGES:
+    if len(review.images) + len(image_urls) > MAX_IMAGES:
         raise HTTPException(
             status_code=413,
             detail=f"Mỗi đánh giá chỉ được có tối đa {MAX_IMAGES} ảnh"
         )
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-    saved_paths = []
-    image_urls = []
-
-    try:
-        for file in files:
-            content = file.file.read(MAX_FILE_SIZE + 1)
-
-            if not content:
-                raise HTTPException(
-                    status_code=422,
-                    detail="File ảnh không được để trống"
-                )
-
-            if len(content) > MAX_FILE_SIZE:
-                raise HTTPException(
-                    status_code=413,
-                    detail="Mỗi ảnh không được vượt quá 5MB"
-                )
-
-            try:
-                image = Image.open(BytesIO(content))
-                image.verify()
-
-                image = Image.open(BytesIO(content))
-                image_format = image.format
-                image = ImageOps.exif_transpose(image)
-
-            except (UnidentifiedImageError, OSError):
-                raise HTTPException(
-                    status_code=422,
-                    detail="File tải lên không phải ảnh hợp lệ"
-                )
-
-            if image_format not in ALLOWED_FORMATS:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Chỉ chấp nhận ảnh JPEG, PNG hoặc WEBP"
-                )
-
-            extension = ALLOWED_FORMATS[image_format]
-            filename = f"{uuid4().hex}{extension}"
-            file_path = UPLOAD_DIR / filename
-
-            if image_format == "JPEG":
-                image = image.convert("RGB")
-
-            image.save(file_path, format=image_format)
-
-            saved_paths.append(file_path)
-            image_urls.append(f"/uploads/reviews/{filename}")
-
-    except Exception:
-        for path in saved_paths:
-            path.unlink(missing_ok=True)
-        raise
+    if any(
+        not url.startswith("/uploads/reviews/")
+        for url in image_urls
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="URL ảnh không hợp lệ"
+        )
 
     review = review_repository.add_review_images(
-        db,
-        review_id,
-        image_urls
+        db=db,
+        review_id=review_id,
+        image_urls=image_urls
     )
 
     return _build_review_response(review)
-
 
 def delete_my_review(
     db: Session,

@@ -23,7 +23,8 @@ from app.repositories.user_repository import (
     create_user
 )
 from app.repositories.token_repository import revoke_token
-
+from app.models.membership_tier import MembershipTier
+from app.repositories import voucher_repository as voucher_repo
 from app.repositories.email_verification_repository import (
     create_verification_token,
     get_valid_verification_token,
@@ -46,23 +47,34 @@ def hash_verification_token(token: str):
 
 
 async def create_and_send_verification_email(db: Session, user):
-    # Vô hiệu hóa các link xác thực cũ
-    invalidate_user_verification_tokens(db, user.user_id)
+    try:
+        # Vô hiệu hóa các link xác thực cũ
+        invalidate_user_verification_tokens(db, user.user_id)
 
-    # Tạo token mới
-    raw_token = secrets.token_urlsafe(32)
-    token_hash = hash_verification_token(raw_token)
+        # Tạo token mới
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hash_verification_token(raw_token)
 
-    expires_at = datetime.now(timezone.utc) + timedelta(
-        minutes=VERIFICATION_EXPIRE_MINUTES
-    )
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            minutes=VERIFICATION_EXPIRE_MINUTES
+        )
 
-    create_verification_token(
-        db=db,
-        user_id=user.user_id,
-        token_hash=token_hash,
-        expires_at=expires_at
-    )
+        create_verification_token(
+            db=db,
+            user_id=user.user_id,
+            token_hash=token_hash,
+            expires_at=expires_at
+        )
+
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        logger.exception("Lỗi tạo token xác thực email")
+        raise HTTPException(
+            500,
+            "Không thể tạo link xác thực email."
+        )
 
     frontend_url = os.getenv("FRONTEND_VERIFY_URL")
 
@@ -86,38 +98,60 @@ async def create_and_send_verification_email(db: Session, user):
 
 
 async def register_user(db: Session, data):
-    # Kiểm tra email đã tồn tại
+    # 1. Kiểm tra email đã tồn tại
     existing_user = get_user_by_email(db, data.email)
 
     if existing_user:
-        # Tài khoản đã xác thực thì không cho đăng ký lại
         if existing_user.is_email_verified:
-            raise HTTPException(
-                400,
-                "Email đã được sử dụng"
-            )
+            raise HTTPException(400, "Email đã được sử dụng")
 
-        # Tài khoản chưa xác thực: gửi lại email, không tạo tài khoản mới
         await create_and_send_verification_email(db, existing_user)
         return existing_user
 
-    # Kiểm tra số điện thoại
+    # 2. Kiểm tra số điện thoại
     if get_user_by_phone(db, data.phone):
+        raise HTTPException(400, "Số điện thoại đã được sử dụng")
+
+    # 3. Tìm hạng Bronze mặc định
+    bronze_tier = (
+        db.query(MembershipTier)
+        .filter(MembershipTier.code == "bronze")
+        .first()
+    )
+
+    if not bronze_tier:
         raise HTTPException(
-            400,
-            "Số điện thoại đã được sử dụng"
+            500,
+            "Chưa cấu hình hạng thành viên Bronze."
         )
 
-    hashed_password = password_hash.hash(data.password)
-
+    # 4. Tạo user và cấp voucher trong cùng transaction
     try:
+        hashed_password = password_hash.hash(data.password)
+
         user = create_user(
             db=db,
             email=data.email,
             phone=data.phone,
             password_hash=hashed_password,
-            full_name=data.full_name
+            full_name=data.full_name,
+            tier_id=bronze_tier.tier_id
         )
+
+        vouchers = voucher_repo.get_eligible_vouchers_for_tier(
+            db,
+            bronze_tier.tier_id
+        )
+
+        voucher_repo.assign_vouchers_to_user(
+            db,
+            user.user_id,
+            vouchers
+        )
+
+        db.commit()
+        db.refresh(user)
+
     except IntegrityError:
         db.rollback()
         raise HTTPException(
@@ -125,8 +159,15 @@ async def register_user(db: Session, data):
             "Email hoặc số điện thoại đã tồn tại"
         )
 
-    # Nếu gửi email lỗi, tài khoản vẫn ở trạng thái chưa xác thực.
-    # Người dùng có thể đăng ký lại bằng email đó để gửi lại link.
+    except Exception:
+        db.rollback()
+        logger.exception("Lỗi tạo tài khoản và cấp voucher")
+        raise HTTPException(
+            500,
+            "Không thể tạo tài khoản lúc này."
+        )
+
+    # 5. Gửi email xác thực
     await create_and_send_verification_email(db, user)
 
     return user

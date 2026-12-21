@@ -1,13 +1,12 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getProductDetail } from '../../services/productService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
-import { useCart } from '../../contexts/CartContext.jsx'
-import { useFavorites } from '../../contexts/FavoritesContext.jsx'
+import { useCart } from '../../hooks/useCart.js'
+import { useFavorites } from '../../hooks/useFavorites.js'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import ReviewList from '../../components/shop/ReviewList.jsx'
 import SizeRecommender from '../../components/shop/SizeRecommender.jsx'
-import { addCartItem } from '../../services/cartService.js'
 
 function extractProduct(response) {
     return (
@@ -27,6 +26,9 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
     const [quantity, setQuantity] = useState(1)
     const [notice, setNotice] = useState('')
     const [activeImage, setActiveImage] = useState(0)
+
+    const addCartButtonRef = useRef(null)
+    const productImageRef = useRef(null)
 
     const { addItem } = useCart()
     const { isFavorite, toggleFavorite } = useFavorites()
@@ -102,6 +104,11 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
             item.size === selectedSize
     )
 
+    const primaryImage =
+        imageList[activeImage]?.image_url ||
+        imageList[0]?.image_url ||
+        product?.image_url
+
     function chooseColor(color) {
         setSelectedColor(color)
 
@@ -118,18 +125,49 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
             return
         }
 
+        if (quantity === '' || !Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+            setQuantity(1)
+            setNotice('Số lượng phải là số nguyên lớn hơn 0.')
+            return
+        }
+
+        const requestedQuantity = Number(quantity)
+
         if (variant.stock_quantity <= 0) {
             setNotice('Sản phẩm hiện đã hết hàng.')
             return
         }
 
-        if (variant.stock_quantity < quantity) {
-            setNotice('Số lượng vượt quá tồn kho.')
+        if (variant.stock_quantity < requestedQuantity) {
+            setQuantity(variant.stock_quantity)
+            setNotice(`Số lượng vượt quá tồn kho. Đã điều chỉnh về ${variant.stock_quantity} sản phẩm.`)
             return
         }
 
         try {
-            await addItem(product, variant, quantity)
+            await addItem(product, variant, requestedQuantity)
+
+            const buttonRect = addCartButtonRef.current?.getBoundingClientRect()
+            const imageRect = productImageRef.current?.getBoundingClientRect()
+            const imageUrl = primaryImage
+                ? resolveMediaUrl(primaryImage)
+                : ''
+
+            if (buttonRect && imageUrl) {
+                window.dispatchEvent(
+                    new CustomEvent('foury:add-to-cart-animation', {
+                        detail: {
+                            image: imageUrl,
+                            startX: imageRect?.left + (imageRect?.width || 0) / 2 || buttonRect.left + buttonRect.width / 2,
+                            startY: imageRect?.top + (imageRect?.height || 0) / 2 || buttonRect.top + buttonRect.height / 2,
+                            sourceRect: imageRect
+                                ? { left: imageRect.left, top: imageRect.top, width: imageRect.width, height: imageRect.height }
+                                : null,
+                        },
+                    })
+                )
+            }
+
             setNotice('Đã thêm sản phẩm vào giỏ hàng.')
         } catch (err) {
             setNotice(err.message || 'Không thể thêm sản phẩm vào giỏ hàng.')
@@ -150,17 +188,13 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 <p className="form-error">
                     {error || 'Không tìm thấy sản phẩm.'}
                 </p>
+
                 <button className="secondary-button" onClick={onBack}>
                     Quay lại cửa hàng
                 </button>
             </main>
         )
     }
-
-    const primaryImage =
-        imageList[activeImage]?.image_url ||
-        imageList[0]?.image_url ||
-        product.image_url
 
     const basePrice = product.base_price
     const salePrice = product.sale_price
@@ -176,7 +210,11 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 <div className="detail-gallery">
                     <div className="detail-main-image">
                         {primaryImage ? (
-                            <img src={resolveMediaUrl(primaryImage)} alt={product.name} />
+                            <img
+                                ref={productImageRef}
+                                src={resolveMediaUrl(primaryImage)}
+                                alt={product.name}
+                            />
                         ) : (
                             <div className="image-placeholder">
                                 <i className="fa-solid fa-shirt" />
@@ -203,11 +241,12 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 </div>
 
                 <section className="detail-info">
-                    <p className="section-eyebrow">SOLÉA COLLECTION</p>
+                    <p className="section-eyebrow">FOURY COLLECTION</p>
                     <h1>{product.name}</h1>
 
                     <div className="detail-price">
                         {formatPrice(displayPrice)}
+
                         {salePrice != null &&
                             basePrice != null &&
                             Number(salePrice) < Number(basePrice) && (
@@ -217,10 +256,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
 
                     <p className="detail-description">
                         {product.description ||
-                            'Một thiết kế tinh tế từ Soléa, dễ dàng kết hợp trong nhiều hoàn cảnh.'}
-                    </p>
-                    <p className="detail-material">
-                        Chất liệu: {product.material || 'Backend/Database chưa cung cấp thuộc tính chất liệu.'}
+                            'Một thiết kế tinh tế từ Foury, dễ dàng kết hợp trong nhiều hoàn cảnh.'}
                     </p>
 
                     {colors.length > 0 && (
@@ -294,25 +330,77 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                     <div className="detail-buy-row">
                         <div className="quantity-control">
                             <button
-                                onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                                type="button"
+                                onClick={() =>
+                                    setQuantity((value) => Math.max(1, value - 1))
+                                }
+                                disabled={quantity <= 1}
                             >
                                 −
                             </button>
 
-                            <span>{quantity}</span>
+                            <input
+                                type="number"
+                                min="1"
+                                max={variant?.stock_quantity || undefined}
+                                value={quantity}
+                                aria-label="Số lượng sản phẩm"
+                                onChange={(event) => {
+                                    const rawValue = event.target.value
+
+                                    if (rawValue === '') {
+                                        setQuantity('')
+                                        setNotice('')
+                                        return
+                                    }
+
+                                    const nextValue = Number(rawValue)
+                                    if (!Number.isInteger(nextValue) || nextValue < 1) {
+                                        setQuantity(1)
+                                        setNotice('Số lượng phải là số nguyên lớn hơn 0.')
+                                        return
+                                    }
+
+                                    const stock = Number(variant?.stock_quantity || 0)
+                                    if (stock > 0 && nextValue > stock) {
+                                        setQuantity(nextValue)
+                                        setNotice(`Số lượng vượt quá tồn kho. Chỉ còn ${stock} sản phẩm.`)
+                                        return
+                                    }
+
+                                    setQuantity(nextValue)
+                                    setNotice('')
+                                }}
+                                onBlur={() => {
+                                    if (quantity === '' || Number(quantity) < 1) {
+                                        setQuantity(1)
+                                        setNotice('')
+                                        return
+                                    }
+
+                                    const stock = Number(variant?.stock_quantity || 0)
+                                    if (stock > 0 && Number(quantity) > stock) {
+                                        setQuantity(stock)
+                                        setNotice(`Đã điều chỉnh số lượng về tồn kho còn lại: ${stock}.`)
+                                    }
+                                }}
+                            />
 
                             <button
+                                type="button"
                                 onClick={() =>
                                     setQuantity((value) =>
                                         Math.min(variant?.stock_quantity || 99, value + 1)
                                     )
                                 }
+                                disabled={!variant || Number(quantity) >= variant.stock_quantity}
                             >
                                 +
                             </button>
                         </div>
 
                         <button
+                            ref={addCartButtonRef}
                             className="primary-button add-cart-button"
                             disabled={
                                 variants.length > 0 &&
@@ -330,14 +418,23 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                             onClick={() => toggleFavorite(product)}
                             aria-pressed={isFavorite(product.product_id)}
                         >
-                            <i className={isFavorite(product.product_id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'} />
-                            {isFavorite(product.product_id) ? ' Đã yêu thích' : ' Yêu thích'}
+                            <i
+                                className={
+                                    isFavorite(product.product_id)
+                                        ? 'fa-solid fa-heart'
+                                        : 'fa-regular fa-heart'
+                                }
+                            />
+                            {isFavorite(product.product_id)
+                                ? ' Đã yêu thích'
+                                : ' Yêu thích'}
                         </button>
                     </div>
 
                     {notice && (
                         <p className="form-success">
                             {notice}
+
                             {notice.includes('Đã thêm') && (
                                 <button className="text-button" onClick={onOpenCart}>
                                     Xem giỏ hàng
@@ -351,7 +448,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                             <i className="fa-solid fa-box" /> Đóng gói cẩn thận
                         </p>
                         <p>
-                            <i className="fa-solid fa-heart" /> Chọn lựa cùng Soléa
+                            <i className="fa-solid fa-heart" /> Chọn lựa cùng Foury
                         </p>
                     </div>
                 </section>

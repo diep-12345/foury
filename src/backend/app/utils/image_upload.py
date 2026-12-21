@@ -1,0 +1,141 @@
+import re
+from pathlib import Path
+from uuid import uuid4
+from io import BytesIO
+
+from fastapi import UploadFile, HTTPException
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+
+UPLOAD_ROOT = Path(__file__).resolve().parents[2] / "uploads"
+
+MAX_FILE_SIZE = 5 * 1024 * 1024
+
+ALLOWED_FORMATS = {
+    "JPEG": ".jpg",
+    "PNG": ".png",
+}
+
+ALLOWED_FOLDERS = {
+    "avatars",
+    "products",
+    "reviews",
+    "blogs",
+    "returns",
+}
+
+
+IMAGE_URL_PATTERN = re.compile(
+    r"^/uploads/(?P<folder>[a-z]+)/[0-9a-f]{32}\.(jpg|png)$"
+)
+
+
+def is_valid_image_url(image_url: str | None, folder: str) -> bool:
+    """URL ảnh hợp lệ chỉ khi đúng dạng /uploads/<folder>/<uuid>.jpg|png."""
+    if not image_url:
+        return False
+
+    match = IMAGE_URL_PATTERN.match(image_url)
+
+    return bool(match) and match.group("folder") == folder
+
+
+def save_image(file: UploadFile, folder: str) -> str:
+    if folder not in ALLOWED_FOLDERS:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid upload folder"
+        )
+
+    try:
+        file.file.seek(0)
+        content = file.file.read(MAX_FILE_SIZE + 1)
+
+        if not content:
+            raise HTTPException(
+                status_code=422,
+                detail="Image file is empty"
+            )
+
+        if len(content) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="Image size must not exceed 5MB"
+            )
+
+        try:
+            image = Image.open(BytesIO(content))
+            image_format = image.format
+
+            if image_format not in ALLOWED_FORMATS:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Only JPEG and PNG images are allowed"
+                )
+
+            image.verify()
+
+            image = Image.open(BytesIO(content))
+            image = ImageOps.exif_transpose(image)
+
+        except (
+            UnidentifiedImageError,
+            OSError,
+            Image.DecompressionBombError
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Invalid image file"
+            )
+
+        if image_format == "JPEG" and image.mode not in ("RGB", "L"):
+            image = image.convert("RGB")
+
+        filename = f"{uuid4().hex}{ALLOWED_FORMATS[image_format]}"
+
+        save_dir = UPLOAD_ROOT / folder
+        save_dir.mkdir(parents=True, exist_ok=True)
+
+        save_path = save_dir / filename
+
+        image.save(
+            save_path,
+            format=image_format,
+            optimize=True
+        )
+
+        return f"/uploads/{folder}/{filename}"
+
+    except HTTPException:
+        raise
+
+    except OSError:
+        raise HTTPException(
+            status_code=422,
+            detail="Cannot process image file"
+        )
+
+
+def delete_image(image_url: str | None) -> None:
+    if not image_url:
+        return
+
+    # Chỉ xóa file có URL đúng chuẩn do hệ thống tạo ra
+    match = IMAGE_URL_PATTERN.match(image_url)
+
+    if not match or match.group("folder") not in ALLOWED_FOLDERS:
+        return
+
+    filename = Path(image_url).name
+    folder = Path(image_url).parent.name
+
+    if folder not in ALLOWED_FOLDERS or not filename:
+        return
+
+    image_path = UPLOAD_ROOT / folder / filename
+
+    try:
+        if image_path.is_file():
+            image_path.unlink()
+    except OSError:
+        pass

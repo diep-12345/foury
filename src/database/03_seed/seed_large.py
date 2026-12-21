@@ -17,6 +17,7 @@ from generators.seed_vouchers import gen_vouchers
 from generators.seed_carts_orders import gen_carts_orders
 from generators.seed_blogs_chat import gen_blogs_chat
 from generators.seed_reviews_returns import gen_reviews_returns
+from generators.seed_interactions import gen_favorites_interactions
 
 SEED_DIR = Path(__file__).resolve().parent
 TRUNCATE_SQL_PATH = SEED_DIR / "truncate_all.sql"
@@ -36,7 +37,7 @@ def run_large_seed():
                 print("Đã xóa sạch dữ liệu cũ và reset sequence ID về 1.")
 
             # 2. Sinh dữ liệu quy mô lớn
-            user_ids = gen_users(
+            users_info  = gen_users(
                 cur,
                 num_users=10_000,
                 addresses_per_user=2,
@@ -45,20 +46,20 @@ def run_large_seed():
 
             variants = gen_products(
                 cur,
-                target_products=10_000,
-                max_crawl_products=200,
-                max_pages=4,
+                target_products=1500,
+                max_crawl_products=15000,
+                max_pages=8,
                 days_back=730,
             )
             
-            voucher_ids = gen_vouchers(cur, num_vouchers=10_000)
+            voucher_ids = gen_vouchers(cur, num_vouchers=24)
             
-            carts_orders_info = gen_carts_orders(cur, num_orders=10_000)
+            carts_orders_info = gen_carts_orders(cur, num_orders=50_000)
             
             blogs_and_chat_info = gen_blogs_chat(
                 cur,
-                user_ids=user_ids["user_ids"],
-                admin_ids=user_ids["admin_ids"],
+                user_ids=users_info["user_ids"],
+                admin_ids=users_info["admin_ids"],
                 num_blogs=2_000,
                 num_chat_sessions=5_000,
             )
@@ -67,6 +68,14 @@ def run_large_seed():
                 cur,
                 delivered_items=carts_orders_info["delivered_items"],
                 returnable_orders=carts_orders_info["returnable_orders"]
+            )
+            
+            gen_favorites_interactions(
+                cur,
+                user_ids=users_info["user_ids"],
+                num_views=120_000,
+                num_favorites=25_000,
+                days_back=730,
             )
 
         conn.commit()

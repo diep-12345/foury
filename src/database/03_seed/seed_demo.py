@@ -14,6 +14,7 @@ from generators.seed_vouchers import gen_vouchers
 from generators.seed_carts_orders import gen_carts_orders
 from generators.seed_blogs_chat import gen_blogs_chat
 from generators.seed_reviews_returns import gen_reviews_returns
+from generators.seed_interactions import gen_favorites_interactions
 
 SEED_DIR = Path(__file__).resolve().parent
 TRUNCATE_SQL_PATH = SEED_DIR / "truncate_all.sql"
@@ -33,14 +34,14 @@ def run_demo_seed():
                 cur.execute(truncate_sql)
                 print("Đã xóa sạch dữ liệu cũ và reset sequence ID về 1.")
 
-            # 2. Sinh dữ liệu quy mô nhỏ 
+            # 2. Sinh dữ liệu quy mô nhỏ (users phủ 730 ngày để có thể test chu kỳ 1 năm)
             users_info = gen_users(
                 cur,
-                num_users=20,
+                num_users=30,
                 num_admins=2,
                 addresses_per_user=2,
-                num_admin_logs=15,
-                days_back=30,
+                num_admin_logs=20,
+                days_back=730,
             )
 
             variants = gen_products(
@@ -51,9 +52,9 @@ def run_demo_seed():
                 days_back=30,
             )
             
-            voucher_ids = gen_vouchers(cur, num_vouchers=30)
+            voucher_ids = gen_vouchers(cur, num_vouchers=24)
             
-            carts_orders_info = gen_carts_orders(cur, num_orders=30)
+            carts_orders_info = gen_carts_orders(cur, num_orders=150)
             
             blogs_and_chat_info = gen_blogs_chat(
                 cur,
@@ -67,6 +68,14 @@ def run_demo_seed():
                 cur,
                 delivered_items=carts_orders_info["delivered_items"],
                 returnable_orders=carts_orders_info["returnable_orders"]
+            )
+            
+            gen_favorites_interactions(
+                cur,
+                user_ids=users_info["user_ids"],
+                num_views=300,
+                num_favorites=80,
+                days_back=365,
             )
 
         conn.commit()

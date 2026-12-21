@@ -1,5 +1,6 @@
+// khai báo cấu hình chung cho việc gọi API từ Frontend React
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
-const TOKEN_KEY = 'solea-token'
+const TOKEN_KEY = 'foury-token'
 
 export function setAuthToken(token) {
     if (token) {
@@ -93,7 +94,7 @@ export async function apiRequest(endpoint, options = {}) {
 
         // Token hết hạn/bị thu hồi: báo cho AuthContext đăng xuất
         if (response.status === 401 && token) {
-            window.dispatchEvent(new CustomEvent('solea:unauthorized'))
+            window.dispatchEvent(new CustomEvent('foury:unauthorized'))
         }
 
         throw error
@@ -136,7 +137,7 @@ export function patch(endpoint, body, options = {}) {
     return apiRequest(endpoint, {
         ...options,
         method: 'PATCH',
-        body: JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
 }
 
@@ -150,7 +151,7 @@ export function remove(endpoint, options = {}) {
 export function upload(endpoint, formData, options = {}) {
     return apiRequest(endpoint, {
         ...options,
-        method: 'POST',
+        method: options.method || 'POST',
         body: formData,
     })
 }

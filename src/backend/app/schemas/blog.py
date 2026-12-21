@@ -1,7 +1,18 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+class BlogCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1)
+    thumbnail_url: str | None = None
+
+
+class BlogUpdate(BaseModel):
+    title: str | None = Field(default=None, max_length=255)
+    content: str | None = None
+    thumbnail_url: str | None = None
 
 
 class BlogAuthorResponse(BaseModel):
@@ -24,6 +35,7 @@ class BlogResponse(BaseModel):
 class BlogListResponse(BaseModel):
     items: list[BlogResponse]
     total: int
+
 
 
 class BlogCommentCreate(BaseModel):
@@ -53,3 +65,8 @@ class BlogCommentListResponse(BaseModel):
 class BlogLikeResponse(BaseModel):
     liked: bool
     like_count: int
+
+class BlogStatsResponse(BaseModel):
+    blog_id: int
+    like_count: int
+    comment_count: int
