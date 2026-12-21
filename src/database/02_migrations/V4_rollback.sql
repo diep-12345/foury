@@ -49,5 +49,9 @@ ALTER TABLE users
 -- 4. Xóa bảng hạng thành viên
 DROP TABLE IF EXISTS membership_tiers;
 
+-- 5. Xóa bảng yêu thích và lịch sử tương tác sản phẩm
+DROP TABLE IF EXISTS user_product_interactions;
+DROP TABLE IF EXISTS product_favorites;
+
 COMMIT;
 
