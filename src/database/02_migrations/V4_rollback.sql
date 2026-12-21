@@ -53,5 +53,8 @@ DROP TABLE IF EXISTS membership_tiers;
 DROP TABLE IF EXISTS user_product_interactions;
 DROP TABLE IF EXISTS product_favorites;
 
+-- 6. Xóa cột image_url trong bảng order_items
+ALTER TABLE order_items
+    DROP COLUMN IF EXISTS image_url;
 COMMIT;
 
