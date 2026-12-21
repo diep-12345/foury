@@ -1,3 +1,4 @@
+from decimal import Decimal
 
 from datetime import datetime
 
@@ -67,7 +68,7 @@ class MembershipTier(Base):
     )
 
     # Điều kiện đạt hạng
-    min_spent: Mapped[float] = mapped_column(
+    min_spent: Mapped[Decimal] = mapped_column(
         Numeric(14, 0),
         nullable=False,
         server_default=text("0")

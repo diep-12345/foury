@@ -1,4 +1,4 @@
-
+import re
 from pathlib import Path
 from uuid import uuid4
 from io import BytesIO
@@ -23,6 +23,21 @@ ALLOWED_FOLDERS = {
     "blogs",
     "returns",
 }
+
+
+IMAGE_URL_PATTERN = re.compile(
+    r"^/uploads/(?P<folder>[a-z]+)/[0-9a-f]{32}\.(jpg|png)$"
+)
+
+
+def is_valid_image_url(image_url: str | None, folder: str) -> bool:
+    """URL ảnh hợp lệ chỉ khi đúng dạng /uploads/<folder>/<uuid>.jpg|png."""
+    if not image_url:
+        return False
+
+    match = IMAGE_URL_PATTERN.match(image_url)
+
+    return bool(match) and match.group("folder") == folder
 
 
 def save_image(file: UploadFile, folder: str) -> str:
@@ -103,6 +118,12 @@ def save_image(file: UploadFile, folder: str) -> str:
 
 def delete_image(image_url: str | None) -> None:
     if not image_url:
+        return
+
+    # Chỉ xóa file có URL đúng chuẩn do hệ thống tạo ra
+    match = IMAGE_URL_PATTERN.match(image_url)
+
+    if not match or match.group("folder") not in ALLOWED_FOLDERS:
         return
 
     filename = Path(image_url).name

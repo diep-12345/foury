@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.order import Order
 from app.models.order_status_history import OrderStatusHistory
+from app.models.refund import Refund
+from app.models.return_request import ReturnRequest
 
 
 VN_TZ = timezone(timedelta(hours=7))
@@ -53,31 +55,19 @@ def get_users_due_for_review(
     )
 
 
-def get_user_membership_stats(
+def _get_period_stats(
     db: Session,
     user_id: int,
-    now: datetime | None = None
+    period_start: datetime,
+    period_end: datetime
 ):
     """
-    Tính tổng chi tiêu và số đơn giao thành công
-    trong năm dương lịch trước đó theo giờ Việt Nam.
+    Tính chi tiêu và số đơn giao thành công của user trong [period_start, period_end).
 
-    Không tính phí vận chuyển.
+    - Chỉ tính đơn đang ở trạng thái delivered (đơn đã trả toàn bộ -> returned nên bị loại).
+    - Không tính phí vận chuyển.
+    - Trừ số tiền đã hoàn của các yêu cầu hoàn hàng một phần.
     """
-    now = to_vietnam_time(now)
-
-    previous_year = now.year - 1
-
-    year_start = datetime(
-        previous_year, 1, 1,
-        tzinfo=VN_TZ
-    )
-
-    year_end = datetime(
-        now.year, 1, 1,
-        tzinfo=VN_TZ
-    )
-
     delivered_orders = (
         db.query(
             OrderStatusHistory.order_id.label("order_id")
@@ -90,10 +80,24 @@ def get_user_membership_stats(
             Order.user_id == user_id,
             Order.status == "delivered",
             OrderStatusHistory.new_status == "delivered",
-            OrderStatusHistory.created_at >= year_start,
-            OrderStatusHistory.created_at < year_end
+            OrderStatusHistory.created_at >= period_start,
+            OrderStatusHistory.created_at < period_end
         )
         .distinct()
+        .subquery()
+    )
+
+    refunded = (
+        db.query(
+            ReturnRequest.order_id.label("order_id"),
+            func.sum(Refund.amount).label("amount")
+        )
+        .join(
+            Refund,
+            Refund.return_id == ReturnRequest.return_id
+        )
+        .filter(Refund.refund_status == "refunded")
+        .group_by(ReturnRequest.order_id)
         .subquery()
     )
 
@@ -103,6 +107,7 @@ def get_user_membership_stats(
                 func.sum(
                     Order.total_amount
                     - func.coalesce(Order.shipping_fee, 0)
+                    - func.coalesce(refunded.c.amount, 0)
                 ),
                 0
             ),
@@ -112,9 +117,11 @@ def get_user_membership_stats(
             delivered_orders,
             delivered_orders.c.order_id == Order.order_id
         )
-        .filter(
-            Order.user_id == user_id
+        .outerjoin(
+            refunded,
+            refunded.c.order_id == Order.order_id
         )
+        .filter(Order.user_id == user_id)
         .one()
     )
 
@@ -128,8 +135,8 @@ def get_user_membership_stats(
             Order.user_id == user_id,
             Order.status == "delivered",
             OrderStatusHistory.new_status == "delivered",
-            OrderStatusHistory.created_at >= year_start,
-            OrderStatusHistory.created_at < year_end
+            OrderStatusHistory.created_at >= period_start,
+            OrderStatusHistory.created_at < period_end
         )
         .scalar()
     )
@@ -140,66 +147,34 @@ def get_user_membership_stats(
         "last_delivered_order_at": last_delivered_at
     }
 
+
+def get_user_membership_stats(
+    db: Session,
+    user_id: int,
+    now: datetime | None = None
+):
+    """Số liệu của năm dương lịch TRƯỚC (giờ Việt Nam), dùng để xét hạng."""
+    now = to_vietnam_time(now)
+
+    return _get_period_stats(
+        db,
+        user_id,
+        datetime(now.year - 1, 1, 1, tzinfo=VN_TZ),
+        datetime(now.year, 1, 1, tzinfo=VN_TZ)
+    )
+
+
 def get_user_current_year_stats(
     db: Session,
     user_id: int,
     now: datetime | None = None
 ):
-    """
-    Tính chi tiêu và số đơn giao thành công trong năm hiện tại.
-    Múi giờ Việt Nam UTC+7, không tính phí vận chuyển.
-    """
+    """Số liệu của năm dương lịch HIỆN TẠI (giờ Việt Nam), dùng để hiển thị tiến độ."""
     now = to_vietnam_time(now)
 
-    year_start = datetime(
-        now.year, 1, 1,
-        tzinfo=VN_TZ
+    return _get_period_stats(
+        db,
+        user_id,
+        datetime(now.year, 1, 1, tzinfo=VN_TZ),
+        datetime(now.year + 1, 1, 1, tzinfo=VN_TZ)
     )
-
-    next_year_start = datetime(
-        now.year + 1, 1, 1,
-        tzinfo=VN_TZ
-    )
-
-    delivered_orders = (
-        db.query(
-            OrderStatusHistory.order_id.label("order_id")
-        )
-        .join(
-            Order,
-            Order.order_id == OrderStatusHistory.order_id
-        )
-        .filter(
-            Order.user_id == user_id,
-            Order.status == "delivered",
-            OrderStatusHistory.new_status == "delivered",
-            OrderStatusHistory.created_at >= year_start,
-            OrderStatusHistory.created_at < next_year_start
-        )
-        .distinct()
-        .subquery()
-    )
-
-    spent, completed_orders = (
-        db.query(
-            func.coalesce(
-                func.sum(
-                    Order.total_amount
-                    - func.coalesce(Order.shipping_fee, 0)
-                ),
-                0
-            ),
-            func.count(Order.order_id)
-        )
-        .join(
-            delivered_orders,
-            delivered_orders.c.order_id == Order.order_id
-        )
-        .filter(Order.user_id == user_id)
-        .one()
-    )
-
-    return {
-        "total_spent": spent,
-        "completed_orders_count": completed_orders
-    }
