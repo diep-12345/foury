@@ -116,7 +116,7 @@ ALTER TABLE users
     ADD COLUMN IF NOT EXISTS total_spent NUMERIC(14, 0) NOT NULL DEFAULT 0 CHECK (total_spent >= 0),
     ADD COLUMN IF NOT EXISTS completed_orders_count INT NOT NULL DEFAULT 0 CHECK (completed_orders_count >= 0),
     ADD COLUMN IF NOT EXISTS tier_updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    ADD COLUMN IF NOT EXISTS last_delivered_order_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS last_delivered_order_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS last_tier_reviewed_at TIMESTAMPTZ;
 
 -- 3. Mở rộng bảng vouchers: gắn hạng tối thiểu, mô tả, giới hạn mỗi user và ràng buộc giá
@@ -270,7 +270,7 @@ BEGIN
     SELECT
         COALESCE(mt.tier_level, 1),
         u.tier_updated_at,
-        u.last_tier_reviewed_at
+        u.last_tier_reviewed_at,
         u.created_at
     INTO v_current_level, v_tier_updated_at, v_last_tier_reviewed_at, v_user_created_at
     FROM users u
