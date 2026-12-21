@@ -121,3 +121,35 @@ LEFT JOIN (
     GROUP BY uv.user_id
 ) uv_stat ON uv_stat.user_id = u.user_id
 WHERE u.role = 'user';
+
+-- View 4: Tổng hợp hành vi tương tác và lượt yêu thích hiện tại của từng sản phẩm
+CREATE OR REPLACE VIEW v_product_engagement AS
+SELECT
+    p.product_id,
+    p.name AS product_name,
+    COALESCE(fav.active_favorite_count, 0) AS active_favorite_count,
+    COALESCE(stat.view_count, 0) AS view_count,
+    COALESCE(stat.add_to_cart_count, 0) AS add_to_cart_count,
+    COALESCE(stat.purchase_count, 0) AS purchase_count,
+    -- Điểm gợi ý tham khảo
+    (
+        COALESCE(stat.view_count, 0) * 1
+        + COALESCE(fav.active_favorite_count, 0) * 3
+        + COALESCE(stat.add_to_cart_count, 0) * 4
+        + COALESCE(stat.purchase_count, 0) * 6
+    ) AS popularity_score
+FROM products p
+LEFT JOIN (
+    SELECT product_id, COUNT(*) AS active_favorite_count
+    FROM product_favorites
+    GROUP BY product_id
+) fav ON fav.product_id = p.product_id
+LEFT JOIN (
+    SELECT
+        product_id,
+        COUNT(*) FILTER (WHERE interaction_type = 'view') AS view_count,
+        COUNT(*) FILTER (WHERE interaction_type = 'add_to_cart') AS add_to_cart_count,
+        COUNT(*) FILTER (WHERE interaction_type = 'purchase') AS purchase_count
+    FROM user_product_interactions
+    GROUP BY product_id
+) stat ON stat.product_id = p.product_id;
