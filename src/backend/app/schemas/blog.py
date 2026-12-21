@@ -1,8 +1,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field, ConfigDict
-
+from pydantic import BaseModel, Field
 
 class BlogCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
@@ -36,6 +35,7 @@ class BlogResponse(BaseModel):
 class BlogListResponse(BaseModel):
     items: list[BlogResponse]
     total: int
+
 
 
 class BlogCommentCreate(BaseModel):

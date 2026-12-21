@@ -110,13 +110,14 @@ def _get_comment_or_404(db: Session, comment_id: int):
 def get_blogs(
     db: Session,
     keyword: str | None = None,
-    author_id: int | None = None,
+    author_name: str | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
     page: int = 1,
     limit: int = 10
 ):
     keyword = keyword.strip() if keyword else None
+    author_name = author_name.strip() if author_name else None
 
     if start_date and end_date and start_date > end_date:
         raise HTTPException(
@@ -127,7 +128,7 @@ def get_blogs(
     items, total = blog_repository.get_blogs(
         db=db,
         keyword=keyword or None,
-        author_id=author_id,
+        author_name=author_name or None,
         start_date=start_date,
         end_date=end_date,
         page=page,
@@ -229,7 +230,6 @@ def update_blog(
         data=update_data
     )
 
-    # Chỉ xóa ảnh cũ sau khi database cập nhật thành công.
     if (
         "thumbnail_url" in update_data
         and old_image_url
@@ -290,15 +290,23 @@ def get_blog_comments(
     db: Session,
     blog_id: int,
     page: int = 1,
-    limit: int = 10
+    limit: int = 10,
+    sort: str = "newest"
 ):
     _get_blog_or_404(db, blog_id)
+
+    if sort not in ("newest", "oldest"):
+        raise HTTPException(
+            status_code=422,
+            detail="sort chỉ nhận newest hoặc oldest"
+        )
 
     items, total = blog_repository.get_blog_comments(
         db=db,
         blog_id=blog_id,
         page=page,
-        limit=limit
+        limit=limit,
+        sort=sort
     )
 
     return BlogCommentListResponse(

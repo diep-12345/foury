@@ -1,3 +1,5 @@
+from datetime import date
+from typing import Literal
 
 from fastapi import (
     APIRouter,
@@ -7,7 +9,7 @@ from fastapi import (
     status
 )
 from sqlalchemy.orm import Session
-from datetime import date
+
 from app.database import get_db
 from app.core.security import get_current_user
 from app.schemas.blog import (
@@ -22,7 +24,6 @@ from app.schemas.blog import (
     BlogLikeResponse,
     BlogStatsResponse
 )
-
 from app.services import blog_service
 
 
@@ -42,7 +43,7 @@ router = APIRouter(
 )
 def get_blogs(
     keyword: str | None = Query(default=None, max_length=255),
-    author_id: int | None = Query(default=None, gt=0),
+    author_name: str | None = Query(default=None, max_length=255),
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
     page: int = Query(default=1, ge=1),
@@ -52,11 +53,25 @@ def get_blogs(
     return blog_service.get_blogs(
         db=db,
         keyword=keyword,
-        author_id=author_id,
+        author_name=author_name,
         start_date=start_date,
         end_date=end_date,
         page=page,
         limit=limit
+    )
+
+
+@router.get(
+    "/{blog_id}/stats",
+    response_model=BlogStatsResponse
+)
+def get_blog_stats(
+    blog_id: int,
+    db: Session = Depends(get_db)
+):
+    return blog_service.get_blog_stats(
+        db=db,
+        blog_id=blog_id
     )
 
 
@@ -126,19 +141,6 @@ def delete_blog(
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-@router.get(
-    "/{blog_id}/stats",
-    response_model=BlogStatsResponse
-)
-def get_blog_stats(
-    blog_id: int,
-    db: Session = Depends(get_db)
-):
-    return blog_service.get_blog_stats(
-        db=db,
-        blog_id=blog_id
-    )
-
 
 # =========================
 # BLOG LIKES
@@ -188,13 +190,15 @@ def get_blog_comments(
     blog_id: int,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
+    sort: Literal["newest", "oldest"] = Query(default="newest"),
     db: Session = Depends(get_db)
 ):
     return blog_service.get_blog_comments(
         db=db,
         blog_id=blog_id,
         page=page,
-        limit=limit
+        limit=limit,
+        sort=sort
     )
 
 
