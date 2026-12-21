@@ -17,6 +17,7 @@ from app.schemas.order import (
     OrderAdminStatusUpdate,
     OrderAdminStatusResponse
 )
+from app.services.membership_service import review_membership_tiers
 
 from app.services.order_service import admin_update_order_status
 router = APIRouter(
@@ -103,3 +104,10 @@ def get_admin_dashboard_api(
         date_from=date_from,
         date_to=date_to
     )
+
+@router.post("/membership/review")
+def review_membership_tiers_api(
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    return review_membership_tiers(db)

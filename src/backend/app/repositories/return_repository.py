@@ -63,6 +63,14 @@ def get_delivered_at(db: Session, order_id: int):
     )
 
 
+def get_order_items(db: Session, order_id: int):
+    return list(
+        db.scalars(
+            select(OrderItem).where(OrderItem.order_id == order_id)
+        ).all()
+    )
+
+
 # =====================================================
 # 2. CHECK PREVIOUS RETURN QUANTITY
 # =====================================================
@@ -88,6 +96,33 @@ def get_active_returned_quantity(
     )
 
     return int(result or 0)
+
+
+def get_completed_returned_quantities(
+    db: Session,
+    order_id: int
+) -> dict[int, int]:
+    """
+    Số lượng đã trả xong (đã duyệt và hoàn tất xử lý) theo từng order_item_id.
+    """
+    rows = db.execute(
+        select(
+            ReturnItem.order_item_id,
+            func.coalesce(func.sum(ReturnItem.quantity), 0)
+        )
+        .join(
+            ReturnRequest,
+            ReturnRequest.return_id == ReturnItem.return_id
+        )
+        .where(
+            ReturnRequest.order_id == order_id,
+            ReturnRequest.status == "approved",
+            ReturnRequest.processing_status == "completed"
+        )
+        .group_by(ReturnItem.order_item_id)
+    ).all()
+
+    return {order_item_id: int(qty) for order_item_id, qty in rows}
 
 
 # =====================================================

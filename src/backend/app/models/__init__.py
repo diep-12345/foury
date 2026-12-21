@@ -1,4 +1,4 @@
-
+from app.models.membership_tier import MembershipTier
 from app.models.user import User
 from app.models.revoked_token import RevokedToken
 from app.models.email_verification import EmailVerificationToken
@@ -26,6 +26,11 @@ from app.models.return_image import ReturnImage
 from app.models.return_status_history import ReturnStatusHistory
 from app.models.refund import Refund
 from app.models.password_reset_token import PasswordResetToken
+from app.models.voucher import Voucher
+from app.models.user_voucher import UserVoucher
+from app.models.product_favorite import ProductFavorite
+from app.models.user_product_interaction import UserProductInteraction
+
 __all__ = [
     "User",
     "RevokedToken",
@@ -53,5 +58,10 @@ __all__ = [
     "ReturnImage",
     "ReturnStatusHistory",
     "Refund",
-    "PasswordResetToken"
+    "PasswordResetToken",
+    "MembershipTier",
+    "Voucher",
+    "UserVoucher",
+    "ProductFavorite",
+    "UserProductInteraction"
 ]

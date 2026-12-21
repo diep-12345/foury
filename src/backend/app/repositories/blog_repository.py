@@ -2,10 +2,11 @@
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
-
+from datetime import date, datetime, time, timedelta
 from app.models.blog import Blog
 from app.models.blog_comment import BlogComment
 from app.models.blog_like import BlogLike
+from app.models.user import User
 
 
 # =========================
@@ -24,12 +25,15 @@ def get_blog_by_id(db: Session, blog_id: int):
 def get_blogs(
     db: Session,
     keyword: str | None = None,
-    author_id: int | None = None,
+    author_name: str | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
     page: int = 1,
     limit: int = 10
 ):
     query = (
         db.query(Blog)
+        .join(User, User.user_id == Blog.user_id)
         .options(joinedload(Blog.user))
         .filter(Blog.status == "published")
     )
@@ -43,8 +47,21 @@ def get_blogs(
             )
         )
 
-    if author_id is not None:
-        query = query.filter(Blog.user_id == author_id)
+    if author_name:
+        query = query.filter(
+            User.full_name.ilike(f"%{author_name.strip()}%")
+        )
+
+    if start_date is not None:
+        start_datetime = datetime.combine(start_date, time.min)
+        query = query.filter(Blog.created_at >= start_datetime)
+
+    if end_date is not None:
+        end_datetime = datetime.combine(
+            end_date + timedelta(days=1),
+            time.min
+        )
+        query = query.filter(Blog.created_at < end_datetime)
 
     total = query.count()
 
@@ -57,8 +74,6 @@ def get_blogs(
     )
 
     return items, total
-
-
 def create_blog(
     db: Session,
     user_id: int,
@@ -171,6 +186,12 @@ def count_blog_likes(db: Session, blog_id: int):
         .scalar()
     ) or 0
 
+def count_blog_comments(db: Session, blog_id: int):
+    return (
+        db.query(func.count(BlogComment.comment_id))
+        .filter(BlogComment.blog_id == blog_id)
+        .scalar()
+    ) or 0
 
 # =========================
 # BLOG COMMENTS
@@ -189,7 +210,8 @@ def get_blog_comments(
     db: Session,
     blog_id: int,
     page: int = 1,
-    limit: int = 10
+    limit: int = 10,
+    sort: str = "newest"
 ):
     query = (
         db.query(BlogComment)
@@ -199,9 +221,18 @@ def get_blog_comments(
 
     total = query.count()
 
+    order_clause = (
+        BlogComment.created_at.desc()
+        if sort == "newest"
+        else BlogComment.created_at.asc()
+    )
+
     items = (
         query
-        .order_by(BlogComment.created_at.asc())
+        .order_by(
+            order_clause,
+            BlogComment.comment_id.asc()
+        )
         .offset((page - 1) * limit)
         .limit(limit)
         .all()

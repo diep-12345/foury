@@ -11,6 +11,8 @@ from app.middleware.error_handler import register_exception_handlers
 from app.routers import admin
 from app.routers import categories
 from app.routers import products
+from app.routers import product_interactions
+from app.routers import recommendations
 from app.routers import cart
 from app.routers import reviews
 from app.routers import blogs
@@ -18,7 +20,8 @@ from app.routers import chatbot
 from app.routers import orders
 from app.routers import addresses
 from app.routers import returns
-
+from app.routers import vouchers
+from app.routers import upload
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -36,8 +39,8 @@ cors_origins = [
 ] or DEFAULT_CORS_ORIGINS
 
 app = FastAPI(
-    title="Soléa API",
-    description="Backend for Soléa",
+    title="Foury API",
+    description="Backend for Foury",
     version="1.0.0"
 )
 
@@ -63,7 +66,9 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(admin.router)
 app.include_router(categories.router)
+app.include_router(product_interactions.router)
 app.include_router(products.router)
+app.include_router(recommendations.router)
 app.include_router(cart.router)
 app.include_router(reviews.router)
 app.include_router(blogs.router)
@@ -71,10 +76,11 @@ app.include_router(chatbot.router)
 app.include_router(orders.router)
 app.include_router(addresses.router)
 app.include_router(returns.router)
-
+app.include_router(vouchers.router)
+app.include_router(upload.router)
 @app.get("/")
 def home():
-    return {"message": "Soléa API is running!"}
+    return {"message": "Foury API is running!"}
 
 @app.get("/health/db")
 def check_database():

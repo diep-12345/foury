@@ -1,11 +1,10 @@
+
 from typing import Literal
 
 from fastapi import (
     APIRouter,
     Depends,
-    File,
     Query,
-    UploadFile,
     Response,
     status
 )
@@ -17,7 +16,8 @@ from app.schemas.review import (
     ReviewCreate,
     ReviewUpdate,
     ReviewResponse,
-    ReviewListResponse
+    ReviewListResponse,
+    ReviewImageUpload
 )
 from app.services import review_service
 
@@ -95,19 +95,19 @@ def update_review(
 @router.post(
     "/reviews/{review_id}/images",
     response_model=ReviewResponse,
-    summary="Tải ảnh đánh giá"
+    summary="Thêm ảnh vào đánh giá"
 )
 def upload_review_images(
     review_id: int,
-    files: list[UploadFile] = File(...),
+    data: ReviewImageUpload,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
     return review_service.upload_review_images(
-        db,
-        review_id,
-        current_user,
-        files
+        db=db,
+        review_id=review_id,
+        current_user=current_user,
+        image_urls=data.image_urls
     )
 
 
