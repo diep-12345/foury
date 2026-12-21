@@ -64,7 +64,7 @@ def gen_favorites_interactions(
             ts = random_after(lower_bound, min_hours=1, max_hours=48)
         return min(ts, now_utc)
 
-    interaction_rows: list[tuple[int, int, str, datetime]] = []
+    interaction_rows: list[tuple[int, int, str, int | None, datetime]] = []
     favorite_rows: list[tuple[int, int, datetime]] = []
     active_fav_pairs: set[tuple[int, int]] = set()
 
@@ -72,7 +72,8 @@ def gen_favorites_interactions(
     for _ in range(num_views):
         uid = random.choice(user_ids)
         pid = random.choice(product_ids)
-        interaction_rows.append((uid, pid, "view", _safe_time(uid, pid)))
+        oid = None  
+        interaction_rows.append((uid, pid, "view", oid, _safe_time(uid, pid)))
 
     # 4. Sinh yêu thích (favorite) và một phần bỏ yêu thích (unfavorite)
     # Các cặp bị unfavorite không nằm trong product_favorites nhưng vẫn giữ lịch sử ở user_product_interactions
@@ -83,6 +84,7 @@ def gen_favorites_interactions(
         attempts += 1
         uid = random.choice(user_ids)
         pid = random.choice(product_ids)
+        oid = None
         if (uid, pid) in tried_pairs:
             continue
         tried_pairs.add((uid, pid))
@@ -90,15 +92,15 @@ def gen_favorites_interactions(
         fav_time = _safe_time(uid, pid)
         # Thường người dùng xem sản phẩm trước khi bấm thích
         view_time = fav_time - timedelta(seconds=random.randint(30, 1800))
-        interaction_rows.append((uid, pid, "view", _safe_time(uid, pid, view_time)))
-        interaction_rows.append((uid, pid, "favorite", fav_time))
+        interaction_rows.append((uid, pid, "view", oid, _safe_time(uid, pid, view_time)))
+        interaction_rows.append((uid, pid, "favorite", oid, fav_time))
 
         if random.random() < unfavorite_rate:
             unfav_time = min(
                 fav_time + timedelta(seconds=random.randint(3600, 30 * 24 * 3600)),
                 now_utc,
             )
-            interaction_rows.append((uid, pid, "unfavorite", unfav_time))
+            interaction_rows.append((uid, pid, "unfavorite", oid, unfav_time))
         else:
             active_fav_pairs.add((uid, pid))
             favorite_rows.append((uid, pid, fav_time))
@@ -112,23 +114,24 @@ def gen_favorites_interactions(
     """)
     for uid, pid, cart_updated_at in cur.fetchall():
         ts = _safe_time(uid, pid, cart_updated_at)
-        interaction_rows.append((uid, pid, "add_to_cart", ts))
+        oid = None
+        interaction_rows.append((uid, pid, "add_to_cart", oid, ts))
         if random.random() < remove_cart_rate:
             rm_ts = min(ts + timedelta(seconds=random.randint(300, 7200)), now_utc)
-            interaction_rows.append((uid, pid, "remove_from_cart", rm_ts))
+            interaction_rows.append((uid, pid, "remove_from_cart", oid, rm_ts))
 
 
     # 6. Đồng bộ hành vi purchase từ bảng orders, order_items (đơn delivered)
     cur.execute("""
-        SELECT o.user_id, pv.product_id, o.updated_at
+        SELECT o.user_id, pv.product_id, o.order_id, o.updated_at
         FROM order_items oi
         JOIN orders o ON o.order_id = oi.order_id
         JOIN product_variants pv ON pv.variant_id = oi.variant_id
         WHERE o.status = 'delivered' AND oi.variant_id IS NOT NULL
     """)
-    for uid, pid, order_updated_at in cur.fetchall():
+    for uid, pid, order_id, order_updated_at in cur.fetchall():
         ts = _safe_time(uid, pid, order_updated_at)
-        interaction_rows.append((uid, pid, "purchase", ts))
+        interaction_rows.append((uid, pid, "purchase", order_id, ts))
 
     # 7. Insert vào database
     if favorite_rows:
@@ -147,7 +150,7 @@ def gen_favorites_interactions(
         batch_insert(
             cur,
             """
-            INSERT INTO user_product_interactions (user_id, product_id, interaction_type, created_at)
+            INSERT INTO user_product_interactions (user_id, product_id, interaction_type, order_id, created_at)
             VALUES %s
             """,
             interaction_rows,

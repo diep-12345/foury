@@ -111,13 +111,20 @@ def load_variants_from_db(cur) -> list[dict]:
             pv.color,
             pv.size,
             COALESCE(p.sale_price, p.base_price) AS unit_price,
-            pv.stock_quantity
+            pv.stock_quantity,
+            (
+                SELECT pi.image_url
+                FROM product_images pi
+                WHERE pi.product_id = pv.product_id
+                ORDER BY (pi.color = pv.color) DESC, pi.is_primary DESC, pi.image_id ASC
+                LIMIT 1
+            ) AS image_url
         FROM product_variants pv
         JOIN products p ON p.product_id = pv.product_id
         WHERE p.status = 'active'
     """)
     variants = []
-    for vid, pid, pname, color, size, price, stock in cur.fetchall():
+    for vid, pid, pname, color, size, price, stock, image_url in cur.fetchall():
         variants.append({
             "variant_id": vid,
             "product_id": pid,
@@ -125,6 +132,7 @@ def load_variants_from_db(cur) -> list[dict]:
             "variant_info": f"{color} - Size {size}",
             "unit_price": int(price),
             "stock": int(stock),
+            "image_url": image_url,
         })
     return variants
 
@@ -304,6 +312,7 @@ def gen_carts_orders(
             "variant_info": v_info,
             "unit_price": int(v["unit_price"]),
             "stock": int(v.get("stock", v.get("stock_quantity", 50))),
+            "image_url": v.get("image_url"),
         })
 
     in_stock_variants = [v for v in normalized_variants if v["stock"] > 0] or normalized_variants
@@ -441,6 +450,7 @@ def gen_carts_orders(
                 "variant_info": v["variant_info"],
                 "quantity": qty,
                 "unit_price": unit_price,
+                "image_url": v["image_url"],
             })
 
         # Tính tổng chi tiêu và số đơn delivered trong vòng 1 năm tính đến created_at
@@ -556,6 +566,7 @@ def gen_carts_orders(
                 item["variant_info"],
                 item["quantity"],
                 item["unit_price"],
+                item["image_url"],
             ))
             oi_tracking.append((
                 order_id,
@@ -583,7 +594,7 @@ def gen_carts_orders(
 
     sql_insert_oi = """
         INSERT INTO order_items (
-            order_id, variant_id, product_name, variant_info, quantity, unit_price
+            order_id, variant_id, product_name, variant_info, quantity, unit_price, image_url
         )
         VALUES %s
         RETURNING order_item_id
