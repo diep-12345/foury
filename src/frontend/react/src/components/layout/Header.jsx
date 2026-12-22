@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useCart } from '../../hooks/useCart.js'
-import { toggleTheme } from '../../utils/theme.js'
 import '../../styles/animation/CartAnimation.css'
 
 export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
@@ -11,19 +10,10 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
     const { user, isAdmin, logout } = useAuth()
     const { count } = useCart()
 
-    const [isDark, setIsDark] = useState(
-        () => document.documentElement.getAttribute('data-theme') === 'dark'
-    )
-
     const cartButtonRef = useRef(null)
     const timerRefs = useRef([])
     const [flyingItems, setFlyingItems] = useState([])
     const [cartBump, setCartBump] = useState(false)
-
-    const handleToggleTheme = () => {
-        toggleTheme()
-        setIsDark((prev) => !prev)
-    }
 
     const go = (target) => {
         onNavigate(target)
@@ -204,19 +194,6 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
                     </nav>
 
                     <div className="header-actions">
-                        <button
-                            className="icon-button theme-toggle"
-                            onClick={handleToggleTheme}
-                            aria-label={
-                                isDark
-                                    ? 'Chuyển sang chế độ sáng'
-                                    : 'Chuyển sang chế độ tối'
-                            }
-                            title={isDark ? 'Chế độ sáng' : 'Chế độ tối'}
-                        >
-                            <i className={`fa-solid ${isDark ? 'fa-sun' : 'fa-moon'}`} />
-                        </button>
-
                         <button
                             ref={cartButtonRef}
                             className={`icon-button cart-trigger ${
