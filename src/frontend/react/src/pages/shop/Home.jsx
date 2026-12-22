@@ -5,7 +5,7 @@ import { getCategories } from '../../services/categoryService.js'
 import { getProducts } from '../../services/productService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
 import ProductCard from '../../components/shop/ProductCard.jsx'
-
+import '../../styles/Home.css'
 
 // Font Awesome bản miễn phí không có icon quần / chân váy nên vẽ SVG riêng
 const PantsIcon = () => (
@@ -121,13 +121,12 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 <div className="hero-copy">
                     <p className="section-eyebrow">FOUR SEASONS, FOUR STORIES</p>
                     <h1>
-                        Phong cách của bạn,
+                        <span className="hero-less">Less drama,</span>
                         <br />
-                        <em>theo cách riêng.</em>
+                        <em className="hero-fashion">More fashion.</em>
                     </h1>
                     <p className="hero-description">
-                        Khám phá những thiết kế tinh tế, dễ ứng dụng và phù hợp với từng
-                        khoảnh khắc trong ngày.
+                        Cuộc sống chẳng phải lúc nào cũng hoàn hảo, nhưng bạn luôn có thể khiến mỗi ngày trở nên rực rỡ hơn. 
                     </p>
                     <button
                         className="primary-button"
@@ -161,9 +160,6 @@ export default function Home({ onSelectProduct, onNavigate }) {
                         <p className="section-eyebrow">FIND YOUR STYLE</p>
                         <h2>Khám phá theo danh mục</h2>
                     </div>
-                    <button className="text-link" onClick={() => onNavigate('store')}>
-                        Xem tất cả <i className="fa-solid fa-arrow-right" />
-                    </button>
                 </div>
 
                 <div className="category-grid">
