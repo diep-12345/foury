@@ -224,70 +224,75 @@ export default function AuthModal({ open, onClose }) {
                         </label>
                     )}
 
-                    {mode !== 'forgot' && (
-                        <label className="foury-auth-field foury-auth-password">
-                            <span>Mật khẩu</span>
-                            <div className="foury-auth-input-wrap">
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
-                                    value={password}
-                                    onChange={e => setPassword(e.target.value)}
-                                    placeholder={mode === 'register'
-                                        ? 'Tạo mật khẩu (ít nhất 8 ký tự)'
-                                        : 'Nhập mật khẩu'}
-                                    minLength={mode === 'register' ? 8 : undefined}
-                                    required
-                                    autoComplete={mode === 'register'
-                                        ? 'new-password'
-                                        : 'current-password'}
-                                />
+                   {mode !== 'forgot' && (
+    <label className="foury-auth-field foury-auth-password">
+        <span>Mật khẩu</span>
+        <div className="foury-auth-input-wrap">
+            <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder={mode === 'register'
+                    ? 'Nhập mật khẩu'
+                    : 'Nhập mật khẩu'}
+                minLength={mode === 'register' ? 8 : undefined}
+                required
+                autoComplete={mode === 'register'
+                    ? 'new-password'
+                    : 'current-password'}
+            />
 
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(v => !v)}
-                                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                                >
-                                    <i className={showPassword
-                                        ? 'fa-solid fa-eye-slash'
-                                        : 'fa-solid fa-eye'} />
-                                </button>
-                            </div>
-                        </label>
-                    )}
+            <button
+                type="button"
+                onClick={() => setShowPassword(v => !v)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            >
+                <i className={showPassword
+                    ? 'fa-solid fa-eye-slash'
+                    : 'fa-solid fa-eye'} />
+            </button>
+        </div>
+    </label>
+)}
 
-                    {mode === 'register' && (
-                        <label className="foury-auth-field foury-auth-password">
-                            <span>Xác nhận mật khẩu</span>
-                            <div className="foury-auth-input-wrap">
-                                <input
-                                    type={showConfirmPassword ? 'text' : 'password'}
-                                    value={confirmPassword}
-                                    onChange={e => setConfirmPassword(e.target.value)}
-                                    placeholder="Nhập lại mật khẩu"
-                                    required
-                                    autoComplete="new-password"
-                                />
+{mode === 'register' && (
+    <>
+        <p className="foury-auth-hint">
+           • Mật khẩu cần có ít nhất 8 ký tự.
+        </p>
+        <p className="foury-auth-hint2">
+            • Bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
+        </p>
+    </>
+)}
 
-                                <button
-                                    type="button"
-                                    onClick={() => setShowConfirmPassword(v => !v)}
-                                    aria-label={showConfirmPassword
-                                        ? 'Ẩn mật khẩu'
-                                        : 'Hiện mật khẩu'}
-                                >
-                                    <i className={showConfirmPassword
-                                        ? 'fa-solid fa-eye-slash'
-                                        : 'fa-solid fa-eye'} />
-                                </button>
-                            </div>
-                        </label>
-                    )}
+{mode === 'register' && (
+    <label className="foury-auth-field foury-auth-password">
+        <span>Xác nhận mật khẩu</span>
+        <div className="foury-auth-input-wrap">
+            <input
+                type={showConfirmPassword ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                placeholder="Nhập lại mật khẩu"
+                required
+                autoComplete="new-password"
+            />
 
-                    {mode === 'register' && (
-                        <p className="foury-auth-hint">
-                            Mật khẩu cần có ít nhất 8 ký tự.
-                        </p>
-                    )}
+            <button
+                type="button"
+                onClick={() => setShowConfirmPassword(v => !v)}
+                aria-label={showConfirmPassword
+                    ? 'Ẩn mật khẩu'
+                    : 'Hiện mật khẩu'}
+            >
+                <i className={showConfirmPassword
+                    ? 'fa-solid fa-eye-slash'
+                    : 'fa-solid fa-eye'} />
+            </button>
+        </div>
+    </label>
+)}
 
                     {mode === 'login' && (
                         <div className="foury-auth-forgot">
