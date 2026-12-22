@@ -20,7 +20,7 @@ VOUCHER_CAMPAIGNS = [
     # (tier_code, prefix, title, description, discount_type, discount_value, min_order_amount, max_discount_amount, usage_limit)
     # Hạng Đồng (ai cũng nhận được)
     ("bronze", "WELCOME", "Chào bạn mới - Giảm 10%", "Ưu đãi thành viên Đồng cho đơn từ 200.000đ", "percent", 10, 200_000, 40_000, None),
-    ("bronze", "FREESHIP25K", "Hỗ trợ vận chuyển 25K", "Giảm 25.000đ cho đơn từ 150.000đ", "fixed", 25_000, 150_000, None, None),
+    ("bronze", "FREESHIP25K", "Hỗ trợ mua sắm 25K", "Giảm 25.000đ cho đơn từ 150.000đ", "fixed", 25_000, 150_000, None, None),
     ("bronze", "DONG30K", "Ưu đãi hạng Đồng 30K", "Giảm thẳng 30.000đ cho đơn từ 250.000đ", "fixed", 30_000, 250_000, None, 5000),
 
     # Hạng Bạc (Bạc trở lên có thêm)
