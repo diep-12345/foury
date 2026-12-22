@@ -42,90 +42,6 @@ h1, h2, h3, .brand, .footer-logo { font-family: 'Playfair Display', Georgia, ser
 @keyframes foury-spin { to { transform: rotate(360deg); } }
 
 
-/* Dark Mode theo phong cách Luxury Editorial */
-[data-theme="dark"] {
-  color-scheme: dark;
-  color: #F5F2ED;
-  background: #101010;
-
-  /* Nền & bề mặt phân tầng */
-  --foury-bg: #101010;                    /* Background chính */
-  --foury-50: #1C1C1C;                    /* Surface: card, header, modal, input */
-  --foury-100: #262626;                   /* Hover, dropdown, tag */
-  --foury-200: rgba(245, 242, 237, 0.12); /* Viền mảnh trong suốt */
-
-  /* Accent: Beige / Champagne sang trọng */
-  --foury-300: #D8C8AD;
-  --foury-400: #E4D7C1;
-  --foury-rose: #D8C8AD;
-
-  /* Hệ chữ: Trắng ngà & xám trung tính */
-  --foury-500: #F5F2ED;                   /* Tiêu đề nổi bật */
-  --foury-brown: #F5F2ED;                 /* Chữ chính */
-  --foury-text: #BDB8B1;                  /* Chữ nội dung phụ */
-  --foury-muted: #827E78;                 /* Chữ mờ, placeholder, caption */
-
-  --foury-hero: #181818;                  /* Nền hero banner */
-  --foury-border: rgba(245, 242, 237, 0.1);
-}
-
-/* Chuyển màu mượt khi bấm nút Sáng / Tối */
-body,
-.site-header,
-.form-field input,
-.form-field select,
-.form-field textarea {
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
-}
-
-/* Ô nhập liệu trên nền tối */
-[data-theme="dark"] .form-field input,
-[data-theme="dark"] .form-field select,
-[data-theme="dark"] .form-field textarea {
-  background: var(--foury-50);
-  border-color: var(--foury-200);
-  color: var(--foury-brown);
-}
-
-[data-theme="dark"] .form-field input::placeholder,
-[data-theme="dark"] .form-field textarea::placeholder {
-  color: var(--foury-muted);
-}
-
-[data-theme="dark"] .form-field input:focus,
-[data-theme="dark"] .form-field select:focus,
-[data-theme="dark"] .form-field textarea:focus {
-  outline: none;
-  border-color: var(--foury-300);
-  box-shadow: 0 0 0 3px rgba(216, 200, 173, 0.18);
-}
-
-/* Header kính mờ đồng bộ tông #101010 */
-[data-theme="dark"] .site-header {
-  background: rgba(16, 16, 16, 0.85);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--foury-border);
-}
-
-/* Đổi màu bôi đen chữ */
-[data-theme="dark"] ::selection {
-  background: #D8C8AD;
-  color: #101010;
-}
-.theme-toggle {
-  transition: transform 0.25s ease, color 0.25s ease;
-}
-
-.theme-toggle:hover {
-  transform: rotate(20deg);
-}
-
-/* Khi bật chế độ tối, icon mặt trời chuyển sang màu vàng */
-[data-theme="dark"] .theme-toggle {
-  color: #f3da9f;
-}
-
-
 /* Footer */
 .site-footer {
     width: 100%;
@@ -248,52 +164,12 @@ body,
     font-size: 12px;
 }
 
-/* Dark Mode cho Footer */
-[data-theme="dark"] .site-footer {
-    background: #1C1C1C;
-    color: #F5F2ED;
-    border-top: 1px solid rgba(245, 242, 237, 0.1);
-}
-
-[data-theme="dark"] .footer-contact,
-[data-theme="dark"] .footer-connect {
-    border-left-color: rgba(245, 242, 237, 0.12);
-}
-
-[data-theme="dark"] .footer-support button,
-[data-theme="dark"] .footer-contact a,
-[data-theme="dark"] .footer-contact p,
-[data-theme="dark"] .footer-note {
-    color: #BDB8B1;
-}
-
-[data-theme="dark"] .footer-social a {
-    background: #101010;
-    border-color: rgba(245, 242, 237, 0.14);
-    color: #F5F2ED;
-}
-
-[data-theme="dark"] .footer-social a:hover {
-    border-color: #D8C8AD;
-    color: #D8C8AD;
-}
-
-[data-theme="dark"] .footer-bottom {
-    border-top-color: rgba(245, 242, 237, 0.12);
-    color: #827E78;
-}
-
 @media (max-width: 600px) {
     .footer-contact,
     .footer-connect {
         border-left: none;
         border-top: 1px solid #d8c5be;
         padding: 25px 0 0;
-    }
-
-    [data-theme="dark"] .footer-contact,
-    [data-theme="dark"] .footer-connect {
-        border-top-color: rgba(245, 242, 237, 0.12);
     }
 
     .footer-inner {
