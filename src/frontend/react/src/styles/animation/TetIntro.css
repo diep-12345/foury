@@ -1,0 +1,330 @@
+.tet-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 246, 244, .12), rgba(255, 246, 244, .02));
+    /* Toàn bộ khung hiệu ứng biến mất đồng bộ ở giây thứ 8 */
+    animation: tet-intro-out 8s ease forwards;
+}
+
+/* --- Lớp lụa mờ bay nhẹ phía sau (8s) --- */
+.tet-silk-mist {
+    position: absolute;
+    z-index: 1;
+    left: -30%;
+    width: 160%;
+    border-radius: 50%;
+    filter: blur(28px);
+    opacity: 0;
+    will-change: transform, opacity;
+}
+
+.tet-silk-mist-1 {
+    top: 2%;
+    height: clamp(80px, 14vh, 145px);
+    background: linear-gradient(
+        90deg,
+        rgba(255, 236, 232, 0) 0%,
+        rgba(206, 108, 122, 0.18) 32%,
+        rgba(245, 206, 162, 0.22) 62%,
+        rgba(255, 255, 255, 0) 100%
+    );
+    animation: tet-silk-glide-1 8s ease-in-out forwards;
+}
+
+.tet-silk-mist-2 {
+    top: 10%;
+    height: clamp(58px, 10vh, 105px);
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(244, 165, 180, 0.14) 45%,
+        rgba(255, 226, 186, 0.17) 78%,
+        rgba(255, 255, 255, 0) 100%
+    );
+    animation: tet-silk-glide-2 8s ease-in-out forwards;
+}
+
+/* --- Dải lụa màu nước chính --- */
+.tet-ribbon {
+    position: absolute;
+    z-index: 2;
+    top: clamp(-14px, -1vw, -6px);
+    left: 0;
+    width: 100%;
+    height: clamp(100px, 14vw, 210px);
+    filter: drop-shadow(0 8px 14px rgba(116, 47, 58, .12));
+    animation: tet-ribbon-flow 8s ease forwards;
+    will-change: transform, opacity;
+}
+
+.tet-ribbon-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+    opacity: 0.9;
+}
+
+/* --- Cành đào màu nước --- */
+.tet-branch-wrap {
+    position: absolute;
+    z-index: 4;
+    top: -12px;
+    width: clamp(190px, 28vw, 410px);
+    will-change: transform;
+}
+
+.tet-branch-wrap-left {
+    left: -14px;
+    transform-origin: left top;
+    animation: tet-branch-wind-left 2.66s ease-in-out infinite;
+}
+
+.tet-branch-wrap-right {
+    right: -14px;
+    transform-origin: right top;
+    animation: tet-branch-wind-right 2.9s ease-in-out infinite;
+}
+
+.tet-branch-img {
+    width: 100%;
+    height: auto;
+    display: block;
+    user-select: none;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 6px 12px rgba(112, 56, 37, 0.1));
+}
+
+.tet-branch-img-flip {
+    transform: scaleX(-1);
+}
+
+/* --- Đèn lồng & Khánh Tết --- */
+.tet-lantern-wrap,
+.tet-sign-wrap {
+    position: absolute;
+    z-index: 3;
+    transform-origin: top center;
+    will-change: transform;
+}
+
+.tet-lantern-img,
+.tet-sign-img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 6px 10px rgba(112, 56, 37, 0.18));
+}
+
+.tet-lantern-on-left-round {
+    top: 38%;
+    left: 14%;
+    width: 21%;
+    animation: tet-swing-strong 2.5s ease-in-out infinite;
+}
+
+.tet-lantern-on-left-slim {
+    top: 42%;
+    left: 34%;
+    width: 13.5%;
+    animation: tet-swing-soft 2.8s ease-in-out 0.2s infinite;
+}
+
+.tet-lantern-on-right-round {
+    top: 43%;
+    right: 33%;
+    width: 20%;
+    animation: tet-swing-strong 2.75s ease-in-out 0.15s infinite;
+}
+
+.tet-sign-wrap {
+    top: 36%;
+    right: 9%;
+    width: 25%;
+    animation: tet-swing-strong 2.9s ease-in-out 0.3s infinite;
+}
+
+/* --- Cánh hoa đào bay 1 phía từ trái sang phải (xuất hiện ngay 0s) --- */
+.tet-petals-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.tet-petal {
+    position: absolute;
+    z-index: 6;
+    opacity: 0;
+    filter: drop-shadow(0 2px 4px rgba(143, 65, 85, 0.15));
+    animation-name: tet-petal-wind-right;
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: forwards;
+    will-change: transform, opacity;
+}
+
+.tet-petal-near {
+    z-index: 8;
+    filter: blur(1.2px) drop-shadow(0 3px 6px rgba(143, 65, 85, 0.12));
+}
+
+.tet-petal-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Vị trí, kích thước, thời gian & quỹ đạo bay cho 32 cánh hoa */
+.tet-petal-1  { left: 1.0vw;  top: 5.0vh;  width: 18.0px; height: 18.0px; animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 68vw;  --petal-drift-y: 30vh; --petal-sway-y: 18px;  --petal-rot-z: 360deg; }
+.tet-petal-2  { left: 3.8vw;  top: 8.5vh;  width: 12.5px; height: 12.5px; animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 82vw;  --petal-drift-y: 46vh; --petal-sway-y: -28px; --petal-rot-z: 480deg; }
+.tet-petal-3  { left: 6.6vw;  top: 12.0vh; width: 16.0px; height: 16.0px; animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 96vw;  --petal-drift-y: 62vh; --petal-sway-y: 38px;  --petal-rot-z: 600deg; }
+.tet-petal-4  { left: 9.4vw;  top: 15.5vh; width: 9.0px;  height: 9.0px;  animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 110vw; --petal-drift-y: 78vh; --petal-sway-y: -18px; --petal-rot-z: 720deg; }
+.tet-petal-5  { left: 12.2vw; top: 19.0vh; width: 12.5px; height: 12.5px; animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 124vw; --petal-drift-y: 30vh; --petal-sway-y: 28px;  --petal-rot-z: 360deg; }
+.tet-petal-6  { left: 15.0vw; top: 5.0vh;  width: 22.0px; height: 22.0px; animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 68vw;  --petal-drift-y: 46vh; --petal-sway-y: -38px; --petal-rot-z: 480deg; }
+.tet-petal-7  { left: 17.8vw; top: 8.5vh;  width: 9.0px;  height: 9.0px;  animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 82vw;  --petal-drift-y: 62vh; --petal-sway-y: 18px;  --petal-rot-z: 600deg; }
+.tet-petal-8  { left: 20.6vw; top: 12.0vh; width: 12.5px; height: 12.5px; animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 96vw;  --petal-drift-y: 78vh; --petal-sway-y: -28px; --petal-rot-z: 720deg; }
+.tet-petal-9  { left: 1.0vw;  top: 15.5vh; width: 16.0px; height: 16.0px; animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 110vw; --petal-drift-y: 30vh; --petal-sway-y: 38px;  --petal-rot-z: 360deg; }
+.tet-petal-10 { left: 3.8vw;  top: 19.0vh; width: 9.0px;  height: 9.0px;  animation-delay: 0.00s; animation-duration: 8.00s; --petal-drift-x: 124vw; --petal-drift-y: 46vh; --petal-sway-y: -18px; --petal-rot-z: 480deg; }
+.tet-petal-11 { left: 6.6vw;  top: 5.0vh;  width: 18.0px; height: 18.0px; animation-delay: 0.20s; animation-duration: 7.80s; --petal-drift-x: 68vw;  --petal-drift-y: 62vh; --petal-sway-y: 28px;  --petal-rot-z: 600deg; }
+.tet-petal-12 { left: 9.4vw;  top: 8.5vh;  width: 16.0px; height: 16.0px; animation-delay: 0.40s; animation-duration: 7.60s; --petal-drift-x: 82vw;  --petal-drift-y: 78vh; --petal-sway-y: -38px; --petal-rot-z: 720deg; }
+.tet-petal-13 { left: 12.2vw; top: 12.0vh; width: 9.0px;  height: 9.0px;  animation-delay: 0.60s; animation-duration: 7.40s; --petal-drift-x: 96vw;  --petal-drift-y: 30vh; --petal-sway-y: 18px;  --petal-rot-z: 360deg; }
+.tet-petal-14 { left: 15.0vw; top: 15.5vh; width: 12.5px; height: 12.5px; animation-delay: 0.80s; animation-duration: 7.20s; --petal-drift-x: 110vw; --petal-drift-y: 46vh; --petal-sway-y: -28px; --petal-rot-z: 480deg; }
+.tet-petal-15 { left: 17.8vw; top: 19.0vh; width: 16.0px; height: 16.0px; animation-delay: 1.00s; animation-duration: 7.00s; --petal-drift-x: 124vw; --petal-drift-y: 62vh; --petal-sway-y: 38px;  --petal-rot-z: 600deg; }
+.tet-petal-16 { left: 20.6vw; top: 5.0vh;  width: 22.0px; height: 22.0px; animation-delay: 1.20s; animation-duration: 6.80s; --petal-drift-x: 68vw;  --petal-drift-y: 78vh; --petal-sway-y: -18px; --petal-rot-z: 720deg; }
+.tet-petal-17 { left: 1.0vw;  top: 8.5vh;  width: 12.5px; height: 12.5px; animation-delay: 1.40s; animation-duration: 6.60s; --petal-drift-x: 82vw;  --petal-drift-y: 30vh; --petal-sway-y: 28px;  --petal-rot-z: 360deg; }
+.tet-petal-18 { left: 3.8vw;  top: 12.0vh; width: 16.0px; height: 16.0px; animation-delay: 1.60s; animation-duration: 6.40s; --petal-drift-x: 96vw;  --petal-drift-y: 46vh; --petal-sway-y: -38px; --petal-rot-z: 480deg; }
+.tet-petal-19 { left: 6.6vw;  top: 15.5vh; width: 9.0px;  height: 9.0px;  animation-delay: 1.80s; animation-duration: 6.20s; --petal-drift-x: 110vw; --petal-drift-y: 62vh; --petal-sway-y: 18px;  --petal-rot-z: 600deg; }
+.tet-petal-20 { left: 9.4vw;  top: 19.0vh; width: 12.5px; height: 12.5px; animation-delay: 2.00s; animation-duration: 6.00s; --petal-drift-x: 124vw; --petal-drift-y: 78vh; --petal-sway-y: -28px; --petal-rot-z: 720deg; }
+.tet-petal-21 { left: -6vw;   top: 76vh;   width: 18.0px; height: 18.0px; animation-delay: 2.20s; animation-duration: 5.80s; --petal-drift-x: 68vw;  --petal-drift-y: 30vh; --petal-sway-y: 38px;  --petal-rot-z: 360deg; }
+.tet-petal-22 { left: -11vw;  top: 10vh;   width: 9.0px;  height: 9.0px;  animation-delay: 2.40s; animation-duration: 5.60s; --petal-drift-x: 82vw;  --petal-drift-y: 46vh; --petal-sway-y: -18px; --petal-rot-z: 480deg; }
+.tet-petal-23 { left: -16vw;  top: 21vh;   width: 12.5px; height: 12.5px; animation-delay: 2.60s; animation-duration: 5.40s; --petal-drift-x: 96vw;  --petal-drift-y: 62vh; --petal-sway-y: 28px;  --petal-rot-z: 600deg; }
+.tet-petal-24 { left: -21vw;  top: 32vh;   width: 16.0px; height: 16.0px; animation-delay: 2.80s; animation-duration: 5.20s; --petal-drift-x: 110vw; --petal-drift-y: 78vh; --petal-sway-y: -38px; --petal-rot-z: 720deg; }
+.tet-petal-25 { left: -6vw;   top: 43vh;   width: 9.0px;  height: 9.0px;  animation-delay: 3.00s; animation-duration: 5.00s; --petal-drift-x: 124vw; --petal-drift-y: 30vh; --petal-sway-y: 18px;  --petal-rot-z: 360deg; }
+.tet-petal-26 { left: -11vw;  top: 54vh;   width: 22.0px; height: 22.0px; animation-delay: 3.20s; animation-duration: 4.80s; --petal-drift-x: 68vw;  --petal-drift-y: 46vh; --petal-sway-y: -28px; --petal-rot-z: 480deg; }
+.tet-petal-27 { left: -16vw;  top: 65vh;   width: 16.0px; height: 16.0px; animation-delay: 3.40s; animation-duration: 4.60s; --petal-drift-x: 82vw;  --petal-drift-y: 62vh; --petal-sway-y: 38px;  --petal-rot-z: 600deg; }
+.tet-petal-28 { left: -21vw;  top: 76vh;   width: 9.0px;  height: 9.0px;  animation-delay: 3.60s; animation-duration: 4.50s; --petal-drift-x: 96vw;  --petal-drift-y: 78vh; --petal-sway-y: -18px; --petal-rot-z: 720deg; }
+.tet-petal-29 { left: -6vw;   top: 10vh;   width: 12.5px; height: 12.5px; animation-delay: 3.80s; animation-duration: 4.50s; --petal-drift-x: 110vw; --petal-drift-y: 30vh; --petal-sway-y: 28px;  --petal-rot-z: 360deg; }
+.tet-petal-30 { left: -11vw;  top: 21vh;   width: 16.0px; height: 16.0px; animation-delay: 4.00s; animation-duration: 4.50s; --petal-drift-x: 124vw; --petal-drift-y: 46vh; --petal-sway-y: -38px; --petal-rot-z: 480deg; }
+.tet-petal-31 { left: -16vw;  top: 32vh;   width: 18.0px; height: 18.0px; animation-delay: 4.20s; animation-duration: 4.50s; --petal-drift-x: 68vw;  --petal-drift-y: 62vh; --petal-sway-y: 18px;  --petal-rot-z: 600deg; }
+.tet-petal-32 { left: -21vw;  top: 43vh;   width: 12.5px; height: 12.5px; animation-delay: 4.40s; animation-duration: 4.50s; --petal-drift-x: 82vw;  --petal-drift-y: 78vh; --petal-sway-y: -28px; --petal-rot-z: 720deg; }
+
+/* --- Keyframes đồng bộ 8 giây --- */
+@keyframes tet-intro-out {
+    0%, 84% { opacity: 1; }
+    100% { opacity: 0; visibility: hidden; }
+}
+
+@keyframes tet-silk-glide-1 {
+    0% { opacity: 0.25; transform: translate3d(-16%, -6px, 0) rotate(-2deg); }
+    18% { opacity: 0.9; }
+    84% { opacity: 0.7; }
+    100% { opacity: 0; transform: translate3d(18%, 12px, 0) rotate(1deg); }
+}
+
+@keyframes tet-silk-glide-2 {
+    0% { opacity: 0.2; transform: translate3d(-20%, 8px, 0) rotate(2deg); }
+    20% { opacity: 0.75; }
+    84% { opacity: 0.55; }
+    100% { opacity: 0; transform: translate3d(20%, -6px, 0) rotate(-1deg); }
+}
+
+@keyframes tet-ribbon-flow {
+    0% {
+        opacity: 0.9;
+        transform: translateY(-4px);
+    }
+    50% {
+        opacity: 0.95;
+        transform: translateY(3px);
+    }
+    84% {
+        opacity: 0.9;
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-2px);
+    }
+}
+
+@keyframes tet-branch-wind-left {
+    0% { transform: rotate(0deg); }
+    25% { transform: rotate(2.6deg); }
+    50% { transform: rotate(0.9deg); }
+    75% { transform: rotate(3.4deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes tet-branch-wind-right {
+    0% { transform: rotate(0deg); }
+    28% { transform: rotate(-2.6deg); }
+    55% { transform: rotate(-0.9deg); }
+    80% { transform: rotate(-3.3deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes tet-swing-strong {
+    0% { transform: rotate(-6deg); }
+    25% { transform: rotate(2.5deg); }
+    50% { transform: rotate(6.8deg); }
+    75% { transform: rotate(-2deg); }
+    100% { transform: rotate(-6deg); }
+}
+
+@keyframes tet-swing-soft {
+    0% { transform: rotate(4.2deg); }
+    50% { transform: rotate(-4.6deg); }
+    100% { transform: rotate(4.2deg); }
+}
+
+@keyframes tet-petal-wind-right {
+    0% {
+        opacity: 0.92;
+        transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.8);
+    }
+    30% {
+        opacity: 0.95;
+        transform: translate3d(calc(var(--petal-drift-x) * 0.28), calc(var(--petal-drift-y) * 0.22 + var(--petal-sway-y)), 0) rotateX(75deg) rotateY(45deg) rotateZ(110deg) scale(1);
+    }
+    65% {
+        opacity: 0.88;
+        transform: translate3d(calc(var(--petal-drift-x) * 0.65), calc(var(--petal-drift-y) * 0.6 - var(--petal-sway-y)), 0) rotateX(160deg) rotateY(-50deg) rotateZ(230deg) scale(0.95);
+    }
+    86% {
+        opacity: 0.7;
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(var(--petal-drift-x), var(--petal-drift-y), 0) rotateX(260deg) rotateY(70deg) rotateZ(var(--petal-rot-z)) scale(0.82);
+    }
+}
+
+@keyframes tet-glow {
+    from { opacity: .25; transform: scale(.65); }
+    to { opacity: .95; transform: scale(1.35); }
+}
+
+/* --- Responsive tự co giãn trên Tablet & Mobile --- */
+@media (max-width: 1024px) {
+    .tet-ribbon { height: clamp(95px, 16vw, 155px); }
+    .tet-branch-wrap { width: clamp(190px, 29vw, 310px); }
+}
+
+@media (max-width: 700px) {
+    .tet-ribbon { height: clamp(78px, 18vw, 115px); }
+    .tet-branch-wrap { width: 175px; top: -6px; }
+}
+
+@media (max-width: 390px) {
+    .tet-ribbon { height: 70px; }
+    .tet-branch-wrap { width: 142px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tet-intro, .tet-silk-mist, .tet-ribbon, .tet-branch-wrap, .tet-lantern-wrap, .tet-sign-wrap, .tet-petal {
+        animation-duration: .01ms !important;
+    }
+}
