@@ -1,0 +1,12 @@
+.hero-copy h1 .hero-less {
+    display: inline-block;
+    font-size: 0.8em;
+    line-height: 1.2;
+    font-weight: 400;
+}
+
+.hero-copy h1 .hero-fashion {
+    display: inline-block;
+    font-size: 1.5em;
+    line-height: 1.1;
+}
