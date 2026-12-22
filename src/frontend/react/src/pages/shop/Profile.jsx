@@ -10,6 +10,7 @@ import {
     uploadAvatar,
 } from '../../services/profileService.js'
 import '../../styles/Profile.css'
+import Reviews from './Reviews.jsx'
 
 const tierNames = {
     bronze: 'Đồng',
@@ -25,7 +26,7 @@ function formatCompactMoney(value) {
     }).format(amount) + 'đ'
 }
 
-export default function Profile({ onNavigate }) {
+export default function Profile({ onNavigate, initialTab = 'profile' }) {
     const { user, refreshProfile, logout } = useAuth()
 
     const [form, setForm] = useState({
@@ -43,7 +44,7 @@ export default function Profile({ onNavigate }) {
 
     const [message, setMessage] = useState('')
     const [error, setError] = useState('')
-    const [tab, setTab] = useState('profile')
+    const [tab, setTab] = useState(initialTab)
     const [busy, setBusy] = useState(false)
     const [showOldPassword, setShowOldPassword] = useState(false)
     const [showNewPassword, setShowNewPassword] = useState(false)
@@ -354,7 +355,14 @@ export default function Profile({ onNavigate }) {
                             Địa chỉ giao hàng
                         </button>
 
-                        <button type="button" onClick={() => onNavigate?.('reviews')}>
+                        <button
+                            type="button"
+                            className={tab === 'reviews' ? 'active' : ''}
+                            onClick={() => {
+                                setTab('reviews')
+                                clearNotice()
+                            }}
+                        >
                             Đánh giá của tôi
                         </button>
 
@@ -649,6 +657,8 @@ export default function Profile({ onNavigate }) {
                                 </form>
                             )}
                         </div>
+                    ) : tab === 'reviews' ? (
+                        <Reviews />
                     ) : (
                         <form className="profile-password-card" onSubmit={savePassword}>
                             <h2>Đổi mật khẩu</h2>
