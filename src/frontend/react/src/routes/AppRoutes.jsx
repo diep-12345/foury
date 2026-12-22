@@ -170,6 +170,25 @@ export default function AppRoutes({
         )
     }
 
+    if (page === 'reviews') {
+        return (
+            <ProtectedRoute
+                allowed={Boolean(user)}
+                fallback={
+                    <main className="page-container">
+                        <div className="empty-state">
+                            <h2>Bạn chưa đăng nhập</h2>
+                            <p>Đăng nhập để xem đánh giá của bạn.</p>
+                            <button className="primary-button" onClick={onOpenAuth}>Đăng nhập</button>
+                        </div>
+                    </main>
+                }
+            >
+                <Profile onNavigate={navigate} initialTab="reviews" />
+            </ProtectedRoute>
+        )
+    }
+
     if (page === 'admin') {
         return (
             <ProtectedRoute
