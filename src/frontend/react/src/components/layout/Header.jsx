@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useCart } from '../../hooks/useCart.js'
 import '../../styles/animation/CartAnimation.css'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 
 export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
     const [menuOpen, setMenuOpen] = useState(false)
@@ -213,10 +214,17 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
                                     onClick={() => go('profile')}
                                 >
                                     <span className="avatar-small">
-                                        <i className="fa-regular fa-user" />
-                                    </span>
-                                    <span>{user.full_name || 'Tài khoản'}</span>
-                                </button>
+                                        {user.avatar_url ? (
+                                            <img
+                                                src={resolveMediaUrl(user.avatar_url)}
+                                                alt={user.full_name || 'Ảnh đại diện'}
+                                             />
+                                            ) : (
+                                                <i className="fa-regular fa-user" />
+                                            )}
+                                        </span>
+                                        <span>{user.full_name || 'Tài khoản'}</span>
+                                    </button>
 
                                 <button
                                     className="logout-link"
