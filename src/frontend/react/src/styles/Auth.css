@@ -203,6 +203,12 @@
     font-size: 10px;
 }
 
+.foury-auth-hint2 {
+    margin: -12px 0 0;
+    color: var(--foury-text, #99877e);
+    font-size: 10px;
+}
+
 /* FORGOT PASSWORD */
 
 .foury-auth-forgot {

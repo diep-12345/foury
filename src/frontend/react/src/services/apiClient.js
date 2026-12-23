@@ -1,4 +1,4 @@
-// khai báo cấu hình chung cho việc gọi API từ Frontend React
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 const TOKEN_KEY = 'foury-token'
 
@@ -18,20 +18,16 @@ export function getAuthToken() {
     return localStorage.getItem(TOKEN_KEY)
 }
 
-// Ảnh upload (vd /uploads/reviews/x.jpg) nằm ở Backend; khi deploy khác domain cần ghép base URL
 export function resolveMediaUrl(url) {
     if (!url) return url
     if (/^(https?:|data:)/i.test(url)) return url
     return `${API_BASE_URL}${url}`
 }
 
-// Lấy thông báo lỗi dễ hiểu từ phản hồi của Backend
-// (Backend trả {success:false, message, errors?} hoặc {detail})
 function extractErrorMessage(data) {
     if (typeof data === 'string' && data) return data
 
     if (data && typeof data === 'object') {
-        // Lỗi 422 của FastAPI: detail là mảng, Backend tự định dạng thì dùng errors
         const list = Array.isArray(data.errors)
             ? data.errors
             : Array.isArray(data.detail)
@@ -40,7 +36,10 @@ function extractErrorMessage(data) {
 
         if (list.length > 0) {
             const first = list[0]
-            const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : ''
+            const field = Array.isArray(first.loc)
+                ? first.loc[first.loc.length - 1]
+                : ''
+
             return field ? `${field}: ${first.msg}` : first.msg
         }
 
@@ -58,6 +57,10 @@ export async function apiRequest(endpoint, options = {}) {
 
     if (options.body !== undefined && !isFormData) {
         headers['Content-Type'] = 'application/json'
+    }
+
+    if (isFormData) {
+        delete headers['Content-Type']
     }
 
     if (token) {
@@ -80,8 +83,6 @@ export async function apiRequest(endpoint, options = {}) {
     const contentType = response.headers.get('content-type') || ''
     const isJson = contentType.includes('application/json')
 
-    // Nếu gọi nhầm đường dẫn không có proxy, Vite trả về index.html (text/html) với mã 200.
-    // Báo lỗi rõ ràng thay vì để các component nhận về một chuỗi HTML.
     if (response.ok && !isJson) {
         throw new Error(`Phản hồi không phải JSON từ ${endpoint}. Kiểm tra đường dẫn API và proxy.`)
     }
@@ -92,7 +93,6 @@ export async function apiRequest(endpoint, options = {}) {
         const error = new Error(extractErrorMessage(data))
         error.status = response.status
 
-        // Token hết hạn/bị thu hồi: báo cho AuthContext đăng xuất
         if (response.status === 401 && token) {
             window.dispatchEvent(new CustomEvent('foury:unauthorized'))
         }
@@ -101,6 +101,11 @@ export async function apiRequest(endpoint, options = {}) {
     }
 
     return data
+}
+
+function createBody(body) {
+    if (body === undefined) return undefined
+    return body instanceof FormData ? body : JSON.stringify(body)
 }
 
 export function get(endpoint, params = {}, options = {}) {
@@ -121,7 +126,7 @@ export function post(endpoint, body, options = {}) {
     return apiRequest(endpoint, {
         ...options,
         method: 'POST',
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        body: createBody(body),
     })
 }
 
@@ -129,7 +134,7 @@ export function put(endpoint, body, options = {}) {
     return apiRequest(endpoint, {
         ...options,
         method: 'PUT',
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        body: createBody(body),
     })
 }
 
@@ -137,7 +142,7 @@ export function patch(endpoint, body, options = {}) {
     return apiRequest(endpoint, {
         ...options,
         method: 'PATCH',
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        body: createBody(body),
     })
 }
 

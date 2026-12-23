@@ -52,6 +52,25 @@ function formatRelativeTime(dateString) {
         )
 }
 
+function ArrowIcon() {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+        </svg>
+    )
+}
+
 export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
     const [blog, setBlog] = useState(null)
     const [related, setRelated] = useState([])
@@ -76,7 +95,7 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                 if (!active) return
 
                 setBlog(detail)
-                setLikeCount(detail.like_count || 0)
+                setLikeCount(Number(detail.like_count || 0))
                 setLiked(getLikedSet().has(String(detail.blog_id)))
 
                 setRelated(
@@ -107,8 +126,11 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
             const stored = getLikedSet()
             const id = String(blogId)
 
-            if (liked) stored.delete(id)
-            else stored.add(id)
+            if (liked) {
+                stored.delete(id)
+            } else {
+                stored.add(id)
+            }
 
             localStorage.setItem(
                 LIKES_KEY,
@@ -210,6 +232,7 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                     <div className="blog-related-grid">
                         {visibleRelated.map(item => (
                             <button
+                                type="button"
                                 className="blog-related-card"
                                 key={item.blog_id}
                                 onClick={() => onOpenBlog?.(item.blog_id)}
@@ -226,11 +249,17 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                                 </span>
 
                                 <span className="blog-related-copy">
-                                    <span>THE FOURY JOURNAL</span>
-                                    <strong>{item.title}</strong>
+                                    <span className="blog-related-label">
+                                        THE FOURY JOURNAL
+                                    </span>
+
+                                    <strong className="blog-related-title">
+                                        {item.title || 'Bài viết chưa có tiêu đề'}
+                                    </strong>
+
                                     <span className="blog-related-read">
                                         Đọc tiếp
-                                        <i className="fa-solid fa-arrow-right" />
+                                        <ArrowIcon />
                                     </span>
                                 </span>
                             </button>
@@ -238,14 +267,23 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                     </div>
 
                     {related.length > 3 && (
-                        <button
-                            className="blog-related-more"
-                            onClick={() => setShowAllRelated(v => !v)}
-                        >
-                            {showAllRelated
-                                ? 'Thu gọn'
-                                : 'Xem thêm bài viết'}
-                        </button>
+                        <div className="blog-related-more-wrap">
+                            <button
+                                type="button"
+                                className="blog-related-more"
+                                onClick={() => setShowAllRelated(v => !v)}
+                            >
+                                <span>
+                                    {showAllRelated
+                                        ? 'Thu gọn'
+                                        : 'Xem thêm'}
+                                </span>
+
+                                <span className={`blog-related-more-icon ${showAllRelated ? 'is-expanded' : ''}`}>
+                                    <ArrowIcon />
+                                </span>
+                            </button>
+                        </div>
                     )}
                 </section>
             )}

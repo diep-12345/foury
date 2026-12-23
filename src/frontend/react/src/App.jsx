@@ -9,6 +9,8 @@ import AuthModal from './components/common/AuthModal.jsx'
 import ChatbotWidget from './components/shop/ChatbotWidget.jsx'
 import Toast from './components/common/Toast.jsx'
 import './pages/shop/comments/BlogEditorial.css'
+import TetIntro from './components/common/TetIntro.jsx'
+import PetalClickEffect from './components/common/PetalClickEffect.jsx'
 
 export default function App() {
     const nav = useShopNavigation()
@@ -32,6 +34,8 @@ export default function App() {
 
     return (
         <>
+            <PetalClickEffect />
+            <TetIntro />
             <ShopLayout
                 page={nav.page}
                 onNavigate={nav.navigate}
