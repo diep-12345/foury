@@ -15,23 +15,10 @@ ALTER TABLE return_requests
     ADD COLUMN IF NOT EXISTS decided_at TIMESTAMPTZ;
 
 -- 2. Ràng buộc phương thức trả hàng và trạng thái xử lý hoàn hàng
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conname = 'ck_return_requests_method'
-    ) THEN
-        ALTER TABLE return_requests
-        ADD CONSTRAINT ck_return_requests_method
-        CHECK (return_method = 'pickup');
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conname = 'ck_return_requests_processing_status'
-    ) THEN
-        ALTER TABLE return_requests
-        ADD CONSTRAINT ck_return_requests_processing_status
+ALTER TABLE return_requests
+    ADD CONSTRAINT ck_return_requests_method
+        CHECK (return_method = 'pickup'),
+    ADD CONSTRAINT ck_return_requests_processing_status
         CHECK (
             processing_status IN (
                 'not_started',
@@ -42,8 +29,6 @@ BEGIN
                 'completed'
             )
         );
-    END IF;
-END $$;
 
 -- 3. Các sản phẩm trong yêu cầu hoàn hàng
 CREATE TABLE IF NOT EXISTS return_items (

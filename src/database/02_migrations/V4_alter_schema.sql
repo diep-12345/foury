@@ -1,83 +1,37 @@
 -- Chuẩn hóa bảng admin_logs (CHECK constraint cho action, DEFAULT '{}' cho JSONB metadata)
 BEGIN;
 
--- 1. Kiểm tra dữ liệu hiện có trong admin_logs trước khi gắn CHECK constraint
-DO $$
-DECLARE
-    v_invalid_actions TEXT;
-BEGIN
-    SELECT string_agg(DISTINCT action, ', ')
-    INTO v_invalid_actions
-    FROM admin_logs
-    WHERE action NOT IN (
-        'CREATE_PRODUCT',
-        'UPDATE_PRODUCT',
-        'DELETE_PRODUCT',
-        'UPDATE_PRODUCT_PRICE',
-        'UPDATE_STOCK',
-        'CREATE_CATEGORY',
-        'UPDATE_CATEGORY',
-        'UPDATE_ORDER_STATUS',
-        'CANCEL_ORDER',
-        'LOCK_USER',
-        'UNLOCK_USER',
-        'CREATE_VOUCHER',
-        'UPDATE_VOUCHER',
-        'HIDE_REVIEW',
-        'SHOW_REVIEW',
-        'APPROVE_RETURN',
-        'REJECT_RETURN',
-        'PROCESS_REFUND',
-        'HIDE_BLOG',
-        'SHOW_BLOG',
-        'HIDE_COMMENT',
-        'SHOW_COMMENT'
+-- 1. Thêm CHECK constraint cho cột action (PostgreSQL tự kiểm tra dữ liệu hiện có)
+ALTER TABLE admin_logs
+    ADD CONSTRAINT ck_admin_logs_action
+    CHECK (
+        action IN (
+            'CREATE_PRODUCT',
+            'UPDATE_PRODUCT',
+            'DELETE_PRODUCT',
+            'UPDATE_PRODUCT_PRICE',
+            'UPDATE_STOCK',
+            'CREATE_CATEGORY',
+            'UPDATE_CATEGORY',
+            'UPDATE_ORDER_STATUS',
+            'CANCEL_ORDER',
+            'LOCK_USER',
+            'UNLOCK_USER',
+            'CREATE_VOUCHER',
+            'UPDATE_VOUCHER',
+            'HIDE_REVIEW',
+            'SHOW_REVIEW',
+            'APPROVE_RETURN',
+            'REJECT_RETURN',
+            'PROCESS_REFUND',
+            'HIDE_BLOG',
+            'SHOW_BLOG',
+            'HIDE_COMMENT',
+            'SHOW_COMMENT'
+        )
     );
 
-    IF v_invalid_actions IS NOT NULL THEN
-        RAISE EXCEPTION 'admin_logs chứa action không hợp lệ: %. Vui lòng chuẩn hóa trước khi chạy V4.', v_invalid_actions;
-    END IF;
-END $$;
-
--- 2. Thêm CHECK constraint cho cột action 
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conname = 'ck_admin_logs_action'
-    ) THEN
-        ALTER TABLE admin_logs
-        ADD CONSTRAINT ck_admin_logs_action
-        CHECK (
-            action IN (
-                'CREATE_PRODUCT',
-                'UPDATE_PRODUCT',
-                'DELETE_PRODUCT',
-                'UPDATE_PRODUCT_PRICE',
-                'UPDATE_STOCK',
-                'CREATE_CATEGORY',
-                'UPDATE_CATEGORY',
-                'UPDATE_ORDER_STATUS',
-                'CANCEL_ORDER',
-                'LOCK_USER',
-                'UNLOCK_USER',
-                'CREATE_VOUCHER',
-                'UPDATE_VOUCHER',
-                'HIDE_REVIEW',
-                'SHOW_REVIEW',
-                'APPROVE_RETURN',
-                'REJECT_RETURN',
-                'PROCESS_REFUND',
-                'HIDE_BLOG',
-                'SHOW_BLOG',
-                'HIDE_COMMENT',
-                'SHOW_COMMENT'
-            )
-        );
-    END IF;
-END $$;
-
--- 3. Đặt DEFAULT cho các cột JSONB metadata (old_data, new_data) 
+-- 2. Đặt DEFAULT cho các cột JSONB metadata (old_data, new_data) 
 ALTER TABLE admin_logs
     ALTER COLUMN old_data SET DEFAULT '{}'::jsonb,
     ALTER COLUMN new_data SET DEFAULT '{}'::jsonb;
@@ -134,32 +88,11 @@ WHERE min_tier_id IS NULL;
 -- Ràng buộc giá cho vouchers:
 -- - Voucher phần trăm không vượt quá 100%
 -- - Voucher giảm thẳng (fixed) phải có giá trị đơn tối thiểu >= mức giảm (tránh đơn 0đ)
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'ck_vouchers_percent_max'
-    ) THEN
-        ALTER TABLE vouchers
-        ADD CONSTRAINT ck_vouchers_percent_max
-        CHECK (discount_type <> 'percent' OR discount_value <= 100);
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'ck_vouchers_fixed_min_order'
-    ) THEN
-        ALTER TABLE vouchers
-        ADD CONSTRAINT ck_vouchers_fixed_min_order
+ALTER TABLE vouchers
+    ADD CONSTRAINT ck_vouchers_percent_max
+        CHECK (discount_type <> 'percent' OR discount_value <= 100),
+    ADD CONSTRAINT ck_vouchers_fixed_min_order
         CHECK (discount_type <> 'fixed' OR min_order_amount >= discount_value);
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'ck_orders_total_covers_shipping'
-    ) THEN
-        ALTER TABLE orders
-        ADD CONSTRAINT ck_orders_total_covers_shipping
-        CHECK (total_amount >= COALESCE(shipping_fee, 0));
-    END IF;
-END $$;
 
 -- 4. Tạo bảng ví voucher của khách hàng (user_vouchers)
 CREATE TABLE IF NOT EXISTS user_vouchers (
@@ -192,8 +125,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_users_default_tier ON users;
-CREATE TRIGGER trg_users_default_tier
+CREATE OR REPLACE TRIGGER trg_users_default_tier
     BEFORE INSERT ON users
     FOR EACH ROW
     EXECUTE FUNCTION fn_set_default_user_tier();
@@ -239,14 +171,10 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_users_grant_bronze_vouchers ON users;
-CREATE TRIGGER trg_users_grant_bronze_vouchers
+CREATE OR REPLACE TRIGGER trg_users_grant_bronze_vouchers
     AFTER INSERT ON users
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_user_grant_vouchers();
-
--- Xóa signature cũ (nếu có) trước khi tạo bản có tham số chu kỳ 1 năm
-DROP FUNCTION IF EXISTS fn_recalculate_user_tier(INT);
 
 CREATE OR REPLACE FUNCTION fn_recalculate_user_tier(
     p_user_id INT,
@@ -425,8 +353,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_orders_update_user_tier ON orders;
-CREATE TRIGGER trg_orders_update_user_tier
+CREATE OR REPLACE TRIGGER trg_orders_update_user_tier
     AFTER INSERT OR UPDATE OF status, total_amount ON orders
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_orders_update_user_tier();
