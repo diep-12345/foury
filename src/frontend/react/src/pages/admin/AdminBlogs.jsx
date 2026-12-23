@@ -1,141 +1,310 @@
 import { useEffect, useState } from 'react'
-import { createAdminBlog, deleteAdminBlog, fetchAdminBlogs, updateAdminBlog } from '../../services/admin/adminService.js'
+import {
+  fetchAdminBlogs,
+  fetchAdminBlogAuthors,
+  createAdminBlog,
+  updateAdminBlogStatus,
+  deleteAdminBlog,
+} from '../../services/admin/adminService.js'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 
-const emptyForm = { title: '', content: '', coverImageFile: null, removeCoverImage: false }
+const BLOG_STATUS_META = {
+  published: { label: 'Đã duyệt', cls: 'status-active' },
+  approved: { label: 'Đã duyệt', cls: 'status-active' },
+  pending: { label: 'Chờ duyệt', cls: 'status-pending' },
+  rejected: { label: 'Từ chối', cls: 'status-cancelled' },
+  hidden: { label: 'Đang ẩn', cls: 'status-cancelled' },
+}
 
-export default function AdminBlogs() {
+export default function AdminBlogs({ initialFilter = {} }) {
   const [blogs, setBlogs] = useState([])
+  const [authors, setAuthors] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const limit = 10
+  const limit = 20
 
+  const [queryInput, setQueryInput] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [searchInput, setSearchInput] = useState('')
+  const [authorIdFilter, setAuthorIdFilter] = useState('')
+  const [dateFilter, setDateFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState(initialFilter.status || 'all')
+
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(emptyForm)
-  const [saving, setSaving] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [content, setContent] = useState('')
+  const [coverFile, setCoverFile] = useState(null)
 
-  async function load(targetPage = page, targetKeyword = keyword) {
-    setLoading(true); setError('')
+  useEffect(() => {
+    fetchAdminBlogAuthors()
+      .then((list) => setAuthors(Array.isArray(list) ? list : []))
+      .catch(() => setAuthors([]))
+  }, [])
+
+  async function load() {
+    setLoading(true)
+    setError('')
     try {
-      const res = await fetchAdminBlogs({ page: targetPage, limit, keyword: targetKeyword })
-      setBlogs(res?.items || [])
-      setTotal(res?.total ?? 0)
-    } catch (err) { setError(err.message) } finally { setLoading(false) }
+      const data = await fetchAdminBlogs({
+        page,
+        limit,
+        keyword: keyword || undefined,
+        author_id: authorIdFilter || undefined,
+        status: statusFilter,
+        from: dateFilter || undefined,
+        to: dateFilter || undefined,
+      })
+      setBlogs(Array.isArray(data?.items) ? data.items : [])
+      setTotal(Number(data?.total || 0))
+    } catch (err) {
+      setError(err.message || 'Không tải được danh sách bài viết.')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  useEffect(() => { load(page, keyword) }, [page, keyword])
+  useEffect(() => {
+    load()
+  }, [page, keyword, authorIdFilter, statusFilter, dateFilter])
 
-  function handleSearch(e) { e.preventDefault(); setPage(1); setKeyword(searchInput.trim()) }
-  function openCreate() { setEditing(null); setForm(emptyForm); setModalOpen(true) }
-  function openEdit(blog) {
-    setEditing(blog)
-    setForm({ title: blog.title || '', content: blog.content || '', coverImageFile: null, removeCoverImage: false })
-    setModalOpen(true)
-  }
-
-  async function handleSubmit(e) {
+  async function handleCreate(e) {
     e.preventDefault()
-    if (!form.title.trim() || !form.content.trim()) { setError('Vui lòng nhập đầy đủ tiêu đề và nội dung bài viết.'); return }
-    setSaving(true); setError(''); setNotice('')
+    setSaving(true)
+    setError('')
+    setNotice('')
     try {
-      if (editing) {
-        await updateAdminBlog(editing.blog_id, {
-          title: form.title.trim(),
-          content: form.content.trim(),
-          coverImageFile: form.coverImageFile,
-          removeCoverImage: form.removeCoverImage,
-        })
-        setNotice('Đã cập nhật bài viết.')
-      } else {
-        await createAdminBlog({ title: form.title.trim(), content: form.content.trim(), coverImageFile: form.coverImageFile })
-        setNotice('Đã đăng bài viết mới.')
-      }
-      setModalOpen(false)
-      await load(page, keyword)
-    } catch (err) { setError(err.message) } finally { setSaving(false) }
+      await createAdminBlog({
+        title: title.trim(),
+        content,
+        coverImageFile: coverFile,
+      })
+      setNotice(`Đã đăng bài viết "${title.trim()}".`)
+      setCreateOpen(false)
+      setTitle('')
+      setContent('')
+      setCoverFile(null)
+      setPage(1)
+      await load()
+    } catch (err) {
+      setError(err.message || 'Không tạo được bài viết.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleChangeStatus(blog, nextStatus) {
+    setError('')
+    setNotice('')
+    try {
+      await updateAdminBlogStatus(blog.blog_id, nextStatus)
+      setNotice(
+        `Đã cập nhật bài viết "${blog.title}" sang trạng thái ${
+          nextStatus === 'published' ? 'Đã duyệt' : 'Từ chối'
+        }.`
+      )
+      await load()
+    } catch (err) {
+      setError(err.message || 'Không cập nhật được trạng thái bài viết.')
+    }
   }
 
   async function handleDelete(blog) {
     if (!window.confirm(`Bạn chắc chắn muốn xóa bài viết "${blog.title}"?`)) return
-    setError(''); setNotice('')
+    setError('')
+    setNotice('')
     try {
       await deleteAdminBlog(blog.blog_id)
-      setNotice('Đã xóa bài viết.')
-      await load(page, keyword)
-    } catch (err) { setError(err.message) }
+      setNotice(`Đã xóa bài viết "${blog.title}".`)
+      await load()
+    } catch (err) {
+      setError(err.message || 'Không xóa được bài viết.')
+    }
   }
 
   const totalPages = Math.max(1, Math.ceil(total / limit))
 
   return (
-    <div className="admin-page">
+    <section className="admin-page">
       <div className="admin-page-heading">
-        <div><p className="admin-eyebrow">QUẢN LÝ NỘI DUNG</p><h1>Bài viết</h1><p className="admin-subtitle">Quản lý, chỉnh sửa và kiểm duyệt bài viết trên Soléa.</p></div>
-        <button className="admin-primary-button" onClick={openCreate}>＋ Viết bài mới</button>
+        <div>
+          <p className="admin-eyebrow">NỘI DUNG</p>
+          <h1>Bài viết <span>Soléa</span></h1>
+          <p className="admin-subtitle">Kiểm duyệt bài viết, lọc theo tác giả và thời gian đăng.</p>
+        </div>
+        <button className="admin-primary-button" onClick={() => setCreateOpen(true)}>+ Tạo bài viết</button>
       </div>
 
-      {notice && <div className="admin-alert success">{notice}<button onClick={() => setNotice('')}>×</button></div>}
-      {error && <div className="admin-alert error">{error}<button onClick={() => setError('')}>×</button></div>}
+      {error && <div className="admin-alert error"><span>{error}</span><button onClick={() => setError('')}>×</button></div>}
+      {notice && <div className="admin-alert success"><span>{notice}</span><button onClick={() => setNotice('')}>×</button></div>}
 
-      <section className="admin-panel">
-        <form className="admin-toolbar" onSubmit={handleSearch}>
-          <label className="admin-search">⌕ <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Tìm theo tiêu đề bài viết..." /></label>
-          <button type="submit" className="admin-outline-button">Tìm kiếm</button>
-          <button type="button" className="admin-outline-button" onClick={() => { setSearchInput(''); setKeyword(''); setPage(1) }}>↻ Làm mới</button>
+      <article className="admin-panel">
+        <form
+          className="admin-toolbar"
+          style={{ flexWrap: 'wrap' }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            setPage(1)
+            setKeyword(queryInput.trim())
+          }}
+        >
+          <label className="admin-search">
+            <span>⌕</span>
+            <input
+              type="text"
+              placeholder="Tìm theo tiêu đề bài viết..."
+              value={queryInput}
+              onChange={(e) => setQueryInput(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="admin-primary-button" disabled={loading}>Tìm</button>
+
+          <select
+            value={authorIdFilter}
+            onChange={(e) => {
+              setPage(1)
+              setAuthorIdFilter(e.target.value)
+            }}
+          >
+            <option value="">Tất cả tác giả</option>
+            {authors.map((a) => (
+              <option key={a.user_id || a.author_id} value={a.user_id || a.author_id}>
+                {a.full_name || a.author_name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setPage(1)
+              setStatusFilter(e.target.value)
+            }}
+          >
+            <option value="all">Tất cả trạng thái</option>
+            <option value="published">Đã duyệt</option>
+            <option value="pending">Chờ duyệt</option>
+            <option value="rejected">Từ chối</option>
+          </select>
+
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => {
+              setPage(1)
+              setDateFilter(e.target.value)
+            }}
+            style={{ height: 37, border: '1px solid #eee7e8', borderRadius: 8, padding: '0 11px', fontSize: 11 }}
+          />
+
+          <button
+            type="button"
+            className="admin-outline-button"
+            onClick={load}
+            disabled={loading}
+          >
+            {loading ? 'Đang tải...' : '↻ Làm mới'}
+          </button>
+
+          <span className="admin-result-count">
+            Tổng: {total.toLocaleString('vi-VN')} bài viết
+          </span>
         </form>
 
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>MÃ</th><th>TIÊU ĐỀ</th><th>TÁC GIẢ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+            <thead>
+              <tr>
+                <th>BÀI VIẾT</th>
+                <th>TÁC GIẢ</th>
+                <th>NGÀY ĐĂNG</th>
+                <th>TRẠNG THÁI</th>
+                <th>THAO TÁC</th>
+              </tr>
+            </thead>
             <tbody>
-              {loading ? <tr><td colSpan="5" className="table-message">Đang tải danh sách bài viết...</td></tr> : blogs.length === 0 ? <tr><td colSpan="5" className="table-message">Chưa có bài viết nào.</td></tr> : blogs.map((blog) => (
-                <tr key={blog.blog_id}>
-                  <td>#{blog.blog_id}</td>
-                  <td><b>{blog.title}</b><small style={{ display: 'block', opacity: 0.75 }}>{(blog.content || '').slice(0, 70)}...</small></td>
-                  <td>{blog.author?.full_name || `User #${blog.user_id}`}</td>
-                  <td><span className="admin-badge success">{blog.status || 'published'}</span></td>
-                  <td><div className="table-actions"><button onClick={() => openEdit(blog)}>Sửa</button><button className="danger-link" onClick={() => handleDelete(blog)}>Xóa</button></div></td>
-                </tr>
-              ))}
+              {loading && <tr><td colSpan="5" className="table-message">Đang tải danh sách bài viết...</td></tr>}
+              {!loading && blogs.length === 0 && (
+                <tr><td colSpan="5" className="table-message">Không có bài viết phù hợp.</td></tr>
+              )}
+              {!loading && blogs.map((blog) => {
+                const statusInfo = BLOG_STATUS_META[blog.status] || { label: 'Chờ duyệt', cls: 'status-pending' }
+                const cover = blog.cover_image || blog.thumbnail_url
+                return (
+                  <tr key={blog.blog_id}>
+                    <td>
+                      <div className="product-cell">
+                        <div className="product-thumb">
+                          {cover ? <img src={resolveMediaUrl(cover)} alt={blog.title} /> : '✎'}
+                        </div>
+                        <div>
+                          <b>{blog.title}</b>
+                          <small>Mã #{blog.blog_id}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td>{blog.author_name || blog.author?.full_name || 'Quản trị viên'}</td>
+                    <td>{blog.created_at ? new Date(blog.created_at).toLocaleString('vi-VN') : '—'}</td>
+                    <td><span className={`status-badge ${statusInfo.cls}`}>{statusInfo.label}</span></td>
+                    <td>
+                      <div className="table-actions">
+                        {blog.status !== 'published' && blog.status !== 'approved' && (
+                          <button onClick={() => handleChangeStatus(blog, 'published')}>Duyệt</button>
+                        )}
+                        {blog.status !== 'rejected' && (
+                          <button onClick={() => handleChangeStatus(blog, 'rejected')}>Từ chối</button>
+                        )}
+                        <button className="danger-link" onClick={() => handleDelete(blog)}>Xóa</button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
 
         <div className="admin-table-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>Trang {page} / {totalPages} (Tổng {total} bài viết)</span>
-          <div className="table-actions">
-            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← Trước</button>
-            <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Sau →</button>
+          <span>Trang {page} / {totalPages}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="admin-outline-button" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
+              ← Trước
+            </button>
+            <button className="admin-outline-button" disabled={loading || page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              Sau →
+            </button>
           </div>
         </div>
-      </section>
+      </article>
 
-      {modalOpen && (
-        <div className="admin-modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setModalOpen(false)}>
-          <form className="admin-modal" onSubmit={handleSubmit}>
-            <div className="admin-modal-heading"><div><p className="admin-eyebrow">NỘI DUNG BÀI VIẾT</p><h2>{editing ? 'Chỉnh sửa bài viết' : 'Tạo bài viết mới'}</h2></div><button type="button" className="modal-close" onClick={() => setModalOpen(false)}>×</button></div>
-            <label>Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Nhập tiêu đề bài viết..." /></label>
-            <label>Nội dung<textarea required rows="6" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder="Nhập nội dung bài viết..." /></label>
-            <label>Ảnh bìa (tùy chọn)<input type="file" accept="image/*" onChange={(e) => setForm({ ...form, coverImageFile: e.target.files?.[0] || null, removeCoverImage: false })} /></label>
-            {editing?.thumbnail_url && (
-              <label style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-                <input type="checkbox" checked={form.removeCoverImage} onChange={(e) => setForm({ ...form, removeCoverImage: e.target.checked, coverImageFile: null })} />
-                Xóa ảnh bìa hiện tại
-              </label>
-            )}
-            <div className="admin-modal-actions">
-              <button type="button" className="admin-outline-button" onClick={() => setModalOpen(false)}>Hủy</button>
-              <button className="admin-primary-button" disabled={saving}>{saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Đăng bài'}</button>
+      {createOpen && (
+        <div className="admin-modal-backdrop" onClick={() => setCreateOpen(false)}>
+          <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-heading">
+              <h2>Tạo bài viết mới</h2>
+              <button className="modal-close" onClick={() => setCreateOpen(false)}>×</button>
             </div>
-          </form>
+            <form onSubmit={handleCreate}>
+              <label>Tiêu đề bài viết
+                <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+              </label>
+              <label>Nội dung
+                <textarea required rows="5" value={content} onChange={(e) => setContent(e.target.value)} />
+              </label>
+              <label>Ảnh bìa
+                <input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.[0] || null)} />
+              </label>
+              <div className="admin-modal-actions">
+                <button type="button" className="admin-outline-button" onClick={() => setCreateOpen(false)}>Hủy</button>
+                <button type="submit" className="admin-primary-button" disabled={saving}>{saving ? 'Đang đăng...' : 'Đăng bài viết'}</button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
-    </div>
+    </section>
   )
 }

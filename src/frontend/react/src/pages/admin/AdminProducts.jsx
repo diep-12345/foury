@@ -1,164 +1,407 @@
-import { useEffect, useMemo, useState } from 'react'
-import { createAdminProduct, createAdminVariant, fetchAdminCategories, fetchAdminProducts, hideAdminProduct, updateAdminProduct } from '../../services/admin/adminService.js'
+import { useEffect, useState } from 'react'
+import {
+  fetchAdminProducts,
+  fetchAdminCategories,
+  createAdminProduct,
+  updateAdminProduct,
+  updateAdminProductStatus,
+  deleteAdminProduct,
+  createAdminVariant,
+} from '../../services/admin/adminService.js'
 
-const emptyForm = { name: '', description: '', category_id: '', base_price: '', sale_price: '' }
-const currency = (value) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Number(value || 0))
+const formatMoney = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`
+
+const EMPTY_FORM = {
+  product_name: '',
+  category_id: '',
+  base_price: '',
+  sale_price: '',
+  description: '',
+  status: 'active',
+}
 
 export default function AdminProducts() {
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const limit = 20
+
+  const [queryInput, setQueryInput] = useState('')
+  const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [modal, setModal] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(emptyForm)
+
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+
   const [variantProduct, setVariantProduct] = useState(null)
-  const [variantForm, setVariantForm] = useState({ size: '', color: '', sku: '', stock_quantity: '0' })
+  const [variantForm, setVariantForm] = useState({ size: '', color: '', sku: '', stock_quantity: 0 })
 
-  async function load() {
-    setLoading(true); setError('')
+  async function load(targetPage = page, targetKeyword = keyword, targetStatus = statusFilter) {
+    setLoading(true)
+    setError('')
     try {
-      const [productResult, categoryRows] = await Promise.all([fetchAdminProducts({ limit: 100 }), fetchAdminCategories()])
-      setProducts(productResult?.items || [])
-      setCategories(Array.isArray(categoryRows) ? categoryRows : [])
-    } catch (err) { setError(err.message) } finally { setLoading(false) }
+      const [prodRes, catRes] = await Promise.all([
+        fetchAdminProducts({
+          page: targetPage,
+          limit,
+          keyword: targetKeyword || undefined,
+          status: targetStatus,
+        }),
+        fetchAdminCategories().catch(() => []),
+      ])
+      setProducts(Array.isArray(prodRes?.items) ? prodRes.items : [])
+      setTotal(Number(prodRes?.total || 0))
+      setCategories(Array.isArray(catRes) ? catRes : [])
+    } catch (err) {
+      setError(err.message || 'Không tải được danh sách sản phẩm.')
+    } finally {
+      setLoading(false)
+    }
   }
-  useEffect(() => { load() }, [])
 
-  const filtered = useMemo(() => products.filter((product) => {
-    const matchesQuery = `${product.name} ${product.product_id}`.toLowerCase().includes(query.toLowerCase())
-    return matchesQuery && (statusFilter === 'all' || product.status === statusFilter)
-  }), [products, query, statusFilter])
+  useEffect(() => {
+    load(page, keyword, statusFilter)
+  }, [page, keyword, statusFilter])
 
-  function openCreate() { setEditing(null); setForm(emptyForm); setModal(true) }
-  function openEdit(product) {
+  const getCategoryName = (product) => {
+    if (product.category_name) return product.category_name
+    const found = categories.find((item) => Number(item.category_id) === Number(product.category_id))
+    return found?.name || found?.category_name || 'Chưa phân loại'
+  }
+
+  const getPrimaryImage = (product) => {
+    const imgs = Array.isArray(product.images) ? product.images : []
+    const primary = imgs.find((img) => img.is_primary) || imgs[0]
+    return primary?.image_url || product.thumbnail_url || product.image_url || ''
+  }
+
+  const openCreate = () => {
+    setEditing(null)
+    setForm(EMPTY_FORM)
+    setModalOpen(true)
+  }
+
+  const openEdit = (product) => {
     setEditing(product)
     setForm({
-      name: product.name || '',
+      product_name: product.product_name || '',
+      category_id: product.category_id ?? '',
+      base_price: product.base_price ?? '',
+      sale_price: product.sale_price ?? '',
       description: product.description || '',
-      category_id: String(product.category_id || ''),
-      base_price: String(product.base_price ?? ''),
-      sale_price: product.sale_price == null ? '' : String(product.sale_price),
+      status: product.status === 'active' ? 'active' : 'hidden',
     })
-    setModal(true)
+    setModalOpen(true)
   }
 
-  async function submit(event) {
-    event.preventDefault(); setSaving(true); setNotice(''); setError('')
-    const payload = {
-      name: form.name.trim(),
-      description: form.description.trim() || null,
-      category_id: Number(form.category_id),
-      base_price: Number(form.base_price),
-      sale_price: form.sale_price === '' ? null : Number(form.sale_price),
-    }
-    try {
-      if (editing) await updateAdminProduct(editing.product_id, payload)
-      else await createAdminProduct({ ...payload, variants: [], images: [] })
-      setModal(false); setNotice(editing ? 'Đã cập nhật sản phẩm.' : 'Đã tạo sản phẩm.'); await load()
-    } catch (err) { setError(err.message) } finally { setSaving(false) }
-  }
-
-  async function submitVariant(event) {
-    event.preventDefault()
+  async function handleQuickStatusToggle(product, nextStatus) {
     setError('')
-    const stockQty = Number(variantForm.stock_quantity)
-    if (!Number.isInteger(stockQty) || stockQty < 0) {
+    setNotice('')
+    try {
+      await updateAdminProductStatus(product.product_id, nextStatus)
+      setNotice(
+        `Đã chuyển "${product.product_name}" sang trạng thái ${
+          nextStatus === 'active' ? 'Đang bán' : 'Không bán (ẩn trên web user)'
+        }.`
+      )
+      await load(page, keyword, statusFilter)
+    } catch (err) {
+      setError(err.message || 'Không cập nhật được trạng thái sản phẩm.')
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const payload = {
+        product_name: form.product_name.trim(),
+        category_id: Number(form.category_id),
+        base_price: Number(form.base_price),
+        sale_price: form.sale_price === '' ? null : Number(form.sale_price),
+        description: form.description,
+        status: form.status,
+      }
+      if (editing) {
+        await updateAdminProduct(editing.product_id, payload)
+        if (editing.status !== form.status) {
+          await updateAdminProductStatus(editing.product_id, form.status)
+        }
+        setNotice(`Đã cập nhật sản phẩm "${payload.product_name}".`)
+      } else {
+        await createAdminProduct({ ...payload, variants: [], images: [] })
+        setNotice(`Đã thêm sản phẩm "${payload.product_name}".`)
+      }
+      setModalOpen(false)
+      await load(page, keyword, statusFilter)
+    } catch (err) {
+      setError(err.message || 'Không lưu được sản phẩm.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDeleteProduct(product) {
+    if (!window.confirm(`Bạn chắc chắn muốn XÓA VĨNH VIỄN sản phẩm "${product.product_name}" khỏi hệ thống?`)) return
+    setError('')
+    setNotice('')
+    try {
+      await deleteAdminProduct(product.product_id)
+      setNotice(`Đã xóa vĩnh viễn sản phẩm "${product.product_name}".`)
+      await load(page, keyword, statusFilter)
+    } catch (err) {
+      setError(err.message || 'Không xóa được sản phẩm.')
+    }
+  }
+
+  async function handleAddVariant(e) {
+    e.preventDefault()
+    const stock = Number(variantForm.stock_quantity)
+    if (!Number.isInteger(stock) || stock < 0) {
       setError('Số lượng tồn kho phải là số nguyên không âm.')
       return
     }
     setSaving(true)
+    setError('')
     try {
       await createAdminVariant(variantProduct.product_id, {
-        size: variantForm.size.trim(),
-        color: variantForm.color.trim(),
-        sku: variantForm.sku.trim(),
-        stock_quantity: stockQty,
+        ...variantForm,
+        stock_quantity: stock,
       })
+      setNotice(`Đã thêm biến thể cho "${variantProduct.product_name}".`)
       setVariantProduct(null)
-      setVariantForm({ size: '', color: '', sku: '', stock_quantity: '0' })
-      setNotice('Đã thêm biến thể sản phẩm.')
-      await load()
-    } catch (err) { setError(err.message) } finally { setSaving(false) }
+      setVariantForm({ size: '', color: '', sku: '', stock_quantity: 0 })
+      await load(page, keyword, statusFilter)
+    } catch (err) {
+      setError(err.message || 'Không thêm được biến thể.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  async function hideProduct(product) {
-    if (!window.confirm(`Bạn muốn ẩn sản phẩm “${product.name}” khỏi cửa hàng?`)) return
-    try { await hideAdminProduct(product.product_id); setNotice('Đã ẩn sản phẩm.'); await load() } catch (err) { setError(err.message) }
-  }
+  const totalPages = Math.max(1, Math.ceil(total / limit))
 
   return (
-    <div className="admin-page">
+    <section className="admin-page">
       <div className="admin-page-heading">
-        <div><p className="admin-eyebrow">QUẢN LÝ CỬA HÀNG</p><h1>Sản phẩm</h1><p className="admin-subtitle">Quản lý danh sách, thông tin và trạng thái sản phẩm.</p></div>
-        <button className="admin-primary-button" onClick={openCreate}>＋ Thêm sản phẩm</button>
+        <div>
+          <p className="admin-eyebrow">QUẢN LÝ CỬA HÀNG</p>
+          <h1>Sản phẩm <span>Soléa</span></h1>
+          <p className="admin-subtitle">Quản lý danh mục, giá bán, biến thể tồn kho và trạng thái hiển thị trên website.</p>
+        </div>
+        <button className="admin-primary-button" onClick={openCreate}>+ Thêm sản phẩm</button>
       </div>
-      {notice && <div className="admin-alert success">{notice}<button onClick={() => setNotice('')}>×</button></div>}
-      {error && <div className="admin-alert error">{error}<button onClick={() => setError('')}>×</button></div>}
-      <section className="admin-panel">
-        <div className="admin-toolbar">
-          <label className="admin-search">⌕ <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo tên hoặc mã sản phẩm..." /></label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+
+      {error && <div className="admin-alert error"><span>{error}</span><button onClick={() => setError('')}>×</button></div>}
+      {notice && <div className="admin-alert success"><span>{notice}</span><button onClick={() => setNotice('')}>×</button></div>}
+
+      <article className="admin-panel">
+        <form
+          className="admin-toolbar"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setPage(1)
+            setKeyword(queryInput.trim())
+          }}
+        >
+          <label className="admin-search">
+            <span>⌕</span>
+            <input
+              type="text"
+              placeholder="Tìm theo tên sản phẩm..."
+              value={queryInput}
+              onChange={(e) => setQueryInput(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="admin-primary-button" disabled={loading}>Tìm</button>
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setPage(1)
+              setStatusFilter(e.target.value)
+            }}
+          >
             <option value="all">Tất cả trạng thái</option>
             <option value="active">Đang bán</option>
-            <option value="hidden">Đã ẩn</option>
-            <option value="out_of_stock">Hết hàng</option>
+            <option value="hidden">Không bán</option>
           </select>
-          <button className="admin-outline-button" onClick={load}>↻ Làm mới</button>
-        </div>
+          <button
+            type="button"
+            className="admin-outline-button"
+            onClick={() => load(page, keyword, statusFilter)}
+            disabled={loading}
+          >
+            {loading ? 'Đang tải...' : '↻ Làm mới'}
+          </button>
+          <span className="admin-result-count">Tổng: {total.toLocaleString('vi-VN')} sản phẩm</span>
+        </form>
+
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>SẢN PHẨM</th><th>DANH MỤC</th><th>GIÁ BÁN</th><th>TỒN KHO</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+            <thead>
+              <tr>
+                <th>SẢN PHẨM</th>
+                <th>DANH MỤC</th>
+                <th>GIÁ BÁN</th>
+                <th>TỒN KHO</th>
+                <th>TRẠNG THÁI</th>
+                <th>THAO TÁC</th>
+              </tr>
+            </thead>
             <tbody>
-              {loading ? <tr><td colSpan="6" className="table-message">Đang tải sản phẩm...</td></tr> : filtered.length === 0 ? <tr><td colSpan="6" className="table-message">Không tìm thấy sản phẩm phù hợp.</td></tr> : filtered.map((product) => {
-                const stock = (product.variants || []).reduce((sum, variant) => sum + Number(variant.stock_quantity || 0), 0)
-                const category = categories.find((item) => item.category_id === product.category_id)
+              {loading && <tr><td colSpan="6" className="table-message">Đang tải danh sách sản phẩm...</td></tr>}
+              {!loading && products.length === 0 && <tr><td colSpan="6" className="table-message">Không tìm thấy sản phẩm phù hợp.</td></tr>}
+              {!loading && products.map((p) => {
+                const variants = Array.isArray(p.variants) ? p.variants : []
+                const totalStock = variants.length > 0
+                  ? variants.reduce((sum, v) => sum + Number(v.stock_quantity || 0), 0)
+                  : Number(p.total_stock ?? 0)
+                const imgUrl = getPrimaryImage(p)
+                const isSelling = p.status === 'active'
                 return (
-                  <tr key={product.product_id}>
-                    <td><div className="product-cell"><div className="product-thumb">{product.images?.[0]?.image_url ? <img src={product.images[0].image_url} alt="" /> : 'S'}</div><div><b>{product.name}</b><small>SP-{String(product.product_id).padStart(4, '0')}</small></div></div></td>
-                    <td>{category?.name || `Danh mục #${product.category_id}`}</td>
-                    <td><b>{currency(product.sale_price ?? product.base_price)}</b>{product.sale_price != null && <small className="old-price">{currency(product.base_price)}</small>}</td>
-                    <td>{stock}</td>
-                    <td><span className={`admin-badge ${product.status === 'active' ? 'success' : product.status === 'hidden' ? 'muted' : 'warning'}`}>{product.status === 'active' ? 'Đang bán' : product.status === 'hidden' ? 'Đã ẩn' : 'Hết hàng'}</span></td>
-                    <td><div className="table-actions"><button onClick={() => openEdit(product)}>Sửa</button><button onClick={() => { setVariantProduct(product); setVariantForm({ size: '', color: '', sku: '', stock_quantity: '0' }) }}>Biến thể</button>{product.status !== 'hidden' && <button className="danger-link" onClick={() => hideProduct(product)}>Ẩn</button>}</div></td>
+                  <tr key={p.product_id}>
+                    <td>
+                      <div className="product-cell">
+                        <div className="product-thumb">
+                          {imgUrl ? <img src={imgUrl} alt={p.product_name} /> : (p.product_name || 'S').charAt(0)}
+                        </div>
+                        <div>
+                          <b>{p.product_name}</b>
+                          <small>Mã #{p.product_id} · {variants.length} biến thể</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span className="admin-badge pink">{getCategoryName(p)}</span></td>
+                    <td>
+                      <b>{formatMoney(p.sale_price ?? p.base_price)}</b>
+                      {p.sale_price != null && <small className="old-price">{formatMoney(p.base_price)}</small>}
+                    </td>
+                    <td className={totalStock <= 5 ? 'stock-low' : ''}><b>{totalStock}</b></td>
+                    <td>
+                      <select
+                        className="role-select"
+                        value={isSelling ? 'active' : 'hidden'}
+                        onChange={(e) => handleQuickStatusToggle(p, e.target.value)}
+                      >
+                        <option value="active">Đang bán</option>
+                        <option value="hidden">Không bán</option>
+                      </select>
+                    </td>
+                    <td>
+                      <div className="table-actions">
+                        <button onClick={() => openEdit(p)}>Sửa</button>
+                        <button onClick={() => setVariantProduct(p)}>+ Biến thể</button>
+                        <button className="danger-link" onClick={() => handleDeleteProduct(p)}>Xóa</button>
+                      </div>
+                    </td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
         </div>
-        <div className="admin-table-foot">Hiển thị {filtered.length} / {products.length} sản phẩm đã tải</div>
-      </section>
+
+        <div className="admin-table-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>Trang {page} / {totalPages}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="admin-outline-button" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
+              ← Trước
+            </button>
+            <button className="admin-outline-button" disabled={loading || page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              Sau →
+            </button>
+          </div>
+        </div>
+      </article>
+
+      {modalOpen && (
+        <div className="admin-modal-backdrop" onClick={() => setModalOpen(false)}>
+          <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-heading">
+              <h2>{editing ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}</h2>
+              <button className="modal-close" onClick={() => setModalOpen(false)}>×</button>
+            </div>
+            <form onSubmit={handleSubmit}>
+              <label>Tên sản phẩm
+                <input required value={form.product_name} onChange={(e) => setForm({ ...form, product_name: e.target.value })} />
+              </label>
+              <div className="admin-form-row">
+                <label>Danh mục
+                  <select required value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
+                    <option value="">-- Chọn danh mục --</option>
+                    {categories.map((c) => (
+                      <option key={c.category_id} value={c.category_id}>{c.name || c.category_name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>Trạng thái hiển thị
+                  <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                    <option value="active">Đang bán</option>
+                    <option value="hidden">Không bán (ẩn khỏi website user)</option>
+                  </select>
+                </label>
+              </div>
+              <div className="admin-form-row">
+                <label>Giá gốc (VNĐ)
+                  <input required type="number" min="0" value={form.base_price} onChange={(e) => setForm({ ...form, base_price: e.target.value })} />
+                </label>
+                <label>Giá khuyến mãi (VNĐ)
+                  <input type="number" min="0" value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
+                </label>
+              </div>
+              <label>Mô tả
+                <textarea rows="3" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </label>
+              <div className="admin-modal-actions">
+                <button type="button" className="admin-outline-button" onClick={() => setModalOpen(false)}>Hủy</button>
+                <button type="submit" className="admin-primary-button" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu sản phẩm'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {variantProduct && (
-        <div className="admin-modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setVariantProduct(null)}>
-          <form className="admin-modal" onSubmit={submitVariant}>
-            <div className="admin-modal-heading"><div><p className="admin-eyebrow">QUẢN LÝ TỒN KHO</p><h2>Thêm biến thể</h2><p className="admin-subtitle">{variantProduct.name}</p></div><button type="button" className="modal-close" onClick={() => setVariantProduct(null)}>×</button></div>
-            <div className="admin-form-row"><label>Kích cỡ<input required value={variantForm.size} onChange={(e) => setVariantForm({ ...variantForm, size: e.target.value })} placeholder="S, M, L..." /></label><label>Màu sắc<input required value={variantForm.color} onChange={(e) => setVariantForm({ ...variantForm, color: e.target.value })} /></label></div>
-            <label>Mã SKU<input required value={variantForm.sku} onChange={(e) => setVariantForm({ ...variantForm, sku: e.target.value })} /></label>
-            <label>Số lượng tồn<input required type="number" min="0" step="1" value={variantForm.stock_quantity} onChange={(e) => setVariantForm({ ...variantForm, stock_quantity: e.target.value })} /></label>
-            <div className="admin-modal-actions"><button type="button" className="admin-outline-button" onClick={() => setVariantProduct(null)}>Hủy</button><button className="admin-primary-button" disabled={saving}>{saving ? 'Đang lưu...' : 'Thêm biến thể'}</button></div>
-          </form>
+        <div className="admin-modal-backdrop" onClick={() => setVariantProduct(null)}>
+          <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-heading">
+              <h2>Thêm biến thể · {variantProduct.product_name}</h2>
+              <button className="modal-close" onClick={() => setVariantProduct(null)}>×</button>
+            </div>
+            <form onSubmit={handleAddVariant}>
+              <div className="admin-form-row">
+                <label>Kích cỡ (size)
+                  <input required value={variantForm.size} onChange={(e) => setVariantForm({ ...variantForm, size: e.target.value })} />
+                </label>
+                <label>Màu sắc (color)
+                  <input required value={variantForm.color} onChange={(e) => setVariantForm({ ...variantForm, color: e.target.value })} />
+                </label>
+              </div>
+              <div className="admin-form-row">
+                <label>Mã SKU
+                  <input required value={variantForm.sku} onChange={(e) => setVariantForm({ ...variantForm, sku: e.target.value })} />
+                </label>
+                <label>Tồn kho
+                  <input required type="number" min="0" value={variantForm.stock_quantity} onChange={(e) => setVariantForm({ ...variantForm, stock_quantity: e.target.value })} />
+                </label>
+              </div>
+              <div className="admin-modal-actions">
+                <button type="button" className="admin-outline-button" onClick={() => setVariantProduct(null)}>Hủy</button>
+                <button type="submit" className="admin-primary-button" disabled={saving}>{saving ? 'Đang lưu...' : 'Thêm biến thể'}</button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
-
-      {modal && (
-        <div className="admin-modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setModal(false)}>
-          <form className="admin-modal" onSubmit={submit}>
-            <div className="admin-modal-heading"><div><p className="admin-eyebrow">THÔNG TIN SẢN PHẨM</p><h2>{editing ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}</h2></div><button type="button" className="modal-close" onClick={() => setModal(false)}>×</button></div>
-            <label>Tên sản phẩm<input required minLength="2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            <label>Danh mục<select required value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}><option value="">Chọn danh mục</option>{categories.map((category) => <option key={category.category_id} value={category.category_id}>{category.name}</option>)}</select></label>
-            <div className="admin-form-row"><label>Giá gốc (VNĐ)<input required type="number" min="0" value={form.base_price} onChange={(e) => setForm({ ...form, base_price: e.target.value })} /></label><label>Giá khuyến mãi<input type="number" min="0" value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} placeholder="Để trống nếu không giảm" /></label></div>
-            <label>Mô tả<textarea rows="4" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-            <p className="admin-form-hint">Biến thể, hình ảnh và tồn kho có thể được bổ sung sau khi tạo sản phẩm.</p>
-            <div className="admin-modal-actions"><button type="button" className="admin-outline-button" onClick={() => setModal(false)}>Hủy</button><button className="admin-primary-button" disabled={saving}>{saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Tạo sản phẩm'}</button></div>
-          </form>
-        </div>
-      )}
-    </div>
+    </section>
   )
 }
