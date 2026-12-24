@@ -1083,17 +1083,6 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
                         </strong>
                     </div>
 
-                    <div className="summary-total">
-                        <span>Phí vận chuyển</span>
-                        <strong>
-                            {checkoutPreview
-                                ? formatPrice(checkoutPreview.shipping_fee)
-                                : loadingCheckoutPreview
-                                    ? 'Đang tính...'
-                                    : '--'}
-                        </strong>
-                    </div>
-
                     {checkoutPreview && Number(checkoutPreview.discount_amount || 0) > 0 && (
                         <div className="summary-total">
                             <span>Giảm giá voucher</span>
