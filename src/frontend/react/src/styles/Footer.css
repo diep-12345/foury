@@ -373,15 +373,6 @@
     text-align: center;
 }
 
-/* Dark mode */
-[data-theme="dark"] .site-footer {
-    --footer-bg: #171615;
-    --footer-text: #e8ddd1;
-    --footer-muted: #bdb3a9;
-    --footer-accent: #b18d82;
-    --footer-line: #65564c;
-}
-
 /* Responsive Footer */
 @media (max-width: 1200px) {
     .footer-inner {

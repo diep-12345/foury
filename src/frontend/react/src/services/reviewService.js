@@ -26,3 +26,7 @@ export function uploadReviewImages(reviewId, files) {
 export function deleteReview(reviewId) {
     return remove(`/reviews/${reviewId}`)
 }
+
+export function getMyReviews(params = {}) {
+    return get('/reviews/my', params)
+}

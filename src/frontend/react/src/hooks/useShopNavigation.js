@@ -1,16 +1,36 @@
-import { useState } from 'react'
 
-// Quản lý "đang ở trang nào" của khu vực khách hàng (trang hiện tại, sản
-// phẩm/bài viết/đơn hàng đang xem, bộ lọc cửa hàng).
-// Trước đây toàn bộ phần này nằm lẫn trong routes/AppRoutes.jsx cùng với
-// state của modal đăng nhập/giỏ hàng — nay tách riêng để AppRoutes chỉ còn
-// lo việc hiển thị đúng trang theo state này.
+import { useEffect, useState } from 'react'
+
+function getInitialPage() {
+    return window.location.pathname.replace(/\/+$/, '') === '/reset-password'
+        ? 'reset-password'
+        : 'home'
+}
+
+function getResetToken() {
+    return new URLSearchParams(window.location.search).get('token') || ''
+}
+
 export default function useShopNavigation() {
-    const [page, setPage] = useState('home')
+    const [page, setPage] = useState(getInitialPage)
+    const [resetToken, setResetToken] = useState(getResetToken)
     const [productId, setProductId] = useState(null)
     const [blogId, setBlogId] = useState(null)
     const [orderId, setOrderId] = useState(null)
     const [storeFilters, setStoreFilters] = useState({})
+
+    useEffect(() => {
+        function handlePopState() {
+            setPage(getInitialPage())
+            setResetToken(getResetToken())
+        }
+
+        window.addEventListener('popstate', handlePopState)
+
+        return () => {
+            window.removeEventListener('popstate', handlePopState)
+        }
+    }, [])
 
     function scrollToTop() {
         window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -50,6 +70,7 @@ export default function useShopNavigation() {
 
     return {
         page,
+        resetToken,
         productId,
         blogId,
         orderId,
