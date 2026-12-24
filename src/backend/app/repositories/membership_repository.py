@@ -106,7 +106,6 @@ def _get_period_stats(
             func.coalesce(
                 func.sum(
                     Order.total_amount
-                    - func.coalesce(Order.shipping_fee, 0)
                     - func.coalesce(refunded.c.amount, 0)
                 ),
                 0

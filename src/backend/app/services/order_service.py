@@ -151,9 +151,6 @@ def get_checkout_data(
 
         subtotal += item_subtotal
 
-    # Foury hiện không thu phí vận chuyển trên website
-    shipping_fee = Decimal("0")
-
     # Mặc định không áp dụng voucher
     user_voucher = None
     voucher = None
@@ -173,14 +170,13 @@ def get_checkout_data(
         voucher = voucher_result["voucher"]
         discount_amount = voucher_result["discount_amount"]
 
-    total = subtotal - discount_amount + shipping_fee
+    total = subtotal - discount_amount
 
     return {
         "address": address,
         "delivery_phone": delivery_phone,
         "items": result_items,
         "subtotal": subtotal,
-        "shipping_fee": shipping_fee,
         "discount_amount": discount_amount,
         "total": total,
         "user_voucher": user_voucher,
@@ -216,7 +212,6 @@ def checkout(
             for item in result["items"]
         ],
         "subtotal": result["subtotal"],
-        "shipping_fee": result["shipping_fee"],
         "discount_amount": result["discount_amount"],
         "total": result["total"],
         "voucher_code": (
@@ -265,7 +260,6 @@ def create_order(
             shipping_phone=data.delivery_phone,
             shipping_address=shipping_address,
             total_amount=result["total"],
-            shipping_fee=result["shipping_fee"],
             voucher_id=(
                 result["voucher"].voucher_id
                 if result["voucher"] else None
