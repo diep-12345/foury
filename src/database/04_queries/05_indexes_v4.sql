@@ -26,7 +26,6 @@ CREATE INDEX IF NOT EXISTS idx_orders_user_delivered
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
 
 -- Tối ưu job xét tụt hạng hàng năm (lọc user không mua hàng quá 1 năm)
-DROP INDEX IF EXISTS idx_users_tier_downgrade;
 CREATE INDEX IF NOT EXISTS idx_users_tier_downgrade
     ON users(last_delivered_order_at, last_tier_reviewed_at)
     WHERE role = 'user';

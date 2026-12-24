@@ -1,0 +1,67 @@
+.foury-petal-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    overflow: hidden;
+    pointer-events: none;
+    contain: layout style paint;
+}
+
+.foury-click-petal {
+    position: fixed;
+    display: block;
+    width: 6px;
+    height: 9px;
+    border-radius: 85% 15% 75% 25%;
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: center;
+    animation: foury-petal-drift 1.15s cubic-bezier(.18, .65, .3, 1) var(--petal-delay, 0ms) forwards;
+    will-change: transform, opacity;
+}
+
+.foury-click-petal[style*="--petal-tone: 1"] {
+    background: linear-gradient(145deg, #f8d5dc, #e8aaba);
+}
+
+.foury-click-petal[style*="--petal-tone: 2"] {
+    background: linear-gradient(145deg, #f6cbd5, #d98fa3);
+}
+
+.foury-click-petal[style*="--petal-tone: 3"] {
+    background: linear-gradient(145deg, #f9dce1, #e7a9b8);
+}
+
+@keyframes foury-petal-drift {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(0deg) scale(.55);
+    }
+
+    16% {
+        opacity: .88;
+    }
+
+    68% {
+        opacity: .62;
+        transform: translate(
+            calc(-50% + var(--petal-x)),
+            calc(-50% + var(--petal-y))
+        ) rotate(calc(var(--petal-rotate) * .72)) scale(var(--petal-scale, .9));
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(
+            calc(-50% + var(--petal-x)),
+            calc(-50% + var(--petal-y))
+        ) rotate(var(--petal-rotate)) scale(.72);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .foury-click-petal {
+        display: none;
+        animation: none;
+    }
+}

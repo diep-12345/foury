@@ -26,10 +26,7 @@ DROP FUNCTION IF EXISTS fn_set_default_user_tier();
 -- 2. Xóa bảng ví voucher của khách hàng
 DROP TABLE IF EXISTS user_vouchers;
 
--- 3. Xóa ràng buộc và cột mới trên orders, vouchers, users
-ALTER TABLE orders
-    DROP CONSTRAINT IF EXISTS ck_orders_total_covers_shipping;
-
+-- 3. Xóa ràng buộc và cột mới trên vouchers, users
 ALTER TABLE vouchers
     DROP CONSTRAINT IF EXISTS ck_vouchers_fixed_min_order,
     DROP CONSTRAINT IF EXISTS ck_vouchers_percent_max,

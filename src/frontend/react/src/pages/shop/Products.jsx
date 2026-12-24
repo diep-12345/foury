@@ -67,6 +67,11 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
     })
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+    const [pageInput, setPageInput] = useState('1')
+
+    useEffect(() => {
+        setPageInput(String(appliedFilters.page))
+    }, [appliedFilters.page])
 
     useEffect(() => {
         let active = true
@@ -313,23 +318,88 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
 
             {totalPages > 1 && (
                 <div className="store-pagination">
-                    <button
-                        disabled={appliedFilters.page <= 1 || loading}
-                        onClick={() => changePage(appliedFilters.page - 1)}
-                    >
-                        <i className="fa-solid fa-chevron-left" />
-                        Trước
-                    </button>
+                    <span className="store-pagination-summary">
+                        Hiển thị {(appliedFilters.page - 1) * appliedFilters.limit + 1}
+                        {' – '}
+                        {Math.min(appliedFilters.page * appliedFilters.limit, data.total)}
+                        {' trong '}
+                        {data.total.toLocaleString('vi-VN')} sản phẩm
+                    </span>
 
-                    <span>{appliedFilters.page} / {totalPages}</span>
+                    <div className="store-pagination-controls">
+                        <button
+                            type="button"
+                            className="store-pagination-arrow"
+                            aria-label="Trang trước"
+                            disabled={appliedFilters.page <= 1 || loading}
+                            onClick={() => changePage(appliedFilters.page - 1)}
+                        >
+                            <i className="fa-solid fa-chevron-left" />
+                        </button>
 
-                    <button
-                        disabled={appliedFilters.page >= totalPages || loading}
-                        onClick={() => changePage(appliedFilters.page + 1)}
+                        <span className="store-pagination-current">
+                            {appliedFilters.page}
+                        </span>
+
+                        <button
+                            type="button"
+                            className="store-pagination-arrow"
+                            aria-label="Trang tiếp theo"
+                            disabled={appliedFilters.page >= totalPages || loading}
+                            onClick={() => changePage(appliedFilters.page + 1)}
+                        >
+                            <i className="fa-solid fa-chevron-right" />
+                        </button>
+                    </div>
+
+                    <form
+                        className="store-pagination-jump"
+                        onSubmit={event => {
+                            event.preventDefault()
+                            const requestedPage = Number(pageInput)
+
+                            if (
+                                !Number.isInteger(requestedPage) ||
+                                requestedPage < 1 ||
+                                requestedPage > totalPages
+                            ) {
+                                return
+                            }
+
+                            if (requestedPage !== appliedFilters.page) {
+                                changePage(requestedPage)
+                            }
+                        }}
                     >
-                        Sau
-                        <i className="fa-solid fa-chevron-right" />
-                    </button>
+                        <label htmlFor="store-page-input">Đi tới trang</label>
+                        <input
+                            id="store-page-input"
+                            type="number"
+                            min="1"
+                            max={totalPages}
+                            step="1"
+                            inputMode="numeric"
+                            value={pageInput}
+                            onChange={event => setPageInput(event.target.value)}
+                            onBlur={() => {
+                                if (!pageInput) {
+                                    setPageInput(String(appliedFilters.page))
+                                }
+                            }}
+                            aria-label={`Nhập số trang từ 1 đến ${totalPages}`}
+                        />
+                        <button
+                            type="submit"
+                            disabled={
+                                loading ||
+                                !/^\d+$/.test(pageInput) ||
+                                Number(pageInput) < 1 ||
+                                Number(pageInput) > totalPages
+                            }
+                        >
+                            Đi
+                        </button>
+                    </form>
                 </div>
             )}
         </main>
