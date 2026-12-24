@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth.js'
 import ProtectedRoute from '../components/common/ProtectedRoute.jsx'
-
+import ResetPasswordForm from '../components/shop/auth/ResetPasswordForm.jsx'
 import Home from '../pages/shop/Home.jsx'
 import Store from '../pages/shop/Products.jsx'
 import ProductDetail from '../pages/shop/ProductDetail.jsx'
@@ -22,6 +22,7 @@ import AdminRoutes from './AdminRoutes.jsx'
 
 export default function AppRoutes({
     page,
+    resetToken, 
     productId,
     blogId,
     orderId,
@@ -52,6 +53,20 @@ export default function AppRoutes({
 
         onOpenCheckout?.(selectedItems)
     }
+
+
+    if (page === 'reset-password') {
+        return (
+            <ResetPasswordForm
+                token={resetToken}
+                onCompleted={() => {
+                    window.history.replaceState(null, '', '/')
+                    navigate('home')
+                }}
+            />
+        )
+    }
+
 
     if (page === 'cart') {
         return (
