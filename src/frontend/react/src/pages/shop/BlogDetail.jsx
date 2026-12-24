@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import {
     getBlogDetail,
     getBlogs,
+    getBlogStats,
     likeBlog,
     unlikeBlog
 } from '../../services/blogService.js'
@@ -77,7 +78,9 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
     const [liked, setLiked] = useState(false)
     const [likeCount, setLikeCount] = useState(0)
     const [error, setError] = useState('')
-    const [showAllRelated, setShowAllRelated] = useState(false)
+    const [relatedPage, setRelatedPage] = useState(1)
+    const [pageInput, setPageInput] = useState('1')
+    const relatedPerPage = 5
 
     useEffect(() => {
         let active = true
@@ -87,15 +90,16 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                 setError('')
                 setBlog(null)
 
-                const [detail, list] = await Promise.all([
+                const [detail, list, stats] = await Promise.all([
                     getBlogDetail(blogId),
-                    getBlogs({ page: 1, limit: 30 })
+                    getBlogs({ page: 1, limit: 30 }),
+                    getBlogStats(blogId)
                 ])
 
                 if (!active) return
 
                 setBlog(detail)
-                setLikeCount(Number(detail.like_count || 0))
+                setLikeCount(Number(stats?.like_count ?? detail.like_count ?? 0))
                 setLiked(getLikedSet().has(String(detail.blog_id)))
 
                 setRelated(
@@ -103,6 +107,8 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                         item => String(item.blog_id) !== String(blogId)
                     )
                 )
+                setRelatedPage(1)
+                setPageInput('1')
             } catch (e) {
                 if (active) {
                     setError(e.message || 'Không thể tải bài viết.')
@@ -161,9 +167,22 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
 
     const publishedAt = formatRelativeTime(blog.created_at)
 
-    const visibleRelated = showAllRelated
-        ? related
-        : related.slice(0, 3)
+    const relatedTotalPages = Math.max(1, Math.ceil(related.length / relatedPerPage))
+    const safeRelatedPage = Math.min(relatedPage, relatedTotalPages)
+    const visibleRelated = related.slice(
+        (safeRelatedPage - 1) * relatedPerPage,
+        safeRelatedPage * relatedPerPage
+    )
+
+    function goToRelatedPage() {
+        const requestedPage = Number.parseInt(pageInput, 10)
+        const nextPage = Number.isFinite(requestedPage)
+            ? Math.min(relatedTotalPages, Math.max(1, requestedPage))
+            : 1
+
+        setRelatedPage(nextPage)
+        setPageInput(String(nextPage))
+    }
 
     return (
         <main className="page-container blog-detail">
@@ -204,6 +223,22 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                     {blog.content}
                 </div>
             </article>
+
+            <div className="blog-like-row">
+                <button
+                    type="button"
+                    className={`blog-detail-like ${liked ? 'is-liked' : ''}`}
+                    onClick={toggleLike}
+                    aria-pressed={liked}
+                    aria-label={liked ? 'Bỏ thích bài viết' : 'Thích bài viết'}
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.8 4.8a5.4 5.4 0 0 0-7.6 0L12 6l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.4 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z" />
+                    </svg>
+                    <span>{liked ? 'Đã thích' : 'Yêu thích'}</span>
+                    <span className="blog-detail-like-count">{likeCount}</span>
+                </button>
+            </div>
 
             <div className="blog-discussion-divider">
                 <span className="divider-line"></span>
@@ -266,22 +301,28 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                         ))}
                     </div>
 
-                    {related.length > 3 && (
-                        <div className="blog-related-more-wrap">
+                    {related.length > relatedPerPage && (
+                        <div className="blog-related-pagination">
+                            <label htmlFor="blog-related-page-input">Đến trang</label>
+                            <input
+                                id="blog-related-page-input"
+                                type="number"
+                                min="1"
+                                max={relatedTotalPages}
+                                value={pageInput}
+                                onChange={event => setPageInput(event.target.value)}
+                                onKeyDown={event => {
+                                    if (event.key === 'Enter') goToRelatedPage()
+                                }}
+                                aria-label="Nhập số trang bài viết liên quan"
+                            />
+                            <span className="blog-related-page-total">/ {relatedTotalPages}</span>
                             <button
                                 type="button"
-                                className="blog-related-more"
-                                onClick={() => setShowAllRelated(v => !v)}
+                                className="blog-related-page-go"
+                                onClick={goToRelatedPage}
                             >
-                                <span>
-                                    {showAllRelated
-                                        ? 'Thu gọn'
-                                        : 'Xem thêm'}
-                                </span>
-
-                                <span className={`blog-related-more-icon ${showAllRelated ? 'is-expanded' : ''}`}>
-                                    <ArrowIcon />
-                                </span>
+                                Đi
                             </button>
                         </div>
                     )}

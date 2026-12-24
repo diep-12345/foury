@@ -233,7 +233,10 @@ export default function BlogComments({ blogId }) {
                 )
             ) : (
                 <div className="blog-comments-login">
-                    <i className="fa-regular fa-user" />
+                    <svg className="blog-comment-empty-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21a8 8 0 0 1 16 0" />
+                    </svg>
                     <p>Đăng nhập để tham gia thảo luận cùng Foury.</p>
                 </div>
             )}
@@ -245,7 +248,10 @@ export default function BlogComments({ blogId }) {
                     visibleComments.map(item => renderComment(item))
                 ) : (
                     <div className="blog-comments-empty">
-                        <i className="fa-regular fa-comments" />
+                        <svg className="blog-comment-empty-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1 2v-5.5A7.5 7.5 0 1 1 20 11.5Z" />
+                            <path d="M8 9h8M8 13h5" />
+                        </svg>
                         <p>Chưa có bình luận nào.</p>
                         <span>Hãy là người đầu tiên chia sẻ cảm nghĩ của bạn.</span>
                     </div>
@@ -259,7 +265,9 @@ export default function BlogComments({ blogId }) {
                     onClick={() => setVisibleCount(current => current + COMMENTS_PER_LOAD)}
                 >
                     Xem thêm bình luận ({remainingComments})
-                    <i className="fa-solid fa-chevron-down" />
+                    <svg className="blog-comment-icon blog-comment-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
                 </button>
             )}
 
@@ -270,7 +278,9 @@ export default function BlogComments({ blogId }) {
                     onClick={() => setVisibleCount(INITIAL_VISIBLE_COMMENTS)}
                 >
                     Thu gọn bình luận
-                    <i className="fa-solid fa-chevron-up" />
+                    <svg className="blog-comment-icon blog-comment-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m6 15 6-6 6 6" />
+                    </svg>
                 </button>
             )}
         </section>
