@@ -1,5 +1,14 @@
 from datetime import datetime
-from sqlalchemy import Integer, Text, DateTime, ForeignKey, func
+from sqlalchemy import (
+    Integer,
+    String,
+    Text,
+    DateTime,
+    ForeignKey,
+    CheckConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -16,8 +25,20 @@ class BlogComment(Base):
         Integer, ForeignKey("blog_comments.comment_id", ondelete="CASCADE")
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        server_default=text("'visible'")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('visible', 'hidden')",
+            name="blog_comments_status_check"
+        ),
     )
 
     blog = relationship("Blog", back_populates="comments")
