@@ -188,7 +188,6 @@ export default function OrderDetail({ orderId, onBack }) {
         (sum, item) => sum + Number(item.unit_price || 0) * Number(item.quantity || 0),
         0
     )
-    const shippingFee = Number(order.shipping_fee || 0)
     const discount = Number(order.discount_amount || 0)
 
     return (
@@ -309,10 +308,6 @@ export default function OrderDetail({ orderId, onBack }) {
                                 <strong>−{formatPrice(discount)}</strong>
                             </div>
                         )}
-                        <div className="od-cost-line">
-                            <span>Phí vận chuyển</span>
-                            <strong>{formatPrice(shippingFee)}</strong>
-                        </div>
                         <div className="od-cost-total">
                             <span>Tổng thanh toán</span>
                             <strong>{formatPrice(order.total_amount)}</strong>
