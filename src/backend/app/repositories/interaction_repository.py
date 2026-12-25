@@ -24,6 +24,24 @@ def add_interaction(
     return row
 
 
+def add_interactions(
+    db: Session,
+    user_id: int,
+    product_ids: list[int],
+    interaction_type: str,
+):
+    rows = [
+        UPI(
+            user_id=user_id,
+            product_id=product_id,
+            interaction_type=interaction_type,
+        )
+        for product_id in set(product_ids)
+    ]
+    db.add_all(rows)
+    return rows
+
+
 def has_interaction_since(
     db: Session,
     user_id: int,
@@ -58,6 +76,23 @@ def get_user_events(
         .order_by(UPI.created_at.desc())
         .limit(max_rows)
     ).all()
+
+
+def get_recent_viewed_product_ids(
+    db: Session,
+    user_id: int,
+    since: datetime,
+) -> set[int]:
+    rows = db.scalars(
+        select(UPI.product_id)
+        .where(
+            UPI.user_id == user_id,
+            UPI.interaction_type == "view",
+            UPI.created_at >= since,
+        )
+        .distinct()
+    ).all()
+    return set(rows)
 
 
 def get_purchased_product_ids(db: Session, user_id: int) -> set[int]:
