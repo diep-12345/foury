@@ -52,6 +52,9 @@ export function AuthProvider({ children }) {
         }
 
         setAuthToken(result.access_token)
+        window.dispatchEvent(
+            new CustomEvent('foury:auth-changed')
+        )
 
         // Backend đã trả user trong response login thì dùng luôn, đỡ gọi thêm /api/users/me
         if (result.user) {
@@ -78,6 +81,9 @@ export function AuthProvider({ children }) {
     } finally {
         clearAuthToken()
         setUser(null)
+        window.dispatchEvent(
+            new CustomEvent('foury:auth-changed')
+        )
 
         alert('Đăng xuất thành công!')
     }

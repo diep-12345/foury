@@ -13,6 +13,20 @@ export function formatPrice(value) {
 }
 
 const productVoucherCache = new Map()
+const ratingCache = new Map()
+
+export function resetRatingCache() {
+    ratingCache.clear()
+}
+
+function loadRating(productId) {
+    if (!ratingCache.has(productId)) {
+        const request = getProductReviews(productId, { limit: 1 })
+        request.catch(() => ratingCache.delete(productId))
+        ratingCache.set(productId, request)
+    }
+    return ratingCache.get(productId)
+}
 
 function extractProduct(response) {
     return (
@@ -48,7 +62,7 @@ export default function ProductCard({ product, onClick }) {
     useEffect(() => {
         let active = true
 
-        getProductReviews(product.product_id, { limit: 1 })
+        loadRating(product.product_id)
             .then(data => {
                 if (active) {
                     setRating({
