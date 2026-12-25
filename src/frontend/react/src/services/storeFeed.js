@@ -42,7 +42,11 @@ const idOf = product => product.product_id ?? product.id
 // Chỉ trộn đề xuất ở chế độ xem mặc định. Khi tìm kiếm, lọc hoặc
 // sắp xếp theo giá thì giữ đúng thứ tự người dùng yêu cầu.
 const isMixed = filters =>
-    !filters.keyword && !filters.category_id && filters.sort === 'newest'
+    !filters.keyword &&
+    !filters.category_id &&
+    !filters.min_price &&
+    !filters.max_price &&
+    filters.sort === 'newest'
 
 // Dùng lại cho các trang sau cho tới khi hành vi thay đổi
 function loadRecommendations() {
@@ -118,8 +122,13 @@ async function buildPlainPage(filters) {
 }
 
 function getEntry(filters) {
-    const key = JSON.stringify([filters.keyword, filters.category_id, filters.sort])
-
+    const key = JSON.stringify([
+    filters.keyword,
+    filters.category_id,
+    filters.sort,
+    filters.min_price,
+    filters.max_price,
+])
     if (!feeds.has(key)) {
         feeds.set(key, { pages: new Map(), shownIds: new Set(), queue: Promise.resolve() })
     }
