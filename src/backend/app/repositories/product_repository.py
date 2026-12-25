@@ -22,6 +22,7 @@ def get_all_products(
     size: str | None = None,
     color: str | None = None,
     sort: str = "newest",
+    exclude_ids: list[int] | None = None,
     status: str = "active",
     page: int = 1,
     limit: int = 12
@@ -30,6 +31,11 @@ def get_all_products(
 
     if status is not None:
         query = query.filter(Product.status == status)
+
+    if exclude_ids:
+        query = query.filter(
+            Product.product_id.not_in(exclude_ids)
+        )
 
     if keyword:
         normalized_keyword = normalize_search_text(keyword)
@@ -87,7 +93,8 @@ def get_all_products(
         )
     else:
         query = query.order_by(
-            Product.created_at.desc()
+            Product.created_at.desc(),
+            Product.product_id.desc()
         )
 
     products = (
