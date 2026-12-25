@@ -1,11 +1,14 @@
 
 import asyncio
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Nạp file .env trong thư mục src/backend
-load_dotenv()
+# Nạp file .env ở thư mục gốc repository
+load_dotenv(
+    dotenv_path=Path(__file__).resolve().parents[3] / ".env"
+)
 
 from app.core.email import send_verification_email
 
