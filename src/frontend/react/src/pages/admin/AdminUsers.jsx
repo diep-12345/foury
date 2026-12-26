@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Ban,
-  Camera,
   CheckCircle2,
   Crown,
   RefreshCw,
@@ -14,10 +13,8 @@ import {
 import {
   deleteAdminUser,
   fetchAdminUsersManage,
-  updateAdminUserAvatarUrl,
   updateAdminUserRole,
   updateAdminUserStatus,
-  uploadAdminUserAvatar,
 } from '../../services/admin/adminService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
 import { useAuth } from '../../contexts/AuthContext.jsx'
@@ -73,12 +70,6 @@ export default function AdminUsers() {
   const [notice, setNotice] = useState('')
   const [lastUpdated, setLastUpdated] = useState('')
 
-  // Modal cập nhật ảnh đại diện
-  const [avatarTarget, setAvatarTarget] = useState(null)
-  const [avatarFile, setAvatarFile] = useState(null)
-  const [avatarUrlInput, setAvatarUrlInput] = useState('')
-  const [avatarPreview, setAvatarPreview] = useState('')
-  const [savingAvatar, setSavingAvatar] = useState(false)
 
   const loadAdmins = useCallback(async () => {
     setLoadingAdmins(true)
@@ -201,66 +192,7 @@ export default function AdminUsers() {
     }
   }
 
-  function openAvatarModal(target) {
-    setAvatarTarget(target)
-    setAvatarFile(null)
-    setAvatarUrlInput(target.avatar_url || '')
-    setAvatarPreview(target.avatar_url ? resolveMediaUrl(target.avatar_url) : '')
-  }
-
-  function handleAvatarFileChange(e) {
-    const file = e.target.files?.[0] || null
-    setAvatarFile(file)
-    if (file) {
-      const reader = new FileReader()
-      reader.onload = () => setAvatarPreview(String(reader.result || ''))
-      reader.readAsDataURL(file)
-    }
-  }
-
-  async function submitAvatar(e) {
-    e.preventDefault()
-    if (!avatarTarget) return
-    setSavingAvatar(true)
-    setError('')
-    setNotice('')
-    try {
-      if (avatarFile) {
-        await uploadAdminUserAvatar(avatarTarget.user_id, avatarFile)
-      } else {
-        await updateAdminUserAvatarUrl(avatarTarget.user_id, avatarUrlInput.trim() || null)
-      }
-      setNotice(`Đã cập nhật ảnh đại diện cho "${avatarTarget.full_name}".`)
-      if (currentAdmin?.user_id === avatarTarget.user_id) {
-        refreshProfile().catch(() => {})
-      }
-      setAvatarTarget(null)
-      handleRefresh()
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setSavingAvatar(false)
-    }
-  }
-
-  async function clearAvatar() {
-    if (!avatarTarget) return
-    setSavingAvatar(true)
-    setError('')
-    try {
-      await updateAdminUserAvatarUrl(avatarTarget.user_id, null)
-      setNotice(`Đã gỡ ảnh đại diện của "${avatarTarget.full_name}".`)
-      if (currentAdmin?.user_id === avatarTarget.user_id) {
-        refreshProfile().catch(() => {})
-      }
-      setAvatarTarget(null)
-      handleRefresh()
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setSavingAvatar(false)
-    }
-  }
+ 
 
   return (
     <div className="admin-page">
@@ -361,7 +293,6 @@ export default function AdminUsers() {
                 <tr><td colSpan="6" className="table-message">Chưa có quản trị viên.</td></tr>
               ) : (
                 admins.map((admin) => {
-                  const isSelf = currentAdmin?.user_id === admin.user_id
                   const active = admin.is_active !== false
                   return (
                     <tr key={admin.user_id}>
@@ -394,9 +325,6 @@ export default function AdminUsers() {
                       </td>
                       <td>
                         <div className="table-actions">
-                          <button type="button" onClick={() => openAvatarModal(admin)}>
-                            <Camera size={13} style={{ verticalAlign: 'text-bottom' }} /> Đổi ảnh
-                          </button>
                           {!isSelf && (
                             <button
                               type="button"
@@ -423,7 +351,7 @@ export default function AdminUsers() {
         <div className="admin-panel-heading">
           <div>
             <h2><Users size={17} style={{ verticalAlign: 'text-bottom', marginRight: 6, color: '#6b5b95' }} />Khách hàng ({formatNumber(summary.customer_count)})</h2>
-            <p>Quản lý trạng thái hoạt động, phân hạng VIP, cập nhật ảnh đại diện và khóa/xóa tài khoản</p>
+            <p>Quản lý trạng thái hoạt động, phân hạng và khóa/xóa tài khoản</p>
           </div>
         </div>
 
@@ -521,7 +449,6 @@ export default function AdminUsers() {
                 <tr><td colSpan="6" className="table-message">Không tìm thấy khách hàng phù hợp.</td></tr>
               ) : (
                 customers.map((user) => {
-                  const active = user.is_active !== false
                   return (
                     <tr key={user.user_id}>
                       <td>
@@ -563,9 +490,6 @@ export default function AdminUsers() {
                       </td>
                       <td>
                         <div className="table-actions">
-                          <button type="button" onClick={() => openAvatarModal(user)}>
-                            <Camera size={13} style={{ verticalAlign: 'text-bottom' }} /> Ảnh
-                          </button>
                           <button
                             type="button"
                             className={active ? 'danger-link' : 'success-link'}
@@ -616,75 +540,6 @@ export default function AdminUsers() {
         />
       </section>
 
-      {/* MODAL CẬP NHẬT ẢNH ĐẠI DIỆN */}
-      {avatarTarget && (
-        <div
-          className="admin-modal-backdrop"
-          role="presentation"
-          onMouseDown={(e) => e.target === e.currentTarget && setAvatarTarget(null)}
-        >
-          <form className="admin-modal" onSubmit={submitAvatar}>
-            <div className="admin-modal-heading">
-              <div>
-                <p className="admin-eyebrow">ẢNH ĐẠI DIỆN</p>
-                <h2>Cập nhật avatar</h2>
-                <p className="admin-subtitle">{avatarTarget.full_name} · {avatarTarget.email}</p>
-              </div>
-              <button type="button" className="modal-close" onClick={() => setAvatarTarget(null)}>×</button>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18 }}>
-              <div className="admin-avatar lg">
-                {avatarPreview ? (
-                  <img src={avatarPreview} alt="Xem trước" />
-                ) : (
-                  (avatarTarget.full_name || 'U').charAt(0).toUpperCase()
-                )}
-              </div>
-              <div style={{ fontSize: 12, color: '#7b6b6e' }}>
-                Tải file ảnh mới (JPEG, PNG, WEBP — tối đa 5MB) hoặc dán đường dẫn URL ảnh đại diện.
-              </div>
-            </div>
-
-            <label>
-              Tải ảnh từ máy tính
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarFileChange} />
-            </label>
-
-            <label>
-              Hoặc dán URL ảnh
-              <input
-                type="url"
-                value={avatarUrlInput}
-                onChange={(e) => {
-                  setAvatarUrlInput(e.target.value)
-                  setAvatarFile(null)
-                  setAvatarPreview(e.target.value.trim())
-                }}
-                placeholder="https://..."
-              />
-            </label>
-
-            <div className="admin-modal-actions">
-              {avatarTarget.avatar_url && (
-                <button
-                  type="button"
-                  className="admin-danger-button"
-                  disabled={savingAvatar}
-                  onClick={clearAvatar}
-                  style={{ marginRight: 'auto' }}
-                >
-                  Gỡ ảnh
-                </button>
-              )}
-              <button type="button" className="admin-outline-button" onClick={() => setAvatarTarget(null)}>Hủy</button>
-              <button className="admin-primary-button" disabled={savingAvatar}>
-                {savingAvatar ? 'Đang cập nhật...' : 'Lưu ảnh đại diện'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   )
 }

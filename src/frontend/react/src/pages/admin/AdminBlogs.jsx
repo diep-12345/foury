@@ -38,6 +38,8 @@ export default function AdminBlogs({ initialFilter = {} }) {
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [coverFile, setCoverFile] = useState(null)
+  const [viewingBlog, setViewingBlog] = useState(null)
+
 
   useEffect(() => {
     fetchAdminBlogAuthors()
@@ -132,7 +134,7 @@ export default function AdminBlogs({ initialFilter = {} }) {
       <div className="admin-page-heading">
         <div>
           <p className="admin-eyebrow">NỘI DUNG</p>
-          <h1>Bài viết <span>Soléa</span></h1>
+          <h1>Bài viết <span>Foury</span></h1>
           <p className="admin-subtitle">Kiểm duyệt bài viết, lọc theo tác giả và thời gian đăng.</p>
         </div>
         <button className="admin-primary-button" onClick={() => setCreateOpen(true)}>+ Tạo bài viết</button>
@@ -251,6 +253,7 @@ export default function AdminBlogs({ initialFilter = {} }) {
                     <td><span className={`status-badge ${statusInfo.cls}`}>{statusInfo.label}</span></td>
                     <td>
                       <div className="table-actions">
+                        <button type="button" onClick={() => setViewingBlog(blog)}>Xem</button>
                         {blog.status !== 'published' && blog.status !== 'approved' && (
                           <button onClick={() => handleChangeStatus(blog, 'published')}>Duyệt</button>
                         )}
@@ -305,6 +308,74 @@ export default function AdminBlogs({ initialFilter = {} }) {
           </div>
         </div>
       )}
+      {viewingBlog && (
+        <div className="admin-modal-backdrop" onClick={() => setViewingBlog(null)}>
+          <div className="admin-modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-heading">
+              <div>
+                <p className="admin-eyebrow">CHI TIẾT BÀI VIẾT · MÃ #{viewingBlog.blog_id}</p>
+                <h2>{viewingBlog.title}</h2>
+                <p className="admin-subtitle">
+                  Tác giả: {viewingBlog.author_name || viewingBlog.author?.full_name || 'Quản trị viên'} ·{' '}
+                  {viewingBlog.created_at ? new Date(viewingBlog.created_at).toLocaleString('vi-VN') : '—'}
+                </p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setViewingBlog(null)}>×</button>
+            </div>
+
+            {(viewingBlog.cover_image || viewingBlog.thumbnail_url) && (
+              <img
+                src={resolveMediaUrl(viewingBlog.cover_image || viewingBlog.thumbnail_url)}
+                alt={viewingBlog.title}
+                style={{ width: '100%', maxHeight: 280, objectFit: 'cover', borderRadius: 10, marginBottom: 14 }}
+              />
+            )}
+
+            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.65, maxHeight: 340, overflowY: 'auto', padding: '4px 2px' }}>
+              {viewingBlog.content || 'Bài viết chưa có nội dung.'}
+            </div>
+
+            <div className="admin-modal-actions">
+              <button type="button" className="admin-outline-button" onClick={() => setViewingBlog(null)}>Đóng</button>
+              {viewingBlog.status !== 'published' && viewingBlog.status !== 'approved' && (
+                <button
+                  type="button"
+                  className="admin-primary-button"
+                  onClick={async () => {
+                    await handleChangeStatus(viewingBlog, 'published')
+                    setViewingBlog(null)
+                  }}
+                >
+                  Duyệt bài
+                </button>
+              )}
+              {viewingBlog.status !== 'rejected' && (
+                <button
+                  type="button"
+                  className="admin-outline-button"
+                  onClick={async () => {
+                    await handleChangeStatus(viewingBlog, 'rejected')
+                    setViewingBlog(null)
+                  }}
+                >
+                  Từ chối
+                </button>
+              )}
+              <button
+                type="button"
+                className="admin-danger-button"
+                onClick={async () => {
+                  await handleDelete(viewingBlog)
+                  setViewingBlog(null)
+                }}
+              >
+                Xóa bài
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </section>
   )
 }

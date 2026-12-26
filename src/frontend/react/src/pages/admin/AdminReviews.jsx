@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   fetchAdminProducts,
   fetchAdminReviews,
-  updateAdminReviewStatus,
+  deleteAdminReview,
 } from '../../services/admin/adminService.js'
 
 export default function AdminReviews() {
@@ -56,20 +56,19 @@ export default function AdminReviews() {
     loadReviews()
   }, [page, selectedProductId, ratingFilter, dateFilter, keyword])
 
-  async function handleToggleReviewStatus(rev) {
-    const nextStatus = rev.status === 'hidden' ? 'visible' : 'hidden'
-    const actionLabel = nextStatus === 'hidden' ? 'ẩn' : 'hiện lại'
-    if (!window.confirm(`Bạn chắc chắn muốn ${actionLabel} đánh giá #${rev.review_id}?`)) return
+  async function handleDeleteReview(rev) {
+    if (!window.confirm(`Bạn chắc chắn muốn XÓA VĨNH VIỄN đánh giá #${rev.review_id}?`)) return
     setError('')
     setNotice('')
     try {
-      await updateAdminReviewStatus(rev.review_id, nextStatus)
-      setNotice(`Đã ${actionLabel} đánh giá #${rev.review_id}.`)
+      await deleteAdminReview(rev.review_id)
+      setNotice(`Đã xóa đánh giá #${rev.review_id}.`)
       await loadReviews()
     } catch (err) {
-      setError(err.message || 'Không cập nhật được trạng thái đánh giá.')
+      setError(err.message || 'Không xóa được đánh giá.')
     }
   }
+
 
   const totalPages = Math.max(1, Math.ceil(total / limit))
 
@@ -184,9 +183,8 @@ export default function AdminReviews() {
               )}
               {!loading && reviews.map((rev) => {
                 const stars = Math.max(0, Math.min(5, Number(rev.rating || 0)))
-                const isHidden = rev.status === 'hidden'
                 return (
-                  <tr key={rev.review_id} style={{ opacity: isHidden ? 0.6 : 1 }}>
+                  <tr key={rev.review_id} >
                     <td>
                       <b>{rev.user_name || rev.full_name || `Người dùng #${rev.user_id}`}</b>
                       <small>ID #{rev.review_id}</small>
@@ -207,10 +205,11 @@ export default function AdminReviews() {
                     <td>
                       <div className="table-actions">
                         <button
-                          className={isHidden ? 'success-link' : 'danger-link'}
-                          onClick={() => handleToggleReviewStatus(rev)}
+                          type="button"
+                          className="danger-link"
+                          onClick={() => handleDeleteReview(rev)}
                         >
-                          {isHidden ? 'Hiện lại' : 'Ẩn đánh giá'}
+                          Xóa đánh giá
                         </button>
                       </div>
                     </td>
