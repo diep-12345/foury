@@ -121,7 +121,6 @@ CREATE TABLE orders (
     shipping_address TEXT NOT NULL,
 
     total_amount NUMERIC(14, 0) NOT NULL CHECK (total_amount >= 0),
-    shipping_fee NUMERIC(14, 0) DEFAULT 0 CHECK (shipping_fee >= 0),
     payment_method VARCHAR(20) NOT NULL DEFAULT 'COD' CHECK (payment_method IN ('COD')),
     payment_status VARCHAR(20) NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid','paid','refunded')),
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'shipping', 'delivered', 'cancelled', 'returned')),

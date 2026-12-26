@@ -4,10 +4,28 @@ import { getProductReviews } from '../../services/reviewService.js'
 import { getProductDetail } from '../../services/productService.js'
 import { useCart } from '../../contexts/CartContext.jsx'
 import { useFavorites } from '../../hooks/useFavorites.js'
+import { useAuth } from '../../contexts/AuthContext.jsx'
+import { getMyVouchers } from '../../services/voucherService.js'
 import '../../styles/ProductCard.css'
 
 export function formatPrice(value) {
     return new Intl.NumberFormat('vi-VN').format(Number(value || 0)) + 'đ'
+}
+
+const productVoucherCache = new Map()
+const ratingCache = new Map()
+
+export function resetRatingCache() {
+    ratingCache.clear()
+}
+
+function loadRating(productId) {
+    if (!ratingCache.has(productId)) {
+        const request = getProductReviews(productId, { limit: 1 })
+        request.catch(() => ratingCache.delete(productId))
+        ratingCache.set(productId, request)
+    }
+    return ratingCache.get(productId)
 }
 
 function extractProduct(response) {
@@ -21,6 +39,7 @@ function extractProduct(response) {
 
 export default function ProductCard({ product, onClick }) {
     const { addItem } = useCart()
+    const { user, isAuthenticated } = useAuth()
     const { isFavorite, toggleFavorite } = useFavorites()
     const quickAddButtonRef = useRef(null)
     const productImageRef = useRef(null)
@@ -38,11 +57,12 @@ export default function ProductCard({ product, onClick }) {
     const [loadingVariants, setLoadingVariants] = useState(false)
     const [adding, setAdding] = useState(false)
     const [notice, setNotice] = useState('')
+    const [availableVoucher, setAvailableVoucher] = useState(null)
 
     useEffect(() => {
         let active = true
 
-        getProductReviews(product.product_id, { limit: 1 })
+        loadRating(product.product_id)
             .then(data => {
                 if (active) {
                     setRating({
@@ -66,10 +86,79 @@ export default function ProductCard({ product, onClick }) {
         && product.sale_price !== undefined
         && Number(product.sale_price) < Number(product.base_price)
 
-    const currentPrice = hasSale ? product.sale_price : product.base_price
+    const currentPrice = hasSale ? Number(product.sale_price) : Number(product.base_price)
 
     const discountPercent = hasSale
         ? Math.round((1 - Number(product.sale_price) / Number(product.base_price)) * 100)
+        : 0
+
+    useEffect(() => {
+        let active = true
+        const userId = user?.user_id
+
+        if (!isAuthenticated || !userId) {
+            setAvailableVoucher(null)
+            return () => { active = false }
+        }
+
+        async function loadVoucher() {
+            try {
+                let request = productVoucherCache.get(userId)
+                if (!request) {
+                    request = getMyVouchers().then(data =>
+                        Array.isArray(data) ? data : []
+                    )
+                    productVoucherCache.set(userId, request)
+                }
+
+                const vouchers = await request
+                if (!active) return
+
+                const now = Date.now()
+                const eligible = vouchers
+                    .filter(item => {
+                        const voucher = item?.voucher
+                        if (item?.status !== 'available' || !voucher) return false
+                        if (voucher.start_at && new Date(voucher.start_at).getTime() > now) return false
+                        if (voucher.end_at && new Date(voucher.end_at).getTime() < now) return false
+                        return currentPrice >= Number(voucher.min_order_amount || 0)
+                    })
+                    .map(item => {
+                        const voucher = item.voucher
+                        const value = Number(voucher.discount_value || 0)
+                        let discount = voucher.discount_type === 'percent'
+                            ? currentPrice * value / 100
+                            : value
+                        const maxDiscount = Number(
+                            voucher.max_discount_amount ??
+                            voucher.maximum_discount ??
+                            voucher.max_discount ??
+                            0
+                        )
+                        if (voucher.discount_type === 'percent' && maxDiscount > 0) {
+                            discount = Math.min(discount, maxDiscount)
+                        }
+                        discount = Math.max(0, Math.min(Math.round(discount), currentPrice))
+                        return { ...item, calculated_discount: discount }
+                    })
+                    .filter(item => item.calculated_discount > 0)
+                    .sort((a, b) => b.calculated_discount - a.calculated_discount)
+
+                setAvailableVoucher(eligible[0] || null)
+            } catch {
+                productVoucherCache.delete(userId)
+                if (active) setAvailableVoucher(null)
+            }
+        }
+
+        loadVoucher()
+        return () => { active = false }
+    }, [isAuthenticated, user?.user_id, currentPrice])
+
+    const voucherDiscount = Number(availableVoucher?.calculated_discount || 0)
+    const voucherPrice = Math.max(0, currentPrice - voucherDiscount)
+    const voucherPercent = voucherDiscount > 0
+        ? Math.round(voucherDiscount / Math.max(currentPrice, 1) * 100)
         : 0
 
     const colors = useMemo(
@@ -274,7 +363,12 @@ export default function ProductCard({ product, onClick }) {
                         } />
                     </button>
 
-                    {hasSale && (
+                    {availableVoucher && (
+                        <span className="product-voucher-badge">
+                            <i className="fa-solid fa-ticket" /> Voucher -{voucherPercent}%
+                        </span>
+                    )}
+                    {!availableVoucher && hasSale && (
                         <span className="product-discount">-{discountPercent}%</span>
                     )}
                 </div>
@@ -282,15 +376,26 @@ export default function ProductCard({ product, onClick }) {
                 <div className="product-info">
                     <h3 className="product-name">{product.name}</h3>
 
-                    <div className="product-prices">
-                        <strong>{formatPrice(currentPrice)}</strong>
-                        {hasSale && (
+                    <div className={`product-prices${availableVoucher ? ' has-voucher-price' : ''}`}>
+                        <strong>{formatPrice(availableVoucher ? voucherPrice : currentPrice)}</strong>
+                        {availableVoucher ? (
+                            <>
+                                <del>{formatPrice(currentPrice)}</del>
+                                <span className="product-sale-percent">-{voucherPercent}%</span>
+                            </>
+                        ) : hasSale ? (
                             <>
                                 <del>{formatPrice(product.base_price)}</del>
                                 <span className="product-sale-percent">-{discountPercent}%</span>
                             </>
-                        )}
+                        ) : null}
                     </div>
+                    {availableVoucher && (
+                        <div className="product-voucher-applied">
+                            <i className="fa-solid fa-ticket" />
+                            <span>Voucher khả dụng: <strong>{availableVoucher.voucher?.code || availableVoucher.voucher?.title || 'Foury'}</strong></span>
+                        </div>
+                    )}
 
                     <div className="product-meta-row">
                         <div className="product-rating">

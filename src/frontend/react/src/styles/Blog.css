@@ -9,10 +9,6 @@
 .blog-editor { margin: 24px 0; background: #fff; border: 1px solid var(--foury-100); border-radius: 18px; padding: 25px; }
 .blog-card-meta { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 22px; color: var(--foury-muted); font-size: 12px; }
 .blog-card-meta span + span { padding-left: 12px; border-left: 1px solid var(--foury-200); }
-.blog-card-actions { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 20px; }
-.blog-card-actions button { white-space: nowrap; cursor: pointer; }
-.blog-card-actions .text-link { padding: 0; color: var(--foury-400); font-size: 12px; }
-.blog-card-actions .danger-link { color: #b85f5f; }
 .blog-detail-time { display: inline-flex; align-items: center; gap: 7px; color: var(--foury-muted); font-size: 12px; }
 .blog-liked { color: #c46b78; }
 .blog-discussion-divider { display: flex; align-items: center; gap: 30px; margin: 55px 0 38px; width: 100%; }
@@ -73,4 +69,692 @@
 }
 .blog-filter-heading {
   font-weight: 500px;
+}
+
+.blog-card-read {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.blog-card-read i {
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-style: normal;
+    display: inline-block;
+}
+.blog-card-like {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid #e5d8dc;
+    border-radius: 50%;
+    background: transparent;
+    color: #a88c96;
+    cursor: pointer;
+    visibility: visible !important;
+    opacity: 1 !important;
+    transition: all 0.25s ease;
+}
+
+.blog-card-like svg {
+    display: block;
+    width: 21px;
+    height: 21px;
+}
+
+.blog-card-like:hover {
+    color: #d45c7b;
+    border-color: #d45c7b;
+    transform: scale(1.1);
+}
+
+.blog-card-like.is-liked {
+    color: #d45c7b;
+    background: #fff0f3;
+    border-color: #d45c7b;
+}
+
+.blog-card-like:disabled {
+    opacity: 0.5 !important;
+}
+
+
+/* =================================
+   FOURY BLOG CARD ACTIONS
+================================= */
+
+.blog-card .blog-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 18px;
+    border-top: 1px solid var(--foury-100);
+}
+
+.blog-card .blog-card-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.blog-card .blog-card-like-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--foury-muted);
+    font-size: 13px;
+}
+
+.blog-card .blog-card-like-count svg {
+    width: 17px;
+    height: 17px;
+    color: #bd7185;
+}
+
+/* Action container */
+
+.blog-card .blog-card-actions {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+    overflow: visible;
+}
+
+/* Detail button */
+
+.blog-card .blog-card-actions .blog-card-read {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 0;
+    border: none;
+    background: transparent;
+    color: var(--foury-400);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.blog-card .blog-card-read svg {
+    display: block;
+    width: 17px;
+    height: 17px;
+    transition: transform .25s ease;
+}
+
+.blog-card .blog-card-read:hover svg {
+    transform: translateX(4px);
+}
+
+/* Heart button */
+
+.blog-card .blog-card-actions .blog-card-like {
+    position: relative;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    width: 40px !important;
+    min-width: 40px;
+    height: 40px !important;
+    padding: 0 !important;
+    margin: 0;
+    border: 1px solid #ead9dc !important;
+    border-radius: 50% !important;
+    background: #fff !important;
+    color: #b58d98 !important;
+    cursor: pointer;
+    visibility: visible !important;
+    opacity: 1 !important;
+    box-shadow: none;
+    transition: all .25s ease;
+}
+
+.blog-card .blog-card-actions .blog-card-like svg {
+    display: block !important;
+    visibility: visible !important;
+    width: 20px !important;
+    height: 20px !important;
+    flex-shrink: 0;
+}
+
+.blog-card .blog-card-actions .blog-card-like:hover:not(:disabled) {
+    color: #d45c7b !important;
+    border-color: #d45c7b !important;
+    background: #fff5f6 !important;
+    transform: scale(1.08);
+}
+
+.blog-card .blog-card-actions .blog-card-like.is-liked {
+    color: #d45c7b !important;
+    border-color: #d45c7b !important;
+    background: #fff0f3 !important;
+}
+
+.blog-card .blog-card-actions .blog-card-like:disabled {
+    cursor: not-allowed;
+    opacity: .5 !important;
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+    .blog-card .blog-card-footer {
+        flex-wrap: wrap;
+    }
+
+    .blog-card .blog-card-actions {
+        gap: 9px;
+    }
+}
+.blog-card-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.blog-card-stat-like {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    color: #b85d71; /* Màu hồng mận đồng bộ với nút Like thay vì đen xì */
+}
+
+.blog-card-stat-like.is-liked {
+    color: #d94c6a; /* Đậm hơn khi đã like */
+}
+
+
+/* RELATED BLOGS */
+
+.blog-related-card {
+    text-align: left;
+    min-width: 0;
+}
+
+.blog-related-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.blog-related-label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    line-height: 1.5;
+    color: var(--text-muted, #9295a5);
+}
+
+.blog-related-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.55;
+    min-height: 3.1em;
+    overflow-wrap: anywhere;
+}
+
+.blog-related-read {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    width: fit-content;
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: var(--accent-color, #8b7cf6);
+    transition: gap 0.25s ease, color 0.25s ease;
+}
+
+.blog-related-read svg {
+    display: block;
+    flex-shrink: 0;
+    transition: transform 0.25s ease;
+}
+
+.blog-related-card:hover .blog-related-read {
+    gap: 14px;
+}
+
+.blog-related-card:hover .blog-related-read svg {
+    transform: translateX(3px);
+}
+
+.blog-related-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 36px;
+}
+
+.blog-related-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 13px;
+    min-height: 46px;
+    padding: 0 24px;
+    border: 1px solid var(--accent-color, #8b7cf6);
+    border-radius: 30px;
+    background: transparent;
+    color: var(--accent-color, #8b7cf6);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+    cursor: pointer;
+    transition:
+        background 0.25s ease,
+        color 0.25s ease,
+        border-color 0.25s ease,
+        transform 0.25s ease;
+}
+
+.blog-related-more:hover {
+    background: var(--accent-color, #8b7cf6);
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+.blog-related-more-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.25s ease;
+}
+
+.blog-related-more-icon svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+}
+
+.blog-related-more-icon.is-expanded {
+    transform: rotate(180deg);
+}
+
+@media (max-width: 600px) {
+    .blog-related-more-wrap {
+        margin-top: 26px;
+    }
+
+    .blog-related-more {
+        min-height: 42px;
+        padding: 0 20px;
+        font-size: 11px;
+    }
+}
+
+/* FOURY - RELATED BLOGS */
+
+.blog-related-card {
+    text-align: left;
+    min-width: 0;
+}
+
+.blog-related-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+}
+
+/* Nhãn bài viết */
+.blog-related-label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    line-height: 1.5;
+    color: #a88791;
+}
+
+/* Giới hạn tiêu đề tối đa 2 dòng */
+.blog-related-title {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden !important;
+    text-overflow: ellipsis;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    line-height: 1.5;
+    height: 3em;
+    min-height: 3em;
+    max-height: 3em;
+}
+
+/* Đọc tiếp nằm bên phải */
+.blog-related-read {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-end;
+    gap: 10px;
+    width: fit-content;
+    margin-top: 14px;
+    padding: 11px 23px;
+    border: 1px solid #d8aab7;
+    border-radius: 30px;
+    background: #fff7f8;
+    color: #a96e80;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.25s ease;
+}
+
+.blog-related-read svg {
+    display: block;
+    flex-shrink: 0;
+    transition: transform 0.25s ease;
+}
+
+.blog-related-card:hover .blog-related-read {
+    background: #d8aab7;
+    color: #fff;
+    border-color: #d8aab7;
+}
+
+.blog-related-card:hover .blog-related-read svg {
+    transform: translateX(4px);
+}
+
+/* Nút xem thêm / thu gọn */
+.blog-related-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 38px;
+}
+
+.blog-related-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 190px;
+    min-height: 46px;
+    padding: 0 27px;
+    border: 1px solid #d8aab7;
+    border-radius: 30px;
+    background: #fff7f8;
+    color: #a96e80;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.blog-related-more:hover {
+    background: #a96e80;
+    color: #fff;
+    border-color: #a96e80;
+    box-shadow: 0 5px 16px rgba(190, 132, 151, 0.18);
+    transform: translateY(-2px);
+}
+
+@media (max-width: 600px) {
+    .blog-related-more-wrap {
+        margin-top: 26px;
+    }
+
+    .blog-related-more {
+        min-height: 43px;
+        min-width: 175px;
+    }
+}
+
+/* RELATED BLOG TITLE - FIX */
+
+.blog-related-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.blog-related-copy .blog-related-title {
+    display: -webkit-box !important;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+
+    overflow: hidden !important;
+    text-overflow: ellipsis;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+
+    line-height: 1.5 !important;
+    margin: 10px 0 0;
+    padding: 0;
+}
+
+/* Đọc tiếp nằm bên phải */
+.blog-related-read {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-end;
+    width: fit-content;
+    margin-top: 16px;
+    padding: 11px 23px;
+    border: 1px solid #d8aab7;
+    border-radius: 30px;
+    background: #fff7f8;
+    color: #a96e80;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Nút xem thêm */
+.blog-related-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 36px;
+}
+
+.blog-related-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 190px;
+    min-height: 46px;
+    padding: 0 27px;
+    border: 1px solid #d8aab7;
+    border-radius: 30px;
+    background: #fff7f8;
+    color: #a96e80;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.blog-related-more:hover {
+    background: #d8aab7;
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+
+/* FOURY - RELATED BLOG PAGE INPUT */
+.blog-related-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 38px auto 0;
+    color: #55443d;
+    font-family: inherit;
+    font-size: 16px;
+}
+
+.blog-related-pagination label {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.blog-related-pagination input {
+    width: 104px;
+    height: 52px;
+    padding: 0 16px;
+    border: 1px solid #d8c9c7;
+    border-radius: 28px;
+    outline: none;
+    background: #fffafa;
+    color: #55443d;
+    font: inherit;
+    text-align: center;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.blog-related-pagination input:focus {
+    border-color: #bd8d9b;
+    box-shadow: 0 0 0 3px rgba(189, 141, 155, .13);
+}
+
+.blog-related-pagination input[type="number"] {
+    -webkit-appearance: auto;
+    appearance: auto;
+    -moz-appearance: auto;
+    accent-color: #d87996;
+}
+
+.blog-related-page-total {
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.blog-related-page-go {
+    min-width: 64px;
+    height: 48px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 26px;
+    background: #d8c2c6;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.blog-related-page-go:hover {
+    background: #b98b98;
+    transform: translateY(-1px);
+}
+
+@media (max-width: 600px) {
+    .blog-related-pagination {
+        gap: 8px;
+        margin-top: 26px;
+        font-size: 14px;
+    }
+
+    .blog-related-pagination input {
+        width: 76px;
+        height: 44px;
+        padding: 0 10px;
+    }
+
+    .blog-related-page-go {
+        min-width: 54px;
+        height: 42px;
+        padding: 0 15px;
+    }
+}
+
+
+/* FOURY - BLOG DETAIL PINK LIKE BUTTON */
+.blog-like-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin: 22px 0 30px;
+}
+
+.blog-detail-like {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 9px 17px;
+    border: 1px solid #e7b4c2;
+    border-radius: 999px;
+    background: #fff6f8;
+    color: #d66f91;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease, transform .2s ease, border-color .2s ease;
+}
+
+.blog-detail-like svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    transition: fill .2s ease, transform .2s ease;
+}
+
+.blog-detail-like:hover {
+    background: #fde8ee;
+    border-color: #dc91a8;
+    transform: translateY(-1px);
+}
+
+.blog-detail-like.is-liked {
+    background: #f9dce5;
+    border-color: #d66f91;
+    color: #d94f7b;
+}
+
+.blog-detail-like.is-liked svg {
+    fill: currentColor;
+}
+
+.blog-detail-like-count {
+    min-width: 1ch;
+    color: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+    .blog-like-row {
+        margin: 16px 0 24px;
+    }
+
+    .blog-detail-like {
+        min-height: 40px;
+        padding: 8px 14px;
+        font-size: 14px;
+    }
 }

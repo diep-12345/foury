@@ -275,13 +275,19 @@ export default function Blogs({ onOpenBlog }) {
                         GÓC NHÌN FOURY
                     </p>
 
-                    <h2>Khám phá câu chuyện mới nhất</h2>
+                    <h2>Khám phá góc nhìn mới</h2>
                 </div>
 
-                {isAuthenticated && !formOpen && (
+                {!formOpen && (
                     <button
                         className="primary-button"
-                        onClick={() => setFormOpen(true)}
+                        onClick={() => {
+                             if (!isAuthenticated) {
+                                setError('Vui lòng đăng nhập để đăng bài viết.')
+                                return
+                            }
+                            setFormOpen(true)
+                        }}
                     >
                         ＋ Viết bài mới
                     </button>

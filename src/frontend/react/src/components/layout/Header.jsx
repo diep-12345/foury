@@ -3,27 +3,18 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useCart } from '../../hooks/useCart.js'
-import { toggleTheme } from '../../utils/theme.js'
 import '../../styles/animation/CartAnimation.css'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 
 export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
     const [menuOpen, setMenuOpen] = useState(false)
     const { user, isAdmin, logout } = useAuth()
     const { count } = useCart()
 
-    const [isDark, setIsDark] = useState(
-        () => document.documentElement.getAttribute('data-theme') === 'dark'
-    )
-
     const cartButtonRef = useRef(null)
     const timerRefs = useRef([])
     const [flyingItems, setFlyingItems] = useState([])
     const [cartBump, setCartBump] = useState(false)
-
-    const handleToggleTheme = () => {
-        toggleTheme()
-        setIsDark((prev) => !prev)
-    }
 
     const go = (target) => {
         onNavigate(target)
@@ -205,19 +196,6 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
 
                     <div className="header-actions">
                         <button
-                            className="icon-button theme-toggle"
-                            onClick={handleToggleTheme}
-                            aria-label={
-                                isDark
-                                    ? 'Chuyển sang chế độ sáng'
-                                    : 'Chuyển sang chế độ tối'
-                            }
-                            title={isDark ? 'Chế độ sáng' : 'Chế độ tối'}
-                        >
-                            <i className={`fa-solid ${isDark ? 'fa-sun' : 'fa-moon'}`} />
-                        </button>
-
-                        <button
                             ref={cartButtonRef}
                             className={`icon-button cart-trigger ${
                                 cartBump ? 'foury-cart-bump' : ''
@@ -236,10 +214,17 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
                                     onClick={() => go('profile')}
                                 >
                                     <span className="avatar-small">
-                                        <i className="fa-regular fa-user" />
-                                    </span>
-                                    <span>{user.full_name || 'Tài khoản'}</span>
-                                </button>
+                                        {user.avatar_url ? (
+                                            <img
+                                                src={resolveMediaUrl(user.avatar_url)}
+                                                alt={user.full_name || 'Ảnh đại diện'}
+                                             />
+                                            ) : (
+                                                <i className="fa-regular fa-user" />
+                                            )}
+                                        </span>
+                                        <span>{user.full_name || 'Tài khoản'}</span>
+                                    </button>
 
                                 <button
                                     className="logout-link"

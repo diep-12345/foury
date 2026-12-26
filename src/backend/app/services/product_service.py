@@ -31,6 +31,7 @@ def get_products(
     size=None,
     color=None,
     sort="newest",
+    exclude_ids=None,
     page=1,
     limit=12
 ):
@@ -43,6 +44,7 @@ def get_products(
         size=size,
         color=color,
         sort=sort,
+        exclude_ids=exclude_ids,
         status="active",
         page=page,
         limit=limit

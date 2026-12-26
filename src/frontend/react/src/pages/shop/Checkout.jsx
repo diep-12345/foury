@@ -606,6 +606,9 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
             })
 
             setOrder(result?.order || result)
+            window.dispatchEvent(
+                new CustomEvent('foury:interactions-changed')
+            )
 
             await Promise.allSettled(
                 items.map(item => removeItem(item.id))
@@ -1077,17 +1080,6 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
                         <strong>
                             {checkoutPreview
                                 ? formatPrice(checkoutPreview.subtotal)
-                                : loadingCheckoutPreview
-                                    ? 'Đang tính...'
-                                    : '--'}
-                        </strong>
-                    </div>
-
-                    <div className="summary-total">
-                        <span>Phí vận chuyển</span>
-                        <strong>
-                            {checkoutPreview
-                                ? formatPrice(checkoutPreview.shipping_fee)
                                 : loadingCheckoutPreview
                                     ? 'Đang tính...'
                                     : '--'}

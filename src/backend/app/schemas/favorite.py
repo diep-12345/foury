@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.product import ProductResponse
 
@@ -28,3 +28,8 @@ class FavoriteListResponse(BaseModel):
 
 class ViewRecordedResponse(BaseModel):
     recorded: bool
+
+
+class InteractionIntentRequest(BaseModel):
+    interaction_type: str = Field(pattern="^(search|category)$")
+    product_ids: list[int] = Field(min_length=1, max_length=100)

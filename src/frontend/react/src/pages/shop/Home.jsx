@@ -1,13 +1,10 @@
-// Trang chủ Soléa theo bố cục và phong cách giao diện cũ
-
 import { useEffect, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
 import { getProducts } from '../../services/productService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
 import ProductCard from '../../components/shop/ProductCard.jsx'
+import '../../styles/Home.css'
 
-
-// Font Awesome bản miễn phí không có icon quần / chân váy nên vẽ SVG riêng
 const PantsIcon = () => (
     <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
         <path d="M7 2h10l1.2 20h-4.9L12 9.5 10.7 22H5.8z" />
@@ -21,7 +18,6 @@ const SkirtIcon = () => (
     </svg>
 )
 
-// Chọn icon theo tên danh mục
 function CategoryIcon({ name = '' }) {
     const n = name.toLowerCase()
 
@@ -30,7 +26,7 @@ function CategoryIcon({ name = '' }) {
     if (n.includes('quần')) return <PantsIcon />
     if (n.includes('áo')) return <i className="fa-solid fa-shirt" />
 
-    return <i className="fa-regular fa-gem" />   // danh mục khác
+    return <i className="fa-regular fa-gem" />
 }
 
 function extractList(response, keys = []) {
@@ -45,6 +41,29 @@ function extractList(response, keys = []) {
     return []
 }
 
+const benefits = [
+    {
+        icon: 'fa-solid fa-truck-fast',
+        title: 'Vận chuyển nhanh',
+        description: 'Giao hàng toàn quốc',
+    },
+    {
+        icon: 'fa-solid fa-box-open',
+        title: 'Đóng gói cẩn thận',
+        description: 'Sản phẩm được bảo vệ kỹ',
+    },
+    {
+        icon: 'fa-solid fa-arrows-rotate',
+        title: 'Hoàn trả 7 ngày',
+        description: 'Đổi trả dễ dàng, nhanh chóng',
+    },
+    {
+        icon: 'fa-solid fa-crown',
+        title: 'Ưu đãi thành viên',
+        description: 'Nhiều đặc quyền hấp dẫn',
+    },
+]
+
 export default function Home({ onSelectProduct, onNavigate }) {
     const [categories, setCategories] = useState([])
     const [products, setProducts] = useState([])
@@ -54,7 +73,6 @@ export default function Home({ onSelectProduct, onNavigate }) {
     useEffect(() => {
         let active = true
 
-        // silent = true: lần làm mới ngầm, không hiện "Đang tải..." và không xóa dữ liệu cũ
         async function load(silent = false) {
             if (!silent) {
                 setLoading(true)
@@ -73,31 +91,20 @@ export default function Home({ onSelectProduct, onNavigate }) {
             if (!active) return
 
             if (categoryResult.status === 'fulfilled') {
-                setCategories(
-                    extractList(categoryResult.value, ['categories', 'items'])
-                )
+                setCategories(extractList(categoryResult.value, ['categories', 'items']))
             }
 
             if (productResult.status === 'fulfilled') {
-                const productList = extractList(
-                    productResult.value,
-                    ['items', 'products']
-                )
-
-                setProducts(productList)
+                setProducts(extractList(productResult.value, ['items', 'products']))
                 setError('')
             } else if (!silent) {
-                setError(
-                    productResult.reason?.message || 'Không thể tải sản phẩm.'
-                )
+                setError(productResult.reason?.message || 'Không thể tải sản phẩm.')
             }
 
             if (!silent) setLoading(false)
         }
 
         load()
-
-        // Tự làm mới mỗi 60 giây để banner và danh sách cập nhật khi có sản phẩm mới
         const timer = setInterval(() => load(true), 60000)
 
         return () => {
@@ -106,28 +113,36 @@ export default function Home({ onSelectProduct, onNavigate }) {
         }
     }, [])
 
-    const displayedCategories = categories
-
-    // Sản phẩm mới nhất có ảnh -> dùng làm ảnh banner
-    const heroProduct = products.find((p) => p.images?.length > 0)
+    const displayedCategories = categories.slice(0, 4)
+    const heroProduct = products.find((product) => product.images?.length > 0)
     const heroImage = heroProduct
-        ? (heroProduct.images.find((img) => img.is_primary)?.image_url
-            || heroProduct.images[0]?.image_url)
+        ? (
+            heroProduct.images.find((image) => image.is_primary)?.image_url
+            || heroProduct.images[0]?.image_url
+        )
         : ''
 
+    const fallbackCategories = [
+        { name: 'Áo' },
+        { name: 'Quần' },
+        { name: 'Chân váy' },
+        { name: 'Đầm - Váy liền' },
+    ]
+
+    const categoryItems = displayedCategories.length ? displayedCategories : fallbackCategories
+
     return (
-        <main>
+        <main className="home-page">
             <section className="hero-shell page-container">
                 <div className="hero-copy">
                     <p className="section-eyebrow">FOUR SEASONS, FOUR STORIES</p>
                     <h1>
-                        Phong cách của bạn,
+                        <span className="hero-less">Less drama,</span>
                         <br />
-                        <em>theo cách riêng.</em>
+                        <em className="hero-fashion">More fashion.</em>
                     </h1>
                     <p className="hero-description">
-                        Khám phá những thiết kế tinh tế, dễ ứng dụng và phù hợp với từng
-                        khoảnh khắc trong ngày.
+                        Cuộc sống chẳng phải lúc nào cũng hoàn hảo, nhưng bạn luôn có thể khiến mỗi ngày trở nên rực rỡ hơn.
                     </p>
                     <button
                         className="primary-button"
@@ -142,9 +157,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                         <button
                             type="button"
                             className="hero-visual-link"
-                            onClick={() =>
-                                onSelectProduct(heroProduct.product_id ?? heroProduct.id)
-                            }
+                            onClick={() => onSelectProduct(heroProduct.product_id ?? heroProduct.id)}
                             aria-label={`Xem ${heroProduct.name}`}
                         >
                             <img src={resolveMediaUrl(heroImage)} alt={heroProduct.name} />
@@ -155,33 +168,41 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 </div>
             </section>
 
-            <section className="section-block page-container">
+            <section className="home-benefits page-container" aria-label="Dịch vụ Foury">
+                {benefits.map((benefit) => (
+                    <div className="home-benefit" key={benefit.title}>
+                        <span className="home-benefit-icon">
+                            <i className={benefit.icon} aria-hidden="true" />
+                        </span>
+                        <span className="home-benefit-copy">
+                            <strong>{benefit.title}</strong>
+                            <small>{benefit.description}</small>
+                        </span>
+                    </div>
+                ))}
+            </section>
+
+            <section className="section-block page-container home-category-section">
                 <div className="section-heading">
                     <div>
                         <p className="section-eyebrow">FIND YOUR STYLE</p>
                         <h2>Khám phá theo danh mục</h2>
                     </div>
-                    <button className="text-link" onClick={() => onNavigate('store')}>
-                        Xem tất cả <i className="fa-solid fa-arrow-right" />
-                    </button>
                 </div>
 
-                <div className="category-grid">
-                    {displayedCategories.slice(0, 8).map((category) => {
+                <div className="category-grid home-category-grid">
+                    {categoryItems.map((category) => {
                         const categoryId = category.category_id ?? category.id ?? ''
-
                         return (
                             <button
                                 className="category-chip"
                                 key={categoryId || category.name}
-                                onClick={() =>
-                                    onNavigate(
-                                        'store',
-                                        categoryId
-                                            ? { category_id: categoryId }
-                                            : { keyword: category.name }
-                                    )
-                                }
+                                onClick={() => onNavigate(
+                                    'store',
+                                    categoryId
+                                        ? { category_id: categoryId }
+                                        : { keyword: category.name }
+                                )}
                             >
                                 <span className="category-icon">
                                     <CategoryIcon name={category.name} />
@@ -193,7 +214,15 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 </div>
             </section>
 
-            <section className="section-block page-container">
+            <section className="home-tet-art page-container" aria-label="Hình trang trí Tết">
+                <img
+                    src="/images/tetIcon/tet-pic.png"
+                    alt="Tranh trang trí Tết với hoa đào, đèn lồng, bánh chưng và dải lụa"
+                    loading="lazy"
+                />
+            </section>
+
+            <section className="section-block page-container home-newest-section">
                 <div className="section-heading">
                     <div>
                         <p className="section-eyebrow">JUST ARRIVED</p>
@@ -214,9 +243,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                             <ProductCard
                                 key={product.product_id ?? product.id}
                                 product={product}
-                                onClick={() =>
-                                    onSelectProduct(product.product_id ?? product.id)
-                                }
+                                onClick={() => onSelectProduct(product.product_id ?? product.id)}
                             />
                         ))}
                     </div>

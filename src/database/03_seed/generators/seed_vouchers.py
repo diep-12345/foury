@@ -20,23 +20,23 @@ VOUCHER_CAMPAIGNS = [
     # (tier_code, prefix, title, description, discount_type, discount_value, min_order_amount, max_discount_amount, usage_limit)
     # Hạng Đồng (ai cũng nhận được)
     ("bronze", "WELCOME", "Chào bạn mới - Giảm 10%", "Ưu đãi thành viên Đồng cho đơn từ 200.000đ", "percent", 10, 200_000, 40_000, None),
-    ("bronze", "FREESHIP25K", "Hỗ trợ vận chuyển 25K", "Giảm 25.000đ cho đơn từ 150.000đ", "fixed", 25_000, 150_000, None, None),
-    ("bronze", "DONG30K", "Ưu đãi hạng Đồng 30K", "Giảm thẳng 30.000đ cho đơn từ 250.000đ", "fixed", 30_000, 250_000, None, 5000),
+    ("bronze", "DONG25K", "Ưu đãi hạng Đồng 25K", "Giảm 25.000đ cho đơn từ 150.000đ", "fixed", 25_000, 150_000, None, None),
+    ("bronze", "DONG30K", "Ưu đãi hạng Đồng 30K", "Giảm 30.000đ cho đơn từ 250.000đ", "fixed", 30_000, 250_000, None, 5000),
 
     # Hạng Bạc (Bạc trở lên có thêm)
     ("silver", "BAC12", "Ưu đãi hạng Bạc - Giảm 12%", "Giảm 12% tối đa 80.000đ cho đơn từ 300.000đ", "percent", 12, 300_000, 80_000, 3000),
-    ("silver", "BAC50K", "Voucher hạng Bạc 50K", "Giảm thẳng 50.000đ cho đơn từ 400.000đ", "fixed", 50_000, 400_000, None, 2500),
+    ("silver", "BAC50K", "Voucher hạng Bạc 50K", "Giảm 50.000đ cho đơn từ 400.000đ", "fixed", 50_000, 400_000, None, 2500),
     ("silver", "WEEKEND12", "Cuối tuần hạng Bạc 12%", "Giảm 12% tối đa 70.000đ cho đơn từ 350.000đ", "percent", 12, 350_000, 70_000, 2000),
 
     # Hạng Vàng (Vàng trở lên có thêm)
     ("gold", "VANG15", "Đặc quyền hạng Vàng 15%", "Giảm 15% tối đa 150.000đ cho đơn từ 500.000đ", "percent", 15, 500_000, 150_000, 1500),
-    ("gold", "VANG80K", "Voucher hạng Vàng 80K", "Giảm thẳng 80.000đ cho đơn từ 600.000đ", "fixed", 80_000, 600_000, None, 1200),
-    ("gold", "VANG100K", "Săn sale hạng Vàng 100K", "Giảm thẳng 100.000đ cho đơn từ 800.000đ", "fixed", 100_000, 800_000, None, 1000),
+    ("gold", "VANG80K", "Voucher hạng Vàng 80K", "Giảm 80.000đ cho đơn từ 600.000đ", "fixed", 80_000, 600_000, None, 1200),
+    ("gold", "VANG100K", "Săn sale hạng Vàng 100K", "Giảm 100.000đ cho đơn từ 800.000đ", "fixed", 100_000, 800_000, None, 1000),
 
     # Hạng Kim cương (Kim cương có đầy đủ nhất)
     ("diamond", "KIMCUONG20", "Đặc quyền Kim cương 20%", "Giảm 20% tối đa 250.000đ cho đơn từ 800.000đ", "percent", 20, 800_000, 250_000, 800),
-    ("diamond", "KIMCUONG150K", "Siêu voucher Kim cương 150K", "Giảm thẳng 150.000đ cho đơn từ 1.000.000đ", "fixed", 150_000, 1_000_000, None, 500),
-    ("diamond", "KIMCUONG200K", "VIP Kim cương 200K", "Giảm thẳng 200.000đ cho đơn từ 1.500.000đ", "fixed", 200_000, 1_500_000, None, 300),
+    ("diamond", "KIMCUONG150K", "Siêu voucher Kim cương 150K", "Giảm 150.000đ cho đơn từ 1.000.000đ", "fixed", 150_000, 1_000_000, None, 500),
+    ("diamond", "KIMCUONG200K", "VIP Kim cương 200K", "Giảm 200.000đ cho đơn từ 1.500.000đ", "fixed", 200_000, 1_500_000, None, 300),
 ]
 
 

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.product import Product
 from app.models.order import Order
 from app.models.order_item import OrderItem
+from app.models.product_variant import ProductVariant
 from app.models.review import Review
 from app.models.review_image import ReviewImage
 
@@ -27,6 +28,35 @@ def get_review_by_order_item(db: Session, order_item_id: int):
     return db.query(Review).filter(
         Review.order_item_id == order_item_id
     ).first()
+
+
+def get_pending_review_items(db: Session, user_id: int):
+    return db.query(OrderItem).join(
+        Order,
+        Order.order_id == OrderItem.order_id
+    ).join(
+        ProductVariant,
+        ProductVariant.variant_id == OrderItem.variant_id
+    ).join(
+        Product,
+        Product.product_id == ProductVariant.product_id
+    ).outerjoin(
+        Review,
+        Review.order_item_id == OrderItem.order_item_id
+    ).filter(
+        Order.user_id == user_id,
+        Order.status == "delivered",
+        OrderItem.variant_id.is_not(None),
+        Review.review_id.is_(None)
+    ).options(
+        joinedload(OrderItem.order),
+        joinedload(OrderItem.variant).joinedload(
+            ProductVariant.product
+        )
+    ).order_by(
+        Order.updated_at.desc(),
+        OrderItem.order_item_id.asc()
+    ).all()
 
 
 def create_review(

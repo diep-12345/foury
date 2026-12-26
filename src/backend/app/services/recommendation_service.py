@@ -37,10 +37,14 @@ EVENT_WEIGHTS = {
     "add_to_cart": 4.0,
     "remove_from_cart": -3.0,
     "purchase": 5.0,
+    "purchase_intent": 4.5,
+    "search": 1.5,
+    "category": 2.0,
 }
 
 # Nhiều lượt xem cùng một sản phẩm không được vượt quá mức này
 VIEW_CAP_PER_PRODUCT = 5.0
+LATEST_EVENT_BOOST = 2.0
 
 # Hành vi cũ giảm dần: sau 30 ngày chỉ còn một nửa giá trị
 HALF_LIFE_DAYS = 30
@@ -68,9 +72,15 @@ CONTENT_WEIGHTS = {
 RATING_PRIOR_MEAN = 3.5
 RATING_PRIOR_COUNT = 5
 
-# Không đề xuất lại sản phẩm đã mua / đang yêu thích
+# Không đề xuất lại sản phẩm đã mua. Sản phẩm yêu thích vẫn được giữ
+# trong danh sách để hành vi yêu thích có thể thay đổi thứ hạng của chính nó.
 EXCLUDE_PURCHASED = True
-EXCLUDE_FAVORITED = True
+EXCLUDE_FAVORITED = False
+EXCLUDE_RECENT_VIEWED = True
+RECENT_VIEW_HOURS = 24
+
+# MMR: ưu tiên độ phù hợp, nhưng phạt sản phẩm quá giống kết quả đã chọn.
+MMR_LAMBDA = 0.75
 
 
 REASONS = {
@@ -123,6 +133,10 @@ def _unit_price_expr():
 
 def _compute_user_affinity(events, now: datetime) -> dict[int, float]:
     """Điểm quan tâm ròng cho từng sản phẩm (>= 0), có suy giảm theo thời gian."""
+    latest_created_at = max(
+        (created_at for _, _, created_at in events),
+        default=None,
+    )
     per_type: dict[int, dict[str, float]] = defaultdict(
         lambda: defaultdict(float)
     )
@@ -133,7 +147,15 @@ def _compute_user_affinity(events, now: datetime) -> dict[int, float]:
         if weight is None:
             continue
 
-        per_type[product_id][event_type] += weight * _decay(created_at, now)
+        score = weight * _decay(created_at, now)
+
+        if (
+            latest_created_at is not None
+            and created_at == latest_created_at
+        ):
+            score *= LATEST_EVENT_BOOST
+
+        per_type[product_id][event_type] += score
 
     affinity: dict[int, float] = {}
 
@@ -279,6 +301,7 @@ def _content_score(item: dict, profile: dict) -> float:
         (profile["color"].get(c, 0.0) for c in item["colors"]),
         default=0.0,
     )
+
     size = max(
         (profile["size"].get(s, 0.0) for s in item["sizes"]),
         default=0.0,
@@ -297,6 +320,72 @@ def _content_score(item: dict, profile: dict) -> float:
         + CONTENT_WEIGHTS["size"] * size
         + CONTENT_WEIGHTS["price"] * price
     )
+
+
+def _jaccard(left: set, right: set) -> float:
+    union = left | right
+    return len(left & right) / len(union) if union else 0.0
+
+
+def _feature_similarity(left: dict, right: dict) -> float:
+    category = 1.0 if (
+        left["category_id"] == right["category_id"]
+    ) else 0.0
+    color = _jaccard(left["colors"], right["colors"])
+    size = _jaccard(left["sizes"], right["sizes"])
+
+    price = 0.0
+    if left["price"] > 0 and right["price"] > 0:
+        price = math.exp(
+            -abs(
+                math.log(left["price"])
+                - math.log(right["price"])
+            )
+        )
+
+    return (
+        0.35 * category
+        + 0.25 * color
+        + 0.15 * size
+        + 0.25 * price
+    )
+
+
+def _mmr_rank(
+    ranked: list[tuple],
+    candidates: dict[int, dict],
+) -> list[tuple]:
+    remaining = list(ranked)
+    selected: list[tuple] = []
+    # Độ giống lớn nhất với các sản phẩm đã chọn, cập nhật dần
+    # để không phải tính lại toàn bộ ở mỗi vòng
+    redundancy: dict[int, float] = {row[1]: 0.0 for row in remaining}
+
+    while remaining:
+        if not selected:
+            chosen = max(remaining, key=lambda row: row[0])
+        else:
+            chosen = max(
+                remaining,
+                key=lambda row: (
+                    MMR_LAMBDA * row[0]
+                    - (1 - MMR_LAMBDA) * redundancy[row[1]]
+                ),
+            )
+
+        selected.append(chosen)
+        remaining.remove(chosen)
+
+        for row in remaining:
+            redundancy[row[1]] = max(
+                redundancy[row[1]],
+                _feature_similarity(
+                    candidates[row[1]],
+                    candidates[chosen[1]],
+                ),
+            )
+
+    return selected
 
 
 # ---------------------------------------------------------------
@@ -377,6 +466,12 @@ def get_personal_recommendations(
         excluded |= favorite_repository.get_favorite_product_ids(
             db, user_id
         )
+    if EXCLUDE_RECENT_VIEWED:
+        excluded |= interaction_repository.get_recent_viewed_product_ids(
+            db,
+            user_id,
+            now - timedelta(hours=RECENT_VIEW_HOURS),
+        )
 
     candidate_ids = [pid for pid in candidates if pid not in excluded]
 
@@ -440,6 +535,11 @@ def get_personal_recommendations(
         ranked.append((final, pid, parts, top))
 
     ranked.sort(key=lambda r: (-r[0], r[1]))
+    mmr_pool_size = max(limit * 3, 36)
+    ranked = (
+        _mmr_rank(ranked[:mmr_pool_size], candidates)
+        + ranked[mmr_pool_size:]
+    )
 
     total = len(ranked)
     start = (page - 1) * limit
