@@ -151,9 +151,6 @@ def get_checkout_data(
 
         subtotal += item_subtotal
 
-    # Foury hiện không thu phí vận chuyển trên website
-    shipping_fee = Decimal("0")
-
     # Mặc định không áp dụng voucher
     user_voucher = None
     voucher = None
@@ -173,14 +170,13 @@ def get_checkout_data(
         voucher = voucher_result["voucher"]
         discount_amount = voucher_result["discount_amount"]
 
-    total = subtotal - discount_amount + shipping_fee
+    total = subtotal - discount_amount
 
     return {
         "address": address,
         "delivery_phone": delivery_phone,
         "items": result_items,
         "subtotal": subtotal,
-        "shipping_fee": shipping_fee,
         "discount_amount": discount_amount,
         "total": total,
         "user_voucher": user_voucher,
@@ -216,7 +212,6 @@ def checkout(
             for item in result["items"]
         ],
         "subtotal": result["subtotal"],
-        "shipping_fee": result["shipping_fee"],
         "discount_amount": result["discount_amount"],
         "total": result["total"],
         "voucher_code": (
@@ -265,7 +260,6 @@ def create_order(
             shipping_phone=data.delivery_phone,
             shipping_address=shipping_address,
             total_amount=result["total"],
-            shipping_fee=result["shipping_fee"],
             voucher_id=(
                 result["voucher"].voucher_id
                 if result["voucher"] else None
@@ -284,7 +278,22 @@ def create_order(
         for item in result["items"]:
             variant = item["variant"]
 
-            variant.stock_quantity -= item["quantity"]
+            stock_after = repo.reserve_variant_stock(
+                db,
+                variant.variant_id,
+                item["quantity"]
+            )
+
+            if stock_after is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Sản phẩm '{item['product_name']}' "
+                        "không đủ tồn kho"
+                    )
+                )
+
+            variant.stock_quantity = stock_after
 
             order_item = OrderItem(
                 order_id=order.order_id,
@@ -297,6 +306,20 @@ def create_order(
             )
 
             repo.create_order_item(db, order_item)
+
+        purchased_product_ids = {
+            item["variant"].product_id
+            for item in result["items"]
+        }
+
+        for purchased_product_id in sorted(purchased_product_ids):
+            interaction_service.log_in_transaction(
+                db,
+                user.user_id,
+                purchased_product_id,
+                "purchase_intent",
+                order_id=order.order_id
+            )
 
         # Đánh dấu voucher đã sử dụng
         if result["user_voucher"]:
@@ -428,7 +451,10 @@ def cancel_order(
         from app.models.product_variant import ProductVariant
 
         # 1. Hoàn lại tồn kho
-        for item in order.items:
+        for item in sorted(
+            order.items,
+            key=lambda i: i.variant_id or 0
+        ):
             if item.variant_id is None:
                 continue
 
@@ -562,7 +588,10 @@ def admin_update_order_status(
             from app.models.product_variant import ProductVariant
 
             # Hoàn lại tồn kho
-            for item in order.items:
+            for item in sorted(
+                order.items,
+                key=lambda i: i.variant_id or 0
+            ):
                 if item.variant_id is None:
                     continue
 

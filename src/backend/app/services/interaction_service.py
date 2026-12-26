@@ -63,3 +63,27 @@ def record_view(db: Session, user_id: int, product_id: int) -> bool:
     repo.add_interaction(db, user_id, product_id, "view")
     db.commit()
     return True
+
+
+def record_intents(
+    db: Session,
+    user_id: int,
+    product_ids: list[int],
+    interaction_type: str,
+) -> int:
+    if interaction_type not in {"search", "category"}:
+        raise ValueError("Loại tương tác không hợp lệ")
+
+    unique_ids = list(dict.fromkeys(product_ids))
+
+    if not unique_ids:
+        return 0
+
+    repo.add_interactions(
+        db,
+        user_id,
+        unique_ids,
+        interaction_type,
+    )
+    db.commit()
+    return len(unique_ids)

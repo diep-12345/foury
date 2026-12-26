@@ -41,3 +41,20 @@ class ReviewListResponse(BaseModel):
     items: list[ReviewResponse]
     total: int
     average_rating: float
+
+
+class PendingReviewItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_item_id: int
+    order_id: int
+    product_id: int
+    product_name: str
+    variant_info: str
+    image_url: str | None
+    quantity: int
+
+
+class PendingReviewListResponse(BaseModel):
+    items: list[PendingReviewItemResponse]
+    total: int

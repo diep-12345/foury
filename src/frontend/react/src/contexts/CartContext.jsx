@@ -134,6 +134,9 @@ export function CartProvider({ children }) {
         }
         const cart = await addCartItem(variant.variant_id, quantity)
         await applyRemoteCart(cart)
+        window.dispatchEvent(
+            new CustomEvent('foury:interactions-changed')
+        )
     }, [isAuthenticated, applyRemoteCart])
 
     const changeQuantity = useCallback(async (itemId, quantity) => {

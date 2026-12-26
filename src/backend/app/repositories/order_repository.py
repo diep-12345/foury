@@ -1,5 +1,5 @@
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.order import Order
@@ -48,6 +48,26 @@ def create_order(db: Session, order: Order):
 
 def create_order_item(db: Session, item: OrderItem):
     db.add(item)
+
+
+def reserve_variant_stock(
+    db: Session,
+    variant_id: int,
+    quantity: int
+) -> int | None:
+    statement = (
+        update(ProductVariant)
+        .where(
+            ProductVariant.variant_id == variant_id,
+            ProductVariant.stock_quantity >= quantity
+        )
+        .values(
+            stock_quantity=ProductVariant.stock_quantity - quantity
+        )
+        .returning(ProductVariant.stock_quantity)
+    )
+
+    return db.scalar(statement)
 
 
 def create_status_history(

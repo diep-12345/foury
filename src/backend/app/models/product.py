@@ -64,6 +64,13 @@ class Product(Base):
         server_default=func.now()
     )
 
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
     # Quan hệ với danh mục
     category: Mapped["Category"] = relationship(
         "Category",

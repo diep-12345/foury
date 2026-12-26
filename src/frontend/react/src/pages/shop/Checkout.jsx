@@ -606,6 +606,9 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
             })
 
             setOrder(result?.order || result)
+            window.dispatchEvent(
+                new CustomEvent('foury:interactions-changed')
+            )
 
             await Promise.allSettled(
                 items.map(item => removeItem(item.id))

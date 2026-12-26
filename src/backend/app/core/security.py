@@ -82,6 +82,12 @@ def get_current_user(
             detail="Người dùng không tồn tại"
         )
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="Tài khoản đã bị khóa"
+        )
+
     if token_version != user.token_version:
         raise HTTPException(
             status_code=401,

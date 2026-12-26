@@ -393,6 +393,14 @@ async def forgot_password(db: Session, email: str):
                         "Lỗi vô hiệu hóa token sau khi gửi email thất bại"
                     )
 
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Không thể gửi email khôi phục mật khẩu. "
+                        "Vui lòng thử lại sau."
+                    )
+                )
+
         else:
             logger.error(
                 "Chưa cấu hình FRONTEND_RESET_PASSWORD_URL"
@@ -407,6 +415,11 @@ async def forgot_password(db: Session, email: str):
             except Exception:
                 db.rollback()
                 logger.exception("Lỗi vô hiệu hóa token")
+
+            raise HTTPException(
+                status_code=500,
+                detail="Chưa cấu hình FRONTEND_RESET_PASSWORD_URL"
+            )
 
     return {
         "message": (

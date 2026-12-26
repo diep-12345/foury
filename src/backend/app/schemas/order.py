@@ -79,7 +79,6 @@ class CheckoutResponse(BaseModel):
     discount_amount: Decimal = Decimal("0")
     voucher_code: str | None = None
     voucher_title: str | None = None
-    shipping_fee: Decimal
     total: Decimal
     payment_method: str
 
@@ -116,7 +115,6 @@ class OrderDetailResponse(BaseModel):
     shipping_phone: str
     shipping_address: str
     total_amount: Decimal
-    shipping_fee: Decimal
 
     voucher_code: str | None = Field(
         default=None,
@@ -148,7 +146,6 @@ class OrderListItemResponse(BaseModel):
 
     order_id: int
     total_amount: Decimal
-    shipping_fee: Decimal
 
     voucher_code: str | None = Field(
         default=None,
