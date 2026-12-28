@@ -295,3 +295,39 @@
         margin-left: 0;
     }
 }
+
+
+/* ICONS: inline SVG, không phụ thuộc Font Awesome CDN */
+.blog-comment-icon {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: middle;
+}
+
+.blog-comment-empty-icon {
+    display: block;
+    width: 30px;
+    height: 30px;
+    margin: 0 auto 10px;
+    fill: none;
+    stroke: var(--foury-300, #a87580);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.blog-comment-chevron {
+    width: 14px;
+    height: 14px;
+}
+
+.blog-comments-form-footer .blog-comment-icon {
+    margin-left: 5px;
+}

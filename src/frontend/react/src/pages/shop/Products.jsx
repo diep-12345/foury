@@ -1,9 +1,26 @@
+
 import { useEffect, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
-import { getProducts } from '../../services/productService.js'
+import {
+    PAGE_SIZE,
+    getStorePage,
+    prefetchStorePage,
+    getLastFilters,
+    rememberFilters,
+} from '../../services/storeFeed.js'
 import ProductCard from '../../components/shop/ProductCard.jsx'
 import Loading from '../../components/common/Loading.jsx'
 import '../../styles/Store.css'
+
+function formatPriceInput(value) {
+    const digits = String(value ?? '').replace(/\D/g, '')
+    return digits ? Number(digits).toLocaleString('vi-VN') : ''
+}
+
+function parsePriceInput(value) {
+    const digits = String(value ?? '').replace(/\D/g, '')
+    return digits === '' ? '' : Number(digits)
+}
 
 function extractProducts(response) {
     if (Array.isArray(response)) {
@@ -44,8 +61,10 @@ const initialFilterValues = {
     keyword: '',
     category_id: '',
     sort: 'newest',
+    min_price: '',
+    max_price: '',
     page: 1,
-    limit: 12,
+    limit: PAGE_SIZE,
 }
 
 function normalizeInitialFilters(filters = {}) {
@@ -54,24 +73,28 @@ function normalizeInitialFilters(filters = {}) {
         keyword: filters.keyword || '',
         category_id: filters.category_id || '',
         sort: filters.sort || 'newest',
+        min_price: filters.min_price ?? '',
+        max_price: filters.max_price ?? '',
     }
 }
 
 export default function Store({ onSelectProduct, initialFilters = {} }) {
+    // Quay lại từ trang chi tiết thì mở đúng trang và bộ lọc đang xem
+    const [startFilters] = useState(() =>
+        (!Object.keys(initialFilters).length && getLastFilters()) ||
+        normalizeInitialFilters(initialFilters)
+    )
     const [categories, setCategories] = useState([])
-    const [draftFilters, setDraftFilters] = useState(() => normalizeInitialFilters(initialFilters))
-    const [appliedFilters, setAppliedFilters] = useState(() => normalizeInitialFilters(initialFilters))
+    const [draftFilters, setDraftFilters] = useState(startFilters)
+    const [appliedFilters, setAppliedFilters] = useState(startFilters)
     const [data, setData] = useState({
         items: [],
         total: 0,
     })
+    const [feedVersion, setFeedVersion] = useState(0)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
-    const [pageInput, setPageInput] = useState('1')
-
-    useEffect(() => {
-        setPageInput(String(appliedFilters.page))
-    }, [appliedFilters.page])
+    const [pageInput, setPageInput] = useState(() => String(startFilters.page))
 
     useEffect(() => {
         let active = true
@@ -94,30 +117,41 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
 
     useEffect(() => {
         let active = true
+        rememberFilters(appliedFilters)
+        setLoading(true)
+        setError('')
 
-        async function loadProducts() {
-            setLoading(true)
-            setError('')
+        getStorePage(appliedFilters)
+            .then(result => {
+                if (!active) return
+                setData(result)
 
-            try {
-                const result = await getProducts(appliedFilters)
-                if (active) setData(extractProducts(result))
-            } catch (err) {
+                // Tải sẵn trang kế tiếp
+                if (appliedFilters.page * appliedFilters.limit < result.total) {
+                    prefetchStorePage({ ...appliedFilters, page: appliedFilters.page + 1 })
+                }
+            })
+            .catch(err => {
                 if (active) {
                     setError(err.message || 'Không thể tải danh sách sản phẩm.')
                     setData({ items: [], total: 0 })
                 }
-            } finally {
+            })
+            .finally(() => {
                 if (active) setLoading(false)
-            }
-        }
-
-        loadProducts()
+            })
 
         return () => {
             active = false
         }
-    }, [appliedFilters])
+    }, [appliedFilters, feedVersion])
+
+    // Đăng nhập / đăng xuất: bộ nhớ đã được xóa, tải lại
+    useEffect(() => {
+        const reload = () => setFeedVersion(version => version + 1)
+        window.addEventListener('foury:auth-changed', reload)
+        return () => window.removeEventListener('foury:auth-changed', reload)
+    }, [])
 
     function updateDraft(key, value) {
         setDraftFilters(current => ({
@@ -127,8 +161,32 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
     }
 
     function applyFilters() {
+        setPageInput('1')
+        const minValue = parsePriceInput(draftFilters.min_price)
+        const maxValue = parsePriceInput(draftFilters.max_price)
+        const minPrice = minValue === '' ? null : minValue
+        const maxPrice = maxValue === '' ? null : maxValue
+
+        if (minPrice !== null && (!Number.isFinite(minPrice) || minPrice < 0)) {
+            setError('Giá thấp nhất không hợp lệ.')
+            return
+        }
+
+        if (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice < 0)) {
+            setError('Giá cao nhất không hợp lệ.')
+            return
+        }
+
+        if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+            setError('Giá từ không được lớn hơn giá đến.')
+            return
+        }
+
+        setError('')
         setAppliedFilters({
             ...draftFilters,
+            min_price: minValue,
+            max_price: maxValue,
             page: 1,
             limit: initialFilterValues.limit,
         })
@@ -136,11 +194,13 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
 
     function resetFilters() {
         const reset = { ...initialFilterValues }
+        setPageInput('1')
         setDraftFilters(reset)
         setAppliedFilters(reset)
     }
 
     function changePage(nextPage) {
+        setPageInput(String(nextPage))
         setAppliedFilters(current => ({
             ...current,
             page: nextPage,
@@ -151,10 +211,16 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
         }))
     }
 
+    const displayedItems = data.items
+    const effectiveTotal = data.total
+
     const totalPages = Math.max(
         1,
-        Math.ceil(data.total / appliedFilters.limit)
+        Math.ceil(effectiveTotal / appliedFilters.limit)
     )
+
+    const displayedStart = (appliedFilters.page - 1) * appliedFilters.limit + 1
+    const displayedEnd = displayedStart + displayedItems.length - 1
 
     function handleSearchKeyDown(event) {
         if (event.key === 'Enter') {
@@ -185,11 +251,13 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                             value={draftFilters.category_id}
                             onChange={event => {
                                 const categoryId = event.target.value
+
                                 setDraftFilters(current => ({
                                     ...current,
                                     category_id: categoryId,
                                     page: 1,
                                 }))
+                                setPageInput('1')
                                 setAppliedFilters(current => ({
                                     ...current,
                                     category_id: categoryId,
@@ -199,6 +267,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                             }}
                         >
                             <option value="">Tất cả danh mục</option>
+
                             {categories.map(category => (
                                 <option
                                     key={category.category_id ?? category.id}
@@ -223,6 +292,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                                     sort,
                                     page: 1,
                                 }))
+                                setPageInput('1')
                                 setAppliedFilters(current => ({
                                     ...current,
                                     sort,
@@ -237,6 +307,39 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                         </select>
                         <i className="fa-solid fa-chevron-down store-select-chevron" />
                     </label>
+                    <div className="store-price-filter" aria-label="Lọc theo khoảng giá">
+                        <label>
+                            <span>Giá từ</span>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                value={formatPriceInput(draftFilters.min_price)}
+                                onChange={event =>
+                                    updateDraft('min_price', formatPriceInput(event.target.value))
+                                }
+                                onKeyDown={handleSearchKeyDown}
+                                placeholder="0đ"
+                                aria-label="Giá thấp nhất"
+                            />
+                        </label>
+
+                        <span className="store-price-separator">–</span>
+
+                        <label>
+                            <span>Đến</span>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                value={formatPriceInput(draftFilters.max_price)}
+                                onChange={event =>
+                                    updateDraft('max_price', formatPriceInput(event.target.value))
+                                }
+                                onKeyDown={handleSearchKeyDown}
+                                placeholder="Không giới hạn"
+                                aria-label="Giá cao nhất"
+                            />
+                        </label>
+                    </div>
 
                     <span className="store-toolbar-divider" />
 
@@ -272,6 +375,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                         placeholder="Tìm kiếm sản phẩm..."
                         aria-label="Tìm kiếm sản phẩm"
                     />
+
                     {draftFilters.keyword && (
                         <button
                             type="button"
@@ -285,7 +389,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
             </section>
 
             <div className="store-results-heading">
-                <span>{data.total.toLocaleString('vi-VN')} sản phẩm</span>
+                <span>{effectiveTotal.toLocaleString('vi-VN')} sản phẩm</span>
                 <span>Trang {appliedFilters.page}/{totalPages}</span>
             </div>
 
@@ -293,9 +397,9 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
 
             {loading ? (
                 <Loading text="Đang tải sản phẩm..." />
-            ) : data.items.length ? (
+            ) : displayedItems.length ? (
                 <div className="product-grid">
-                    {data.items.map(product => (
+                    {displayedItems.map(product => (
                         <ProductCard
                             key={product.product_id ?? product.id}
                             product={product}
@@ -319,11 +423,11 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
             {totalPages > 1 && (
                 <div className="store-pagination">
                     <span className="store-pagination-summary">
-                        Hiển thị {(appliedFilters.page - 1) * appliedFilters.limit + 1}
+                        Hiển thị {displayedStart}
                         {' – '}
-                        {Math.min(appliedFilters.page * appliedFilters.limit, data.total)}
+                        {displayedEnd}
                         {' trong '}
-                        {data.total.toLocaleString('vi-VN')} sản phẩm
+                        {effectiveTotal.toLocaleString('vi-VN')} sản phẩm
                     </span>
 
                     <div className="store-pagination-controls">
@@ -388,6 +492,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                             }}
                             aria-label={`Nhập số trang từ 1 đến ${totalPages}`}
                         />
+                        <span className="store-pagination-total">/ {totalPages}</span>
                         <button
                             type="submit"
                             disabled={

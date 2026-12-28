@@ -68,7 +68,9 @@ export default function BlogCommentItem({
                     <div className="blog-comment-actions">
                         {isAuthenticated && (
                             <button type="button" className="text-link" onClick={onReply}>
-                                <i className="fa-solid fa-reply" />
+                                <svg className="blog-comment-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M9 14 4 9l5-5M4 9h9a7 7 0 0 1 7 7v3" />
+                                </svg>
                                 Trả lời
                             </button>
                         )}
@@ -80,9 +82,13 @@ export default function BlogCommentItem({
                                 onClick={onToggleReplies}
                                 aria-expanded={repliesExpanded}
                             >
-                                <i className="fa-regular fa-comment" />
+                                <svg className="blog-comment-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1 2v-5.5A7.5 7.5 0 1 1 20 11.5Z" />
+                                </svg>
                                 {repliesExpanded ? 'Ẩn phản hồi' : `Xem ${replyCount} phản hồi`}
-                                <i className={`fa-solid fa-chevron-${repliesExpanded ? 'up' : 'down'}`} />
+                                <svg className="blog-comment-icon blog-comment-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d={repliesExpanded ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
+                                </svg>
                             </button>
                         )}
 

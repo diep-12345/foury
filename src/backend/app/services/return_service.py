@@ -164,7 +164,6 @@ def _expected_refund_amount(order, return_items) -> Decimal:
 
     order_subtotal = (
         order.total_amount
-        - order.shipping_fee
         + order.discount_amount
     )
 

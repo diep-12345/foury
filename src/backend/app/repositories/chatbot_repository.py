@@ -1,10 +1,14 @@
 
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.chat_session import ChatSession
 from app.models.chat_message import ChatMessage
 from app.models.product import Product
+from app.utils.search import (
+    normalize_search_text,
+    normalized_text_column,
+)
 
 
 def create_session(
@@ -102,19 +106,13 @@ def search_active_products(
     )
 
     if keyword:
-        words = [
-            word.strip()
-            for word in keyword.split()
-            if len(word.strip()) > 1
-        ]
-
-        if words:
-            conditions = [
-                Product.name.ilike(f"%{word}%")
-                for word in words
-            ]
-
-            query = query.filter(or_(*conditions))
+        normalized_keyword = normalize_search_text(keyword)
+        if normalized_keyword:
+            query = query.filter(
+                normalized_text_column(Product.name).ilike(
+                    f"%{normalized_keyword}%"
+                )
+            )
 
     return (
         query

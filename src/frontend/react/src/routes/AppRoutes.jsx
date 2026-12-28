@@ -1,5 +1,7 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { resetStoreFeed, prefetchFirstPage } from '../services/storeFeed.js'
+import { resetRatingCache } from '../components/shop/ProductCard.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import ProtectedRoute from '../components/common/ProtectedRoute.jsx'
 import ResetPasswordForm from '../components/shop/auth/ResetPasswordForm.jsx'
@@ -40,6 +42,16 @@ export default function AppRoutes({
     const { user, isAdmin } = useAuth()
     const [checkoutItems, setCheckoutItems] = useState(null)
     const [checkoutVoucherId, setCheckoutVoucherId] = useState(null)
+
+    // Sang trang chủ hoặc blog thì lần vào cửa hàng sau sẽ làm mới
+    useEffect(() => {
+        if (['home', 'blog', 'blog-detail'].includes(page)) {
+            resetStoreFeed()
+            resetRatingCache()
+            // Tải sẵn trang 1 để bấm vào Cửa hàng là có ngay
+            prefetchFirstPage()
+        }
+    }, [page])
 
     function handleOpenCheckout(selectedItems = null, voucherId = null) {
         if (Array.isArray(selectedItems)) {

@@ -7,6 +7,10 @@ from sqlalchemy.orm import Session, selectinload
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.product_image import ProductImage
+from app.utils.search import (
+    normalize_search_text,
+    normalized_text_column,
+)
 
 
 def get_all_products(
@@ -18,6 +22,7 @@ def get_all_products(
     size: str | None = None,
     color: str | None = None,
     sort: str = "newest",
+    exclude_ids: list[int] | None = None,
     status: str = "active",
     page: int = 1,
     limit: int = 12
@@ -27,8 +32,19 @@ def get_all_products(
     if status is not None:
         query = query.filter(Product.status == status)
 
+    if exclude_ids:
+        query = query.filter(
+            Product.product_id.not_in(exclude_ids)
+        )
+
     if keyword:
-        query = query.filter(Product.name.ilike(f"%{keyword}%"))
+        normalized_keyword = normalize_search_text(keyword)
+        if normalized_keyword:
+            query = query.filter(
+                normalized_text_column(Product.name).ilike(
+                    f"%{normalized_keyword}%"
+                )
+            )
 
     if category_id is not None:
         query = query.filter(Product.category_id == category_id)
@@ -52,8 +68,11 @@ def get_all_products(
             query = query.filter(ProductVariant.size == size)
 
         if color is not None:
+            normalized_color = normalize_search_text(color)
             query = query.filter(
-                ProductVariant.color.ilike(color)
+                normalized_text_column(ProductVariant.color).ilike(
+                    normalized_color
+                )
             )
 
     # Đếm số sản phẩm duy nhất, tránh đếm trùng do JOIN
@@ -74,7 +93,8 @@ def get_all_products(
         )
     else:
         query = query.order_by(
-            Product.created_at.desc()
+            Product.created_at.desc(),
+            Product.product_id.desc()
         )
 
     products = (

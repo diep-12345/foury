@@ -47,6 +47,7 @@ def get_product_list(
     size: str | None = None,
     color: str | None = None,
     sort: Literal["newest", "price_asc", "price_desc"] = "newest",
+    exclude_ids: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=12, ge=1, le=100),
     db: Session = Depends(get_db)
@@ -71,6 +72,11 @@ def get_product_list(
         size=size,
         color=color,
         sort=sort,
+        exclude_ids=[
+            int(product_id)
+            for product_id in (exclude_ids or "").split(",")
+            if product_id.strip().isdigit()
+        ],
         page=page,
         limit=limit
     )

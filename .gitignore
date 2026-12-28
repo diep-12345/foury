@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 node_modules/
 src/frontend.zip
+src/database/03_seed/generators/seed_product/products_snapshot.json
+src/database/05_tests/
+src/database/06_performance
