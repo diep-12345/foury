@@ -16,6 +16,20 @@ export default function Cart({ onBack, onCheckout, onOpenAuth }) {
     const [voucherLoading, setVoucherLoading] = useState(false)
     const [voucherError, setVoucherError] = useState('')
     const [showAllVouchers, setShowAllVouchers] = useState(false)
+    const [currentPage, setCurrentPage] = useState(1)
+    const ITEMS_PER_PAGE = 5
+
+    const totalPages = Math.max(1, Math.ceil(items.length / ITEMS_PER_PAGE))
+    const visibleItems = useMemo(
+        () => items.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE),
+        [items, currentPage]
+    )
+
+    useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages)
+        }
+    }, [currentPage, totalPages])
 
     useEffect(() => {
         if (!isAuthenticated) {
@@ -190,7 +204,7 @@ export default function Cart({ onBack, onCheckout, onOpenAuth }) {
                                 onChange={toggleSelectAll}
                             />
                             <span className="foury-cart-checkmark" />
-                            <span>Chọn tất cả <small>({items.length} sản phẩm)</small></span>
+                            <span>Chọn tất cả <small>({selectedIds.size} sản phẩm)</small></span>
                         </label>
 
                         <button
@@ -205,7 +219,7 @@ export default function Cart({ onBack, onCheckout, onOpenAuth }) {
                     </div>
 
                     <div className="foury-cart-list">
-                        {items.map((item) => {
+                        {visibleItems.map((item) => {
                             const stock = Number(item.stock_quantity || 0)
                             const canIncrease = !stock || item.quantity < stock
 
@@ -293,6 +307,35 @@ export default function Cart({ onBack, onCheckout, onOpenAuth }) {
 
                     <div className="foury-cart-list-footer">
                         <span>{selectedItems.length} / {items.length} sản phẩm được chọn</span>
+
+                        {totalPages > 1 && (
+                            <nav className="foury-cart-pagination" aria-label="Phân trang giỏ hàng">
+                                <button
+                                    type="button"
+                                    className="foury-cart-page-arrow"
+                                    aria-label="Trang trước"
+                                    disabled={currentPage === 1}
+                                    onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
+                                >
+                                    <i className="fa-solid fa-chevron-left" />
+                                </button>
+
+                                <span className="foury-cart-page-current">
+                                    {currentPage}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    className="foury-cart-page-arrow"
+                                    aria-label="Trang tiếp theo"
+                                    disabled={currentPage === totalPages}
+                                    onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
+                                >
+                                    <i className="fa-solid fa-chevron-right" />
+                                </button>
+                            </nav>
+                        )}
+
                         <button type="button" onClick={onBack}>
                             Tiếp tục chọn đồ
                             <i className="fa-solid fa-arrow-right" />

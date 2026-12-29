@@ -295,24 +295,22 @@ export default function Footer({ onNavigate }) {
 
                         <div className="footer-contact-item">
                             <ContactIcon type="location" />
-                            <span>Địa chỉ cửa hàng của Foury</span>
+                            <span>Địa chỉ: 334 Nguyễn Trãi</span>
                         </div>
 
                         <div className="footer-contact-item">
                             <ContactIcon type="phone" />
-                            <a href="tel:">Hotline: Cập nhật sau</a>
+                            <span>Hotline: 0338971918</span>
                         </div>
 
                         <div className="footer-contact-item">
                             <ContactIcon type="email" />
-                            <a href="mailto:hello@foury.vn">
-                                hello@foury.vn
-                            </a>
+                               <span>foury0401@gmail.com</span>
                         </div>
 
                         <div className="footer-contact-item">
                             <ContactIcon type="clock" />
-                            <span>Thứ 2 – Chủ nhật: 09:00 – 21:00</span>
+                            <span>Thứ 2 – Thứ 6: 09:00 – 21:00</span>
                         </div>
                     </div>
 

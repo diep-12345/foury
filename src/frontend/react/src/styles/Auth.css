@@ -40,6 +40,8 @@
     }
 }
 
+/* CLOSE */
+
 .foury-auth-close {
     position: absolute;
     top: 17px;
@@ -171,10 +173,16 @@
 
 .foury-auth-input-wrap {
     position: relative;
+    width: 100%;
 }
 
 .foury-auth-input-wrap input {
     padding-right: 46px;
+}
+
+.foury-auth-input-wrap input::-ms-reveal,
+.foury-auth-input-wrap input::-ms-clear {
+    display: none;
 }
 
 .foury-auth-input-wrap button {
@@ -189,18 +197,43 @@
     transform: translateY(-50%);
     border: 0;
     background: transparent;
+    box-shadow: none;
     color: #99877e;
     cursor: pointer;
+}
+
+.foury-auth-input-wrap button::before,
+.foury-auth-input-wrap button::after {
+    display: none;
+    content: none;
+}
+
+.foury-auth-input-wrap button i {
+    font-size: 14px;
 }
 
 .foury-auth-input-wrap button:hover {
     color: var(--foury-300, #bd7887);
 }
 
-.foury-auth-hint {
+.foury-auth-hint,
+.foury-auth-hint2 {
     margin: -12px 0 0;
     color: var(--foury-text, #99877e);
     font-size: 10px;
+}
+
+.foury-auth-password-rules {
+    display: grid;
+    gap: 7px;
+    margin-top: -12px;
+}
+
+.foury-auth-password-rules p {
+    margin: 0;
+    color: var(--foury-text, #99877e);
+    font-size: 10px;
+    line-height: 1.6;
 }
 
 /* FORGOT PASSWORD */
@@ -320,6 +353,27 @@
     font: italic 18px Georgia, serif;
 }
 
+/* RESET PASSWORD PAGE */
+
+.foury-reset-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 65vh;
+    padding: 45px 20px;
+    background: var(--foury-bg, #fffaf8);
+}
+
+.foury-reset-modal {
+    width: 100%;
+    max-width: 490px;
+    max-height: none;
+}
+
+.foury-reset-modal .foury-auth-heading {
+    margin-top: 30px;
+}
+
 /* RESPONSIVE */
 
 @media (max-width: 600px) {
@@ -349,6 +403,15 @@
     .foury-auth-field input {
         height: 45px;
         padding-left: 11px;
+    }
+
+    .foury-reset-page {
+        min-height: 65vh;
+        padding: 25px 14px;
+    }
+
+    .foury-reset-modal {
+        padding: 40px 24px 28px;
     }
 }
 

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth.js'
 import ProtectedRoute from '../components/common/ProtectedRoute.jsx'
-
+import ResetPasswordForm from '../components/shop/auth/ResetPasswordForm.jsx'
 import Home from '../pages/shop/Home.jsx'
 import Store from '../pages/shop/Products.jsx'
 import ProductDetail from '../pages/shop/ProductDetail.jsx'
@@ -22,6 +22,7 @@ import AdminRoutes from './AdminRoutes.jsx'
 
 export default function AppRoutes({
     page,
+    resetToken, 
     productId,
     blogId,
     orderId,
@@ -67,6 +68,20 @@ export default function AppRoutes({
             </main>
         )
     }
+
+
+    if (page === 'reset-password') {
+        return (
+            <ResetPasswordForm
+                token={resetToken}
+                onCompleted={() => {
+                    window.history.replaceState(null, '', '/')
+                    navigate('home')
+                }}
+            />
+        )
+    }
+
 
     if (page === 'cart') {
         return (
@@ -182,6 +197,25 @@ export default function AppRoutes({
             <Favorites
                 onSelectProduct={openProduct}
             />
+        )
+    }
+
+    if (page === 'reviews') {
+        return (
+            <ProtectedRoute
+                allowed={Boolean(user)}
+                fallback={
+                    <main className="page-container">
+                        <div className="empty-state">
+                            <h2>Bạn chưa đăng nhập</h2>
+                            <p>Đăng nhập để xem đánh giá của bạn.</p>
+                            <button className="primary-button" onClick={onOpenAuth}>Đăng nhập</button>
+                        </div>
+                    </main>
+                }
+            >
+                <Profile onNavigate={navigate} initialTab="reviews" />
+            </ProtectedRoute>
         )
     }
 

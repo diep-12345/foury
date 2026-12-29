@@ -60,7 +60,9 @@ export default function BlogCommentForm({
                             ? 'Gửi trả lời'
                             : 'Gửi bình luận'}
 
-                    <i className="fa-solid fa-arrow-right" />
+                    <svg className="blog-comment-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
                 </button>
             </div>
         </form>
