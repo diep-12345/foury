@@ -92,15 +92,6 @@ def resolve_payment_status(order_status: str, payment_method: str) -> str:
 
     return "unpaid"
 
-# Tính phí vận chuyển dựa trên tổng tiền hàng và tỉnh,thành phố nhận hàng.
-def calc_shipping_fee(subtotal: int, province: str) -> int:
-    if subtotal >= 300_000:
-        return 0
-    is_major_city = any(k in province.lower() for k in ("hà nội", "hồ chí minh"))
-    if is_major_city:
-        return random.choice([15_000, 20_000, 22_000])
-    return random.choice([28_000, 30_000, 35_000])
-
 
 def load_variants_from_db(cur) -> list[dict]:
     cur.execute("""
@@ -474,8 +465,7 @@ def gen_carts_orders(
             cur_tier_level,
             used_user_vouchers,
         )
-        shipping_fee = calc_shipping_fee(subtotal, province)
-        total_amount = subtotal - discount_amount + shipping_fee
+        total_amount = subtotal - discount_amount
         note = random.choice(ORDER_NOTES) if random.random() < 0.20 else None
 
         if status == "delivered":
@@ -489,7 +479,6 @@ def gen_carts_orders(
             voucher_id,
             discount_amount,
             total_amount,
-            shipping_fee,
             draft["payment_method"],
             draft["payment_status"],
             status,
@@ -508,7 +497,7 @@ def gen_carts_orders(
     sql_insert_orders = """
         INSERT INTO orders (
             user_id, shipping_name, shipping_phone, shipping_address,
-            voucher_id, discount_amount, total_amount, shipping_fee,
+            voucher_id, discount_amount, total_amount,
             payment_method, payment_status, status, note, created_at, updated_at
         )
         VALUES %s
