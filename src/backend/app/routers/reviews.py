@@ -17,12 +17,28 @@ from app.schemas.review import (
     ReviewUpdate,
     ReviewResponse,
     ReviewListResponse,
-    ReviewImageUpload
+    ReviewImageUpload,
+    PendingReviewListResponse
 )
 from app.services import review_service
 
 
 router = APIRouter(tags=["Reviews"])
+
+
+@router.get(
+    "/reviews/pending",
+    response_model=PendingReviewListResponse,
+    summary="Danh sách sản phẩm chờ đánh giá"
+)
+def get_pending_reviews(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    return review_service.get_pending_reviews(
+        db=db,
+        user_id=current_user.user_id
+    )
 
 
 @router.get(

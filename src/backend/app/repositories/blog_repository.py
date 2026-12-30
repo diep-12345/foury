@@ -7,6 +7,10 @@ from app.models.blog import Blog
 from app.models.blog_comment import BlogComment
 from app.models.blog_like import BlogLike
 from app.models.user import User
+from app.utils.search import (
+    normalize_search_text,
+    normalized_text_column,
+)
 
 
 # =========================
@@ -39,18 +43,24 @@ def get_blogs(
     )
 
     if keyword:
-        search = f"%{keyword.strip()}%"
-        query = query.filter(
-            or_(
-                Blog.title.ilike(search),
-                Blog.content.ilike(search)
+        normalized_keyword = normalize_search_text(keyword)
+        if normalized_keyword:
+            search = f"%{normalized_keyword}%"
+            query = query.filter(
+                or_(
+                    normalized_text_column(Blog.title).ilike(search),
+                    normalized_text_column(Blog.content).ilike(search)
+                )
             )
-        )
 
     if author_name:
-        query = query.filter(
-            User.full_name.ilike(f"%{author_name.strip()}%")
-        )
+        normalized_author_name = normalize_search_text(author_name)
+        if normalized_author_name:
+            query = query.filter(
+                normalized_text_column(User.full_name).ilike(
+                    f"%{normalized_author_name}%"
+                )
+            )
 
     if start_date is not None:
         start_datetime = datetime.combine(start_date, time.min)
