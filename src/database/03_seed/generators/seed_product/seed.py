@@ -34,6 +34,97 @@ SIZE_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 
+LETTER_SIZE_ORDER = {
+    "xxxs": 0,
+    "3xs": 0,
+    "xxs": 1,
+    "2xs": 1,
+    "xs": 2,
+    "small": 3,
+    "s": 3,
+    "s/m": 4,
+    "s-m": 4,
+    "m": 5,
+    "m+": 5.5,
+    "m/l": 6,
+    "m-l": 6,
+    "large": 7,
+    "l": 7,
+    "l+": 7.5,
+    "l-ll": 8,
+    "l/xl": 8,
+    "l-xl": 8,
+    "x": 9,
+    "xl": 9,
+    "xl/2xl": 10,
+    "xx": 11,
+    "xxl": 11,
+    "2xl": 11,
+    "xxxl": 12,
+    "3xl": 12,
+    "xxxxl": 13,
+    "4xl": 13,
+    "xxxxxl": 14,
+    "5xl": 14,
+    "6xl": 15,
+}
+FREE_SIZE_RE = re.compile(r"^(free\s*size|freesize|free|one\s*size|f|fesize)", re.IGNORECASE)
+LEADING_SIZE_NUM_RE = re.compile(r"^(?:size\s*)?(\d+)(?:\b|\s|$|[^0-9])", re.IGNORECASE)
+EMBEDDED_LETTER_SIZE_RE = re.compile(
+    r"(?:^|[\s:\-_/(\.,])(xxxs|3xs|xxs|2xs|xs|s/m|s-m|m/l|m-l|l/xl|l-ll|l-xl|xxxxxl|5xl|6xl|xxxxl|4xl|xxxl|3xl|xxl|2xl|xl|small|large|s|m\+|m|l\+|l)(?:$|[\s:\-_/)\.,<])",
+    re.IGNORECASE,
+)
+
+
+def size_sort_key(size: str) -> tuple:
+    raw = (size or "").strip()
+    low = raw.lower()
+
+    if FREE_SIZE_RE.match(low):
+        return (3, 0, low)
+
+    cleaned = re.sub(r"^size\s+", "", low).strip()
+    if cleaned in LETTER_SIZE_ORDER:
+        return (0, LETTER_SIZE_ORDER[cleaned], low)
+
+    num_match = LEADING_SIZE_NUM_RE.match(low)
+    if num_match:
+        return (1, int(num_match.group(1)), low)
+
+    letter_match = EMBEDDED_LETTER_SIZE_RE.search(low)
+    if letter_match:
+        token = letter_match.group(1).lower()
+        if token in LETTER_SIZE_ORDER:
+            return (0, LETTER_SIZE_ORDER[token], low)
+
+    return (2, 0, low)
+
+# Đổi size thành 'FREE' cho màu chỉ có 1 size và sắp xếp size từ bé đến lớn trong mỗi màu.
+def normalize_and_sort_variants(variants: list[tuple]) -> list[tuple]:
+    if not variants:
+        return []
+
+    by_color: dict[str, list[tuple]] = {}
+    for size, color, raw_sku, stock in variants:
+        by_color.setdefault(color, []).append((size, color, raw_sku, stock))
+
+    result: list[tuple] = []
+    seen: set[tuple[str, str]] = set()
+    for color, items in by_color.items():
+        distinct_sizes = {item[0] for item in items}
+        if len(distinct_sizes) == 1:
+            size, col, raw_sku, stock = items[0]
+            if ( "FREE", col ) not in seen:
+                seen.add(("FREE", col))
+                result.append(("FREE", col, raw_sku, stock))
+        else:
+            sorted_items = sorted(items, key=lambda x: size_sort_key(x[0]))
+            for size, col, raw_sku, stock in sorted_items:
+                if (size, col) not in seen:
+                    seen.add((size, col))
+                    result.append((size, col, raw_sku, stock))
+    return result
+
 # Loại bỏ toàn bộ thẻ HTML và ký tự đặc biệt trong mô tả sản phẩm
 def strip_html(text: str) -> str:
     if not text:
@@ -201,6 +292,8 @@ def parse_variants_and_images(product: dict) -> tuple[list[tuple], list[tuple]]:
         raw_sku = (product.get("sku") or f"SP{product['id']}-FREE")[:35]
         variants.append(("FREE", "Mặc định", raw_sku, random.choice(DEFAULT_STOCK)))
 
+    variants = normalize_and_sort_variants(variants)
+
     # Lấy bộ ảnh chung của sản phẩm 
     general_imgs = product.get("images") or []
     general_urls = [
@@ -335,7 +428,8 @@ def insert_catalog(
 
     for idx_p, (real_pid, p) in enumerate(zip(new_pids, meta), 1):
         effective_price = p["base_price"]
-        for idx_v, (size, color, raw_sku, stock) in enumerate(p["variants"], 1):
+        normalized_variants = normalize_and_sort_variants([tuple(v) for v in p["variants"]])
+        for idx_v, (size, color, raw_sku, stock) in enumerate(normalized_variants, 1):
             # Gắn thêm hậu tố real_pid để đảm bảo SKU không bao giờ trùng UNIQUE dù nhân bản nhiều lần
             sku = f"{raw_sku}-{real_pid}-{idx_v}"[:50]
             while sku in used_skus:
