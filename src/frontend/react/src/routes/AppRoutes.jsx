@@ -65,6 +65,21 @@ export default function AppRoutes({
 
         onOpenCheckout?.(selectedItems)
     }
+    if ((page === 'cart' || page === 'checkout') && isAdmin) {
+        return (
+            <main className="page-container">
+                <div className="empty-state">
+                    <h2>Tài khoản quản trị không dùng chức năng mua hàng</h2>
+                    <button
+                        className="primary-button"
+                        onClick={() => navigate('admin')}
+                    >
+                        Về trang quản trị
+                    </button>
+                </div>
+            </main>
+        )
+    }
 
 
     if (page === 'reset-password') {

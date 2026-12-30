@@ -10,6 +10,15 @@ import {
 } from '../../services/admin/adminService.js'
 
 const formatMoney = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`
+const formatPriceInput = (value) => {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits ? Number(digits).toLocaleString('vi-VN') : ''
+}
+
+const parsePriceInput = (value) => {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits ? Number(digits) : 0
+}
 
 const EMPTY_FORM = {
   product_name: '',
@@ -93,13 +102,14 @@ export default function AdminProducts() {
     setForm({
       product_name: product.product_name || '',
       category_id: product.category_id ?? '',
-      base_price: product.base_price ?? '',
-      sale_price: product.sale_price ?? '',
+      base_price: product.base_price != null ? formatPriceInput(product.base_price) : '',
+      sale_price: product.sale_price != null ? formatPriceInput(product.sale_price) : '',
       description: product.description || '',
       status: product.status === 'active' ? 'active' : 'hidden',
     })
     setModalOpen(true)
   }
+
 
   async function handleQuickStatusToggle(product, nextStatus) {
     setError('')
@@ -126,11 +136,12 @@ export default function AdminProducts() {
       const payload = {
         product_name: form.product_name.trim(),
         category_id: Number(form.category_id),
-        base_price: Number(form.base_price),
-        sale_price: form.sale_price === '' ? null : Number(form.sale_price),
+        base_price: parsePriceInput(form.base_price),
+        sale_price: String(form.sale_price).trim() === '' ? null : parsePriceInput(form.sale_price),
         description: form.description,
         status: form.status,
       }
+
       if (editing) {
         await updateAdminProduct(editing.product_id, payload)
         if (editing.status !== form.status) {
@@ -352,10 +363,23 @@ export default function AdminProducts() {
               </div>
               <div className="admin-form-row">
                 <label>Giá gốc (VNĐ)
-                  <input required type="number" min="0" value={form.base_price} onChange={(e) => setForm({ ...form, base_price: e.target.value })} />
+                  <input
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="VD: 200.000"
+                    value={form.base_price}
+                    onChange={(e) => setForm({ ...form, base_price: formatPriceInput(e.target.value) })}
+                  />
                 </label>
                 <label>Giá khuyến mãi (VNĐ)
-                  <input type="number" min="0" value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="VD: 150.000"
+                    value={form.sale_price}
+                    onChange={(e) => setForm({ ...form, sale_price: formatPriceInput(e.target.value) })}
+                  />
                 </label>
               </div>
               <label>Mô tả
