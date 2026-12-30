@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getProductDetail } from '../../services/productService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
-import { recordProductView } from '../../services/interactionService.js'
 import { useCart } from '../../hooks/useCart.js'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
@@ -52,21 +51,6 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 if (!result || !active) return
 
                 setProduct(result)
-
-                recordProductView(productId)
-                    .then(({ recorded }) => {
-                        if (recorded) {
-                            window.dispatchEvent(
-                                new CustomEvent('foury:interactions-changed')
-                            )
-                        }
-                    })
-                    .catch((err) => {
-                        console.warn(
-                            'Không thể ghi nhận lượt xem sản phẩm:',
-                            err
-                        )
-                    })
 
                 const variants = result.variants || []
                 const first = variants[0]

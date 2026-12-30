@@ -1,13 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
-import {
-    PAGE_SIZE,
-    getStorePage,
-    prefetchStorePage,
-    getLastFilters,
-    rememberFilters,
-} from '../../services/storeFeed.js'
+import { getProducts } from '../../services/productService.js'
 import ProductCard from '../../components/shop/ProductCard.jsx'
 import Loading from '../../components/common/Loading.jsx'
 import '../../styles/Store.css'
@@ -64,7 +58,7 @@ const initialFilterValues = {
     min_price: '',
     max_price: '',
     page: 1,
-    limit: PAGE_SIZE,
+    limit: 12,
 }
 
 function normalizeInitialFilters(filters = {}) {
@@ -79,22 +73,20 @@ function normalizeInitialFilters(filters = {}) {
 }
 
 export default function Store({ onSelectProduct, initialFilters = {} }) {
-    // Quay lại từ trang chi tiết thì mở đúng trang và bộ lọc đang xem
-    const [startFilters] = useState(() =>
-        (!Object.keys(initialFilters).length && getLastFilters()) ||
-        normalizeInitialFilters(initialFilters)
-    )
     const [categories, setCategories] = useState([])
-    const [draftFilters, setDraftFilters] = useState(startFilters)
-    const [appliedFilters, setAppliedFilters] = useState(startFilters)
+    const [draftFilters, setDraftFilters] = useState(() => normalizeInitialFilters(initialFilters))
+    const [appliedFilters, setAppliedFilters] = useState(() => normalizeInitialFilters(initialFilters))
     const [data, setData] = useState({
         items: [],
         total: 0,
     })
-    const [feedVersion, setFeedVersion] = useState(0)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
-    const [pageInput, setPageInput] = useState(() => String(startFilters.page))
+    const [pageInput, setPageInput] = useState('1')
+
+    useEffect(() => {
+        setPageInput(String(appliedFilters.page))
+    }, [appliedFilters.page])
 
     useEffect(() => {
         let active = true
@@ -117,41 +109,30 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
 
     useEffect(() => {
         let active = true
-        rememberFilters(appliedFilters)
-        setLoading(true)
-        setError('')
 
-        getStorePage(appliedFilters)
-            .then(result => {
-                if (!active) return
-                setData(result)
+        async function loadProducts() {
+            setLoading(true)
+            setError('')
 
-                // Tải sẵn trang kế tiếp
-                if (appliedFilters.page * appliedFilters.limit < result.total) {
-                    prefetchStorePage({ ...appliedFilters, page: appliedFilters.page + 1 })
-                }
-            })
-            .catch(err => {
+            try {
+                const result = await getProducts(appliedFilters)
+                if (active) setData(extractProducts(result))
+            } catch (err) {
                 if (active) {
                     setError(err.message || 'Không thể tải danh sách sản phẩm.')
                     setData({ items: [], total: 0 })
                 }
-            })
-            .finally(() => {
+            } finally {
                 if (active) setLoading(false)
-            })
+            }
+        }
+
+        loadProducts()
 
         return () => {
             active = false
         }
-    }, [appliedFilters, feedVersion])
-
-    // Đăng nhập / đăng xuất: bộ nhớ đã được xóa, tải lại
-    useEffect(() => {
-        const reload = () => setFeedVersion(version => version + 1)
-        window.addEventListener('foury:auth-changed', reload)
-        return () => window.removeEventListener('foury:auth-changed', reload)
-    }, [])
+    }, [appliedFilters])
 
     function updateDraft(key, value) {
         setDraftFilters(current => ({
@@ -161,7 +142,6 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
     }
 
     function applyFilters() {
-        setPageInput('1')
         const minValue = parsePriceInput(draftFilters.min_price)
         const maxValue = parsePriceInput(draftFilters.max_price)
         const minPrice = minValue === '' ? null : minValue
@@ -194,13 +174,11 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
 
     function resetFilters() {
         const reset = { ...initialFilterValues }
-        setPageInput('1')
         setDraftFilters(reset)
         setAppliedFilters(reset)
     }
 
     function changePage(nextPage) {
-        setPageInput(String(nextPage))
         setAppliedFilters(current => ({
             ...current,
             page: nextPage,
@@ -211,16 +189,10 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
         }))
     }
 
-    const displayedItems = data.items
-    const effectiveTotal = data.total
-
     const totalPages = Math.max(
         1,
-        Math.ceil(effectiveTotal / appliedFilters.limit)
+        Math.ceil(data.total / appliedFilters.limit)
     )
-
-    const displayedStart = (appliedFilters.page - 1) * appliedFilters.limit + 1
-    const displayedEnd = displayedStart + displayedItems.length - 1
 
     function handleSearchKeyDown(event) {
         if (event.key === 'Enter') {
@@ -257,7 +229,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                                     category_id: categoryId,
                                     page: 1,
                                 }))
-                                setPageInput('1')
+
                                 setAppliedFilters(current => ({
                                     ...current,
                                     category_id: categoryId,
@@ -280,33 +252,6 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                         <i className="fa-solid fa-chevron-down store-select-chevron" />
                     </label>
 
-                    <label className="store-select-wrap store-sort-wrap">
-                        <i className="fa-solid fa-arrow-down-wide-short" />
-                        <select
-                            aria-label="Sắp xếp sản phẩm"
-                            value={draftFilters.sort}
-                            onChange={event => {
-                                const sort = event.target.value
-                                setDraftFilters(current => ({
-                                    ...current,
-                                    sort,
-                                    page: 1,
-                                }))
-                                setPageInput('1')
-                                setAppliedFilters(current => ({
-                                    ...current,
-                                    sort,
-                                    page: 1,
-                                    limit: initialFilterValues.limit,
-                                }))
-                            }}
-                        >
-                            <option value="newest">Mới nhất</option>
-                            <option value="price_asc">Giá thấp đến cao</option>
-                            <option value="price_desc">Giá cao đến thấp</option>
-                        </select>
-                        <i className="fa-solid fa-chevron-down store-select-chevron" />
-                    </label>
                     <div className="store-price-filter" aria-label="Lọc theo khoảng giá">
                         <label>
                             <span>Giá từ</span>
@@ -389,17 +334,16 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
             </section>
 
             <div className="store-results-heading">
-                <span>{effectiveTotal.toLocaleString('vi-VN')} sản phẩm</span>
-                <span>Trang {appliedFilters.page}/{totalPages}</span>
+                <span>{data.total.toLocaleString('vi-VN')} sản phẩm</span>
             </div>
 
             {error && <p className="form-error">{error}</p>}
 
             {loading ? (
                 <Loading text="Đang tải sản phẩm..." />
-            ) : displayedItems.length ? (
+            ) : data.items.length ? (
                 <div className="product-grid">
-                    {displayedItems.map(product => (
+                    {data.items.map(product => (
                         <ProductCard
                             key={product.product_id ?? product.id}
                             product={product}
@@ -422,40 +366,6 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
 
             {totalPages > 1 && (
                 <div className="store-pagination">
-                    <span className="store-pagination-summary">
-                        Hiển thị {displayedStart}
-                        {' – '}
-                        {displayedEnd}
-                        {' trong '}
-                        {effectiveTotal.toLocaleString('vi-VN')} sản phẩm
-                    </span>
-
-                    <div className="store-pagination-controls">
-                        <button
-                            type="button"
-                            className="store-pagination-arrow"
-                            aria-label="Trang trước"
-                            disabled={appliedFilters.page <= 1 || loading}
-                            onClick={() => changePage(appliedFilters.page - 1)}
-                        >
-                            <i className="fa-solid fa-chevron-left" />
-                        </button>
-
-                        <span className="store-pagination-current">
-                            {appliedFilters.page}
-                        </span>
-
-                        <button
-                            type="button"
-                            className="store-pagination-arrow"
-                            aria-label="Trang tiếp theo"
-                            disabled={appliedFilters.page >= totalPages || loading}
-                            onClick={() => changePage(appliedFilters.page + 1)}
-                        >
-                            <i className="fa-solid fa-chevron-right" />
-                        </button>
-                    </div>
-
                     <form
                         className="store-pagination-jump"
                         onSubmit={event => {

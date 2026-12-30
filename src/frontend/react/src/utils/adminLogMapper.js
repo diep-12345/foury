@@ -13,31 +13,6 @@ export const PAYMENT_STATUS_META = {
   refunded: { label: 'Đã hoàn tiền', badge: 'muted' },
 }
 
-export const REFUND_STATUS_META = {
-  pending: { label: 'Chờ hoàn tiền', badge: 'warning' },
-  processing: { label: 'Đang hoàn tiền', badge: 'info' },
-  refunded: { label: 'Đã hoàn tiền', badge: 'success' },
-  rejected: { label: 'Từ chối hoàn tiền', badge: 'danger' },
-}
-
-export const RETURN_PROCESSING_META = {
-  pending: { label: 'Chờ xử lý', badge: 'warning' },
-  approved: { label: 'Đã duyệt', badge: 'info' },
-  receiving: { label: 'Đang nhận hàng', badge: 'info' },
-  inspecting: { label: 'Đang kiểm tra', badge: 'info' },
-  completed: { label: 'Hoàn tất', badge: 'success' },
-  rejected: { label: 'Từ chối', badge: 'danger' },
-}
-
-export const RETURN_STATUS_META = {
-  pending: { label: 'Chờ xác nhận', badge: 'warning' },
-  approved: { label: 'Đã duyệt', badge: 'info' },
-  processing: { label: 'Đang xử lý', badge: 'info' },
-  completed: { label: 'Hoàn tất', badge: 'success' },
-  rejected: { label: 'Từ chối', badge: 'danger' },
-  cancelled: { label: 'Đã hủy', badge: 'muted' },
-}
-
 export const LOG_ACTION_LABELS = {
   APPROVE_RETURN: 'Duyệt hoàn trả',
   REJECT_RETURN: 'Từ chối hoàn trả',
@@ -104,34 +79,6 @@ export function formatCurrency(value) {
   return `${Number(value ?? 0).toLocaleString('vi-VN')} ₫`
 }
 
-export function formatTimeStamp(date = new Date()) {
-  return date.toLocaleTimeString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
-}
-
-export function formatCompactCurrency(value) {
-  const num = Number(value ?? 0)
-  if (!Number.isFinite(num)) return '0 ₫'
-
-  const abs = Math.abs(num)
-  const sign = num < 0 ? '-' : ''
-
-  if (abs >= 1_000_000_000) {
-    return `${sign}${(abs / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tỷ ₫`
-  }
-  if (abs >= 1_000_000) {
-    return `${sign}${(abs / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr ₫`
-  }
-  if (abs >= 1_000) {
-    return `${sign}${(abs / 1_000).toLocaleString('vi-VN', { maximumFractionDigits: 0 })}k ₫`
-  }
-
-  return `${num.toLocaleString('vi-VN')} ₫`
-}
-
 export function formatDateTime(value) {
   if (!value) return '—'
   const date = new Date(value)
@@ -139,9 +86,10 @@ export function formatDateTime(value) {
   return date.toLocaleString('vi-VN')
 }
 
-export function formatDateOnly(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return String(value)
-  return date.toLocaleDateString('vi-VN')
+export function formatTimeStamp(date = new Date()) {
+  return date.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 }
