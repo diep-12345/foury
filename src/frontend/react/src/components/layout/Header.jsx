@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth.js'
 import { useCart } from '../../hooks/useCart.js'
 import '../../styles/animation/CartAnimation.css'
 import { resolveMediaUrl } from '../../services/apiClient.js'
+import CherryBlossom from '../common/CherryBlossom.jsx'
 
 export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
     const [menuOpen, setMenuOpen] = useState(false)
@@ -120,10 +121,26 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
                         const lateY = item.deltaY * 0.78 - 35
 
                         node.animate([
-                            { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1, offset: 0 },
-                            { transform: `translate3d(${midX}px, ${midY}px, 0) scale(.82) rotate(-4deg)`, opacity: 1, offset: .42 },
-                            { transform: `translate3d(${lateX}px, ${lateY}px, 0) scale(.62) rotate(3deg)`, opacity: .9, offset: .78 },
-                            { transform: `translate3d(${item.deltaX}px, ${item.deltaY}px, 0) scale(.16) rotate(6deg)`, opacity: 0, offset: 1 },
+                            {
+                                transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)',
+                                opacity: 1,
+                                offset: 0,
+                            },
+                            {
+                                transform: `translate3d(${midX}px, ${midY}px, 0) scale(.82) rotate(-4deg)`,
+                                opacity: 1,
+                                offset: .42,
+                            },
+                            {
+                                transform: `translate3d(${lateX}px, ${lateY}px, 0) scale(.62) rotate(3deg)`,
+                                opacity: .9,
+                                offset: .78,
+                            },
+                            {
+                                transform: `translate3d(${item.deltaX}px, ${item.deltaY}px, 0) scale(.16) rotate(6deg)`,
+                                opacity: 0,
+                                offset: 1,
+                            },
                         ], {
                             duration: 1100,
                             easing: 'cubic-bezier(.25,.46,.45,.94)',
@@ -144,6 +161,8 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
     return (
         <>
             <header className="site-header">
+                <CherryBlossom />
+
                 <div className="header-inner">
                     <button
                         className="brand"
@@ -218,13 +237,13 @@ export default function Header({ page, onNavigate, onOpenAuth, onOpenCart }) {
                                             <img
                                                 src={resolveMediaUrl(user.avatar_url)}
                                                 alt={user.full_name || 'Ảnh đại diện'}
-                                             />
-                                            ) : (
-                                                <i className="fa-regular fa-user" />
-                                            )}
-                                        </span>
-                                        <span>{user.full_name || 'Tài khoản'}</span>
-                                    </button>
+                                            />
+                                        ) : (
+                                            <i className="fa-regular fa-user" />
+                                        )}
+                                    </span>
+                                    <span>{user.full_name || 'Tài khoản'}</span>
+                                </button>
 
                                 <button
                                     className="logout-link"
