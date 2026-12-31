@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.security import require_admin
+from app.core.security import require_admin, get_optional_user
 
 from app.schemas.product import (
     ProductCreate,
@@ -50,7 +50,8 @@ def get_product_list(
     exclude_ids: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=12, ge=1, le=100),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
     if (
         min_price is not None
@@ -78,7 +79,8 @@ def get_product_list(
             if product_id.strip().isdigit()
         ],
         page=page,
-        limit=limit
+        limit=limit,
+        user_id=current_user.user_id if current_user else None,
     )
 
     return {
@@ -94,9 +96,14 @@ def get_product_list(
 @router.get("/{product_id}", response_model=ProductResponse)
 def get_product(
     product_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
-    return get_product_detail(db, product_id)
+    return get_product_detail(
+        db,
+        product_id,
+        current_user.user_id if current_user else None,
+    )
 
 
 # CREATE PRODUCT (ADMIN)

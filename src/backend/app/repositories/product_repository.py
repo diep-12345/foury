@@ -1,7 +1,7 @@
 
 from decimal import Decimal
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.product import Product
@@ -120,6 +120,22 @@ def get_product_by_id(db: Session, product_id: int):
         )
         .filter(Product.product_id == product_id)
         .first()
+    )
+
+
+def get_product_favorite_ids(db: Session, product_ids: list[int], user_id: int):
+    if not product_ids:
+        return set()
+
+    from app.models.product_favorite import ProductFavorite
+
+    return set(
+        db.scalars(
+            select(ProductFavorite.product_id).where(
+                ProductFavorite.user_id == user_id,
+                ProductFavorite.product_id.in_(product_ids),
+            )
+        ).all()
     )
 
 
