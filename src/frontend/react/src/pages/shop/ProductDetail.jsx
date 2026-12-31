@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getProductDetail } from '../../services/productService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
-import { recordProductView } from '../../services/interactionService.js'
 import { useCart } from '../../hooks/useCart.js'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import ReviewList from '../../components/shop/ReviewList.jsx'
 import SizeRecommender from '../../components/shop/SizeRecommender.jsx'
+import { sortSizes } from '../../utils/sortSizes.js'
 
 function extractProduct(response) {
     return (
@@ -27,6 +27,9 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
     const [quantity, setQuantity] = useState(1)
     const [notice, setNotice] = useState('')
     const [activeImage, setActiveImage] = useState(0)
+    const [thumbnailStart, setThumbnailStart] = useState(0)
+
+    const THUMBNAILS_PER_PAGE = 5
 
     const addCartButtonRef = useRef(null)
     const productImageRef = useRef(null)
@@ -43,6 +46,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
             setProduct(null)
             setNotice('')
             setActiveImage(0)
+            setThumbnailStart(0)
             setQuantity(1)
 
             try {
@@ -52,21 +56,6 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                 if (!result || !active) return
 
                 setProduct(result)
-
-                recordProductView(productId)
-                    .then(({ recorded }) => {
-                        if (recorded) {
-                            window.dispatchEvent(
-                                new CustomEvent('foury:interactions-changed')
-                            )
-                        }
-                    })
-                    .catch((err) => {
-                        console.warn(
-                            'Không thể ghi nhận lượt xem sản phẩm:',
-                            err
-                        )
-                    })
 
                 const variants = result.variants || []
                 const first = variants[0]
@@ -103,14 +92,14 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
     )
 
     const sizes = useMemo(
-        () => [
-            ...new Set(
+        () => sortSizes(
+            new Set(
                 variants
                     .filter((item) => !selectedColor || item.color === selectedColor)
                     .map((item) => item.size)
                     .filter(Boolean)
-            ),
-        ],
+            )
+        ),
         [variants, selectedColor]
     )
 
@@ -177,7 +166,12 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                             startX: imageRect?.left + (imageRect?.width || 0) / 2 || buttonRect.left + buttonRect.width / 2,
                             startY: imageRect?.top + (imageRect?.height || 0) / 2 || buttonRect.top + buttonRect.height / 2,
                             sourceRect: imageRect
-                                ? { left: imageRect.left, top: imageRect.top, width: imageRect.width, height: imageRect.height }
+                                ? {
+                                    left: imageRect.left,
+                                    top: imageRect.top,
+                                    width: imageRect.width,
+                                    height: imageRect.height
+                                }
                                 : null,
                         },
                     })
@@ -239,18 +233,97 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                     </div>
 
                     {imageList.length > 1 && (
-                        <div className="detail-thumbnails">
-                            {imageList.map((image, index) => (
+                        <div className="detail-thumbnail-carousel">
+                            <button
+                                type="button"
+                                className="thumbnail-arrow"
+                                disabled={thumbnailStart === 0}
+                                onClick={() => {
+                                    setThumbnailStart((previous) =>
+                                        Math.max(0, previous - THUMBNAILS_PER_PAGE)
+                                    )
+                                }}
+                                aria-label="Xem ảnh trước"
+                            >
+                                <i className="fa-solid fa-chevron-left" />
+                            </button>
+
+                            <div className="detail-thumbnails">
+                                {imageList
+                                    .slice(
+                                        thumbnailStart,
+                                        thumbnailStart + THUMBNAILS_PER_PAGE
+                                    )
+                                    .map((image, index) => {
+                                        const actualIndex = thumbnailStart + index
+
+                                        return (
+                                            <button
+                                                type="button"
+                                                className={
+                                                    activeImage === actualIndex
+                                                        ? 'selected'
+                                                        : ''
+                                                }
+                                                key={image.image_id ?? image.id ?? actualIndex}
+                                                onClick={() => setActiveImage(actualIndex)}
+                                            >
+                                                <img
+                                                    src={resolveMediaUrl(image.image_url)}
+                                                    alt={`${product.name} ${actualIndex + 1}`}
+                                                />
+                                            </button>
+                                        )
+                                    })}
+                            </div>
+
+                            <button
+                                type="button"
+                                className="thumbnail-arrow"
+                                disabled={
+                                    thumbnailStart + THUMBNAILS_PER_PAGE >= imageList.length
+                                }
+                                onClick={() => {
+                                    setThumbnailStart((previous) =>
+                                        Math.min(
+                                            previous + THUMBNAILS_PER_PAGE,
+                                            Math.floor(
+                                                (imageList.length - 1) / THUMBNAILS_PER_PAGE
+                                            ) * THUMBNAILS_PER_PAGE
+                                        )
+                                    )
+                                }}
+                                aria-label="Xem ảnh tiếp theo"
+                            >
+                                <i className="fa-solid fa-chevron-right" />
+                            </button>
+                        </div>
+                    )}
+
+                    {imageList.length > THUMBNAILS_PER_PAGE && (
+                        <div className="detail-thumbnail-dots">
+                            {Array.from({
+                                length: Math.ceil(
+                                    imageList.length / THUMBNAILS_PER_PAGE
+                                ),
+                            }).map((_, index) => (
                                 <button
-                                    className={activeImage === index ? 'selected' : ''}
-                                    key={image.image_id ?? image.id ?? index}
-                                    onClick={() => setActiveImage(index)}
-                                >
-                                    <img
-                                        src={resolveMediaUrl(image.image_url)}
-                                        alt={`${product.name} ${index + 1}`}
-                                    />
-                                </button>
+                                    type="button"
+                                    key={index}
+                                    className={
+                                        Math.floor(
+                                            thumbnailStart / THUMBNAILS_PER_PAGE
+                                        ) === index
+                                            ? 'active'
+                                            : ''
+                                    }
+                                    onClick={() =>
+                                        setThumbnailStart(
+                                            index * THUMBNAILS_PER_PAGE
+                                        )
+                                    }
+                                    aria-label={`Nhóm ảnh ${index + 1}`}
+                                />
                             ))}
                         </div>
                     )}
@@ -431,7 +504,13 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                         <button
                             type="button"
                             className="secondary-button favorite-toggle"
-                            onClick={() => toggleFavorite(product)}
+                            onClick={async () => {
+                                try {
+                                    await toggleFavorite(product)
+                                } catch (error) {
+                                    console.error('Không thể cập nhật sản phẩm yêu thích:', error)
+                                }
+                            }}
                             aria-pressed={isFavorite(product.product_id)}
                         >
                             <i
