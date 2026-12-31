@@ -71,6 +71,7 @@ def _build_comment_response(comment):
         user_id=comment.user_id,
         parent_id=comment.parent_id,
         content=comment.content,
+        status=comment.status,
         created_at=comment.created_at,
         author=BlogAuthorResponse(
             user_id=comment.user.user_id,
@@ -115,7 +116,8 @@ def get_blogs(
     start_date: date | None = None,
     end_date: date | None = None,
     page: int = 1,
-    limit: int = 10
+    limit: int = 10,
+    include_hidden: bool = False,
 ):
     keyword = keyword.strip() if keyword else None
     author_name = author_name.strip() if author_name else None
@@ -133,7 +135,8 @@ def get_blogs(
         start_date=start_date,
         end_date=end_date,
         page=page,
-        limit=limit
+        limit=limit,
+        include_hidden=include_hidden,
     )
 
     return BlogListResponse(
@@ -145,6 +148,23 @@ def get_blogs(
 def get_blog_detail(db: Session, blog_id: int):
     blog = _get_blog_or_404(db, blog_id)
     return _build_blog_response(blog)
+
+
+def update_blog_status(db: Session, blog_id: int, new_status: str):
+    blog = blog_repository.get_blog_by_id(db, blog_id)
+
+    if blog is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy bài viết"
+        )
+
+    updated = blog_repository.update_blog_status(
+        db=db,
+        blog=blog,
+        new_status=new_status,
+    )
+    return _build_blog_response(updated)
 
 
 def create_blog(
@@ -292,7 +312,8 @@ def get_blog_comments(
     blog_id: int,
     page: int = 1,
     limit: int = 10,
-    sort: str = "newest"
+    sort: str = "newest",
+    include_hidden: bool = False,
 ):
     _get_blog_or_404(db, blog_id)
 
@@ -307,7 +328,8 @@ def get_blog_comments(
         blog_id=blog_id,
         page=page,
         limit=limit,
-        sort=sort
+        sort=sort,
+        include_hidden=include_hidden,
     )
 
     return BlogCommentListResponse(
@@ -380,6 +402,20 @@ def delete_blog_comment(db: Session, comment_id: int, user):
     _check_owner_or_admin(user, comment.user_id)
 
     blog_repository.delete_blog_comment(db, comment)
+
+
+def update_blog_comment_status(
+    db: Session,
+    comment_id: int,
+    new_status: str,
+):
+    comment = _get_comment_or_404(db, comment_id)
+    updated = blog_repository.update_comment_status(
+        db=db,
+        comment=comment,
+        new_status=new_status,
+    )
+    return _build_comment_response(updated)
 
 
 # =========================

@@ -33,14 +33,17 @@ def get_blogs(
     start_date: date | None = None,
     end_date: date | None = None,
     page: int = 1,
-    limit: int = 10
+    limit: int = 10,
+    include_hidden: bool = False,
 ):
     query = (
         db.query(Blog)
         .join(User, User.user_id == Blog.user_id)
         .options(joinedload(Blog.user))
-        .filter(Blog.status == "published")
     )
+
+    if not include_hidden:
+        query = query.filter(Blog.status == "published")
 
     if keyword:
         normalized_keyword = normalize_search_text(keyword)
@@ -221,13 +224,17 @@ def get_blog_comments(
     blog_id: int,
     page: int = 1,
     limit: int = 10,
-    sort: str = "newest"
+    sort: str = "newest",
+    include_hidden: bool = False,
 ):
     query = (
         db.query(BlogComment)
         .options(joinedload(BlogComment.user))
         .filter(BlogComment.blog_id == blog_id)
     )
+
+    if not include_hidden:
+        query = query.filter(BlogComment.status == "visible")
 
     total = query.count()
 
@@ -289,6 +296,32 @@ def update_blog_comment(
 
         return get_comment_by_id(db, comment.comment_id)
 
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_blog_status(db: Session, blog: Blog, new_status: str):
+    try:
+        blog.status = new_status
+        db.commit()
+        db.refresh(blog)
+        return get_blog_by_id(db, blog.blog_id)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_comment_status(
+    db: Session,
+    comment: BlogComment,
+    new_status: str,
+):
+    try:
+        comment.status = new_status
+        db.commit()
+        db.refresh(comment)
+        return get_comment_by_id(db, comment.comment_id)
     except Exception:
         db.rollback()
         raise

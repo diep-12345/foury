@@ -11,7 +11,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.security import get_current_user
+from app.core.security import get_current_user, get_optional_user
 from app.schemas.blog import (
     BlogCreate,
     BlogUpdate,
@@ -48,8 +48,14 @@ def get_blogs(
     end_date: date | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
+    include_hidden = (
+        current_user is not None
+        and str(getattr(current_user, "role", "")).lower() == "admin"
+    )
+
     return blog_service.get_blogs(
         db=db,
         keyword=keyword,
@@ -57,7 +63,8 @@ def get_blogs(
         start_date=start_date,
         end_date=end_date,
         page=page,
-        limit=limit
+        limit=limit,
+        include_hidden=include_hidden,
     )
 
 
