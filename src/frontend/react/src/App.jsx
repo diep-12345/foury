@@ -1,5 +1,4 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from './hooks/useAuth.js'
 import useShopNavigation from './hooks/useShopNavigation.js'
 import useEmailVerification from './hooks/useEmailVerification.js'
@@ -22,6 +21,18 @@ export default function App() {
         setAuthOpen(true)
     }
 
+    useEffect(() => {
+        function handleOpenAuth() {
+            setAuthOpen(true)
+        }
+
+        window.addEventListener('foury:open-auth', handleOpenAuth)
+
+        return () => {
+            window.removeEventListener('foury:open-auth', handleOpenAuth)
+        }
+    }, [])
+
     function handleOpenCart() {
         if (!isAuthenticated) {
             setNotice('Vui lòng đăng nhập để truy cập giỏ hàng.')
@@ -36,13 +47,17 @@ export default function App() {
         <>
             <PetalClickEffect />
             <TetIntro />
+
             <ShopLayout
                 page={nav.page}
                 onNavigate={nav.navigate}
                 onOpenAuth={openAuth}
                 onOpenCart={handleOpenCart}
             >
-                <Toast message={notice} onDismiss={() => setNotice('')} />
+                <Toast
+                    message={notice}
+                    onDismiss={() => setNotice('')}
+                />
 
                 <AppRoutes
                     {...nav}
