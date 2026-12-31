@@ -99,8 +99,9 @@ def size_sort_key(size: str) -> tuple:
 
     return (2, 0, low)
 
-# Đổi size thành 'FREE' cho màu chỉ có 1 size và sắp xếp size từ bé đến lớn trong mỗi màu.
+# Đổi size thành 'FREE' cho màu chỉ có 1 size và 1 màu, sắp xếp size từ bé đến lớn trong mỗi màu.
 def normalize_and_sort_variants(variants: list[tuple]) -> list[tuple]:
+    """Đổi size thành 'FREE' nếu chỉ có 1 màu và màu đó chỉ có 1 size; sắp xếp size từ bé đến lớn trong mỗi màu."""
     if not variants:
         return []
 
@@ -108,13 +109,15 @@ def normalize_and_sort_variants(variants: list[tuple]) -> list[tuple]:
     for size, color, raw_sku, stock in variants:
         by_color.setdefault(color, []).append((size, color, raw_sku, stock))
 
+    is_single_color = len(by_color) == 1
+
     result: list[tuple] = []
     seen: set[tuple[str, str]] = set()
     for color, items in by_color.items():
         distinct_sizes = {item[0] for item in items}
-        if len(distinct_sizes) == 1:
+        if is_single_color and len(distinct_sizes) == 1:
             size, col, raw_sku, stock = items[0]
-            if ( "FREE", col ) not in seen:
+            if ("FREE", col) not in seen:
                 seen.add(("FREE", col))
                 result.append(("FREE", col, raw_sku, stock))
         else:
