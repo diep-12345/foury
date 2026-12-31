@@ -10,6 +10,7 @@ from app.models.user import User
 from app.utils.search import (
     normalize_search_text,
     normalized_text_column,
+    ilike_contains,
 )
 
 
@@ -50,19 +51,16 @@ def get_blogs(
         normalized_title = normalize_search_text(title)
         if normalized_title:
             query = query.filter(
-                normalized_text_column(Blog.title).ilike(
-                    f"%{normalized_title}%"
-                )
+                ilike_contains(Blog.title, normalized_title)
             )
 
     if keyword:
         normalized_keyword = normalize_search_text(keyword)
         if normalized_keyword:
-            search = f"%{normalized_keyword}%"
             query = query.filter(
                 or_(
-                    normalized_text_column(Blog.title).ilike(search),
-                    normalized_text_column(Blog.content).ilike(search)
+                    ilike_contains(Blog.title, normalized_keyword),
+                    ilike_contains(Blog.content, normalized_keyword),
                 )
             )
 
@@ -70,9 +68,7 @@ def get_blogs(
         normalized_author_name = normalize_search_text(author_name)
         if normalized_author_name:
             query = query.filter(
-                normalized_text_column(User.full_name).ilike(
-                    f"%{normalized_author_name}%"
-                )
+                ilike_contains(User.full_name, normalized_author_name)
             )
 
     if start_date is not None:
