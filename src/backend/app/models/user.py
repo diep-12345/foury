@@ -108,6 +108,17 @@ class User(Base):
         server_default=text("true")
     )
 
+    failed_login_attempts: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        server_default=text("0")
+    )
+
+    login_locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
     # Hạng thành viên
     tier_id: Mapped[int | None] = mapped_column(
         Integer,
