@@ -8,6 +8,7 @@ from app.database import test_connection
 from app.routers.auth import router as auth_router
 from app.routers.users import router as users_router
 from app.middleware.error_handler import register_exception_handlers
+from app.middleware.rate_limit import RateLimitMiddleware
 from app.routers import admin
 from app.routers import categories
 from app.routers import products
@@ -60,6 +61,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RateLimitMiddleware)
 
 register_exception_handlers(app)
 app.include_router(auth_router)
