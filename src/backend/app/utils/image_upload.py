@@ -24,6 +24,9 @@ ALLOWED_FOLDERS = {
     "returns",
 }
 
+JPEG_SIGNATURE = b"\xff\xd8\xff"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
 
 IMAGE_URL_PATTERN = re.compile(
     r"^/uploads/(?P<folder>[a-z]+)/[0-9a-f]{32}\.(jpg|png)$"
@@ -38,6 +41,13 @@ def is_valid_image_url(image_url: str | None, folder: str) -> bool:
     match = IMAGE_URL_PATTERN.match(image_url)
 
     return bool(match) and match.group("folder") == folder
+
+
+def _has_supported_image_signature(content: bytes) -> bool:
+    return (
+        content.startswith(JPEG_SIGNATURE)
+        or content.startswith(PNG_SIGNATURE)
+    )
 
 
 def save_image(file: UploadFile, folder: str) -> str:
@@ -61,6 +71,12 @@ def save_image(file: UploadFile, folder: str) -> str:
             raise HTTPException(
                 status_code=413,
                 detail="Image size must not exceed 5MB"
+            )
+
+        if not _has_supported_image_signature(content):
+            raise HTTPException(
+                status_code=422,
+                detail="Invalid image file"
             )
 
         try:
