@@ -10,6 +10,7 @@ from app.models.product_image import ProductImage
 from app.utils.search import (
     normalize_search_text,
     normalized_text_column,
+    ilike_contains,
 )
 
 
@@ -41,9 +42,7 @@ def get_all_products(
         normalized_keyword = normalize_search_text(keyword)
         if normalized_keyword:
             query = query.filter(
-                normalized_text_column(Product.name).ilike(
-                    f"%{normalized_keyword}%"
-                )
+                ilike_contains(Product.name, normalized_keyword)
             )
 
     if category_id is not None:
@@ -70,9 +69,7 @@ def get_all_products(
         if color is not None:
             normalized_color = normalize_search_text(color)
             query = query.filter(
-                normalized_text_column(ProductVariant.color).ilike(
-                    normalized_color
-                )
+                ilike_contains(ProductVariant.color, normalized_color)
             )
 
     # Đếm số sản phẩm duy nhất, tránh đếm trùng do JOIN

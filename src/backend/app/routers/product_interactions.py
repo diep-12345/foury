@@ -5,7 +5,7 @@ vì GET /api/products/favorites/me sẽ bị route GET /api/products/{product_id
 bắt mất nếu đứng sau.
 """
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user, get_optional_user
@@ -70,8 +70,8 @@ def get_my_favorites(
     summary="Thêm sản phẩm vào yêu thích"
 )
 def add_favorite(
-    product_id: int,
     response: Response,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
@@ -96,8 +96,8 @@ def add_favorite(
     summary="Bỏ yêu thích sản phẩm"
 )
 def remove_favorite(
-    product_id: int,
     db: Session = Depends(get_db),
+    product_id: int = Path(ge=1, le=2147483647),
     current_user=Depends(get_current_user)
 ):
     favorite_service.remove_favorite(
@@ -117,8 +117,8 @@ def remove_favorite(
     summary="Kiểm tra trạng thái yêu thích"
 )
 def get_favorite_status(
-    product_id: int,
     db: Session = Depends(get_db),
+    product_id: int = Path(ge=1, le=2147483647),
     current_user=Depends(get_current_user)
 ):
     return favorite_service.get_favorite_status(
@@ -132,8 +132,8 @@ def get_favorite_status(
     summary="Ghi nhận lượt xem sản phẩm"
 )
 def record_product_view(
-    product_id: int,
     db: Session = Depends(get_db),
+    product_id: int = Path(ge=1, le=2147483647),
     current_user=Depends(get_optional_user)
 ):
     product = db.get(Product, product_id)

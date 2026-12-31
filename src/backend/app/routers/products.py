@@ -2,7 +2,7 @@
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -95,7 +95,7 @@ def get_product_list(
 
 @router.get("/{product_id}", response_model=ProductResponse)
 def get_product(
-    product_id: int,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db),
     current_user=Depends(get_optional_user),
 ):
@@ -129,8 +129,8 @@ def create_product_api(
     dependencies=[Depends(require_admin)]
 )
 def update_product_api(
-    product_id: int,
     data: ProductUpdate,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db)
 ):
     return update_existing_product(db, product_id, data)
@@ -143,8 +143,8 @@ def update_product_api(
     dependencies=[Depends(require_admin)]
 )
 def delete_product_api(
-    product_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    product_id: int = Path(ge=1, le=2147483647),
 ):
     return hide_existing_product(db, product_id)
 
@@ -158,8 +158,8 @@ def delete_product_api(
     dependencies=[Depends(require_admin)]
 )
 def add_product_variant_api(
-    product_id: int,
     data: ProductVariantCreate,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db)
 ):
     return add_product_variant(db, product_id, data)
@@ -174,8 +174,8 @@ def add_product_variant_api(
     dependencies=[Depends(require_admin)]
 )
 def add_product_image_api(
-    product_id: int,
     data: ProductImageCreate,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db)
 ):
     return add_product_image(db, product_id, data)
