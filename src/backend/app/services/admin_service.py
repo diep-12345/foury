@@ -7,12 +7,46 @@ from app.repositories.user_repository import (
     get_all_users,
     get_user_by_id,
     update_user_role,
-    count_admins
+    count_admins,
+    update_user_status,
+    delete_user
 )
+from app.models.order import Order
 
 
-def get_users(db: Session, skip: int = 0, limit: int = 20):
-    return get_all_users(db, skip, limit)
+def get_users(
+    db: Session,
+    skip: int = 0,
+    limit: int = 20,
+    rank: str | None = None,
+):
+    users = get_all_users(db, skip, limit, rank)
+
+    return [
+        {
+            "user_id": user.user_id,
+            "email": user.email,
+            "phone": user.phone,
+            "full_name": user.full_name,
+            "role": user.role,
+            "avatar_url": user.avatar_url,
+            "is_active": user.is_active,
+            "tier_id": user.tier_id,
+            "tier_code": (
+                user.membership_tier.code
+                if user.membership_tier else None
+            ),
+            "tier_name": (
+                user.membership_tier.name
+                if user.membership_tier else None
+            ),
+            "tier_level": (
+                user.membership_tier.tier_level
+                if user.membership_tier else None
+            ),
+        }
+        for user in users
+    ]
 
 
 def change_user_role(
@@ -47,6 +81,46 @@ def change_user_role(
 
     return update_user_role(db, user_id, role)
 
+
+def change_user_status(
+    db: Session,
+    user_id: int,
+    is_active: bool,
+    current_admin_id: int,
+):
+    if user_id == current_admin_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Bạn không thể tự khóa tài khoản của mình"
+        )
+
+    target_user = get_user_by_id(db, user_id)
+    if target_user is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng")
+
+    return update_user_status(db, user_id, is_active)
+
+
+def delete_admin_user(db: Session, user_id: int, current_admin_id: int):
+    if user_id == current_admin_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Bạn không thể tự xóa tài khoản của mình"
+        )
+
+    target_user = get_user_by_id(db, user_id)
+    if target_user is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng")
+
+    order_count = db.query(Order).filter(Order.user_id == user_id).count()
+    if order_count:
+        raise HTTPException(
+            status_code=409,
+            detail="Không thể xóa tài khoản đang có đơn hàng",
+        )
+
+    delete_user(db, user_id)
+
 def get_admin_logs(
     db: Session,
     page: int = 1,
@@ -72,8 +146,23 @@ def get_admin_logs(
         date_to=date_to
     )
 
+    response_items = [
+        {
+            "log_id": item.log_id,
+            "admin_id": item.admin_id,
+            "actor_name": item.admin.full_name if item.admin else None,
+            "action": item.action,
+            "target_table": item.target_table,
+            "target_id": item.target_id,
+            "old_data": item.old_data,
+            "new_data": item.new_data,
+            "created_at": item.created_at,
+        }
+        for item in items
+    ]
+
     return {
-        "items": items,
+        "items": response_items,
         "total": total,
         "page": page,
         "limit": limit

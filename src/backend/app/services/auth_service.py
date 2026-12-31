@@ -38,6 +38,8 @@ password_hash = PasswordHash.recommended()
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = "HS256"
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_LOCK_MINUTES = 15
 EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 60))
 VERIFICATION_EXPIRE_MINUTES = 15
 
@@ -216,14 +218,52 @@ async def resend_verification_email(db: Session, email: str):
 def login_user(db: Session, data):
     user = get_user_by_email(db, data.email)
 
-    if not user or not password_hash.verify(
-        data.password,
-        user.password_hash
-    ):
+    if not user:
         raise HTTPException(
             401,
             "Email hoặc mật khẩu không chính xác"
         )
+
+    now = datetime.now(timezone.utc)
+    if user.login_locked_until:
+        locked_until = user.login_locked_until
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+
+        if locked_until > now:
+            raise HTTPException(
+                status_code=423,
+                detail="Tài khoản tạm khóa do nhập sai mật khẩu quá 5 lần.",
+                headers={"Retry-After": str(
+                    max(1, int((locked_until - now).total_seconds()))
+                )}
+            )
+
+        user.failed_login_attempts = 0
+        user.login_locked_until = None
+
+    if not password_hash.verify(data.password, user.password_hash):
+        user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+
+        if user.failed_login_attempts >= MAX_LOGIN_ATTEMPTS:
+            user.login_locked_until = now + timedelta(
+                minutes=LOGIN_LOCK_MINUTES
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=423,
+                detail="Tài khoản tạm khóa do nhập sai mật khẩu quá 5 lần.",
+            )
+
+        db.commit()
+        raise HTTPException(
+            401,
+            "Email hoặc mật khẩu không chính xác"
+        )
+
+    user.failed_login_attempts = 0
+    user.login_locked_until = None
+    db.commit()
 
     if not user.is_email_verified:
         raise HTTPException(
@@ -455,6 +495,8 @@ def reset_password(db: Session, token: str, new_password: str):
 
         # Cập nhật mật khẩu
         user.password_hash = password_hash.hash(new_password)
+        user.failed_login_attempts = 0
+        user.login_locked_until = None
 
         # Vô hiệu hóa các access token cũ
         user.token_version += 1

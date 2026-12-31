@@ -1,7 +1,7 @@
 
 from decimal import Decimal
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.product import Product
@@ -10,6 +10,7 @@ from app.models.product_image import ProductImage
 from app.utils.search import (
     normalize_search_text,
     normalized_text_column,
+    ilike_contains,
 )
 
 
@@ -41,9 +42,7 @@ def get_all_products(
         normalized_keyword = normalize_search_text(keyword)
         if normalized_keyword:
             query = query.filter(
-                normalized_text_column(Product.name).ilike(
-                    f"%{normalized_keyword}%"
-                )
+                ilike_contains(Product.name, normalized_keyword)
             )
 
     if category_id is not None:
@@ -70,9 +69,7 @@ def get_all_products(
         if color is not None:
             normalized_color = normalize_search_text(color)
             query = query.filter(
-                normalized_text_column(ProductVariant.color).ilike(
-                    normalized_color
-                )
+                ilike_contains(ProductVariant.color, normalized_color)
             )
 
     # Đếm số sản phẩm duy nhất, tránh đếm trùng do JOIN
@@ -120,6 +117,22 @@ def get_product_by_id(db: Session, product_id: int):
         )
         .filter(Product.product_id == product_id)
         .first()
+    )
+
+
+def get_product_favorite_ids(db: Session, product_ids: list[int], user_id: int):
+    if not product_ids:
+        return set()
+
+    from app.models.product_favorite import ProductFavorite
+
+    return set(
+        db.scalars(
+            select(ProductFavorite.product_id).where(
+                ProductFavorite.user_id == user_id,
+                ProductFavorite.product_id.in_(product_ids),
+            )
+        ).all()
     )
 
 

@@ -74,7 +74,11 @@ def record_intents(
     if interaction_type not in {"search", "category"}:
         raise ValueError("Loại tương tác không hợp lệ")
 
-    unique_ids = list(dict.fromkeys(product_ids))
+    unique_ids = [
+        product_id
+        for product_id in dict.fromkeys(product_ids)
+        if 1 <= product_id <= 2147483647
+    ]
 
     if not unique_ids:
         return 0

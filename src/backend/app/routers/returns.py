@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -137,6 +139,53 @@ def get_return_detail(
     return return_service.get_return_detail(
         db=db,
         user=current_user,
+        return_id=return_id,
+    )
+
+
+# =====================================================
+# 4.1 ADMIN - GET RETURNS
+# GET /admin/returns
+# =====================================================
+
+@router.get(
+    "/admin/returns",
+    response_model=ReturnListResponse,
+)
+def get_admin_returns(
+    status_filter: str | None = Query(default=None, alias="status"),
+    refund_status: str | None = Query(default=None),
+    keyword: str | None = Query(default=None),
+    date_from: datetime | None = Query(default=None, alias="from"),
+    date_to: datetime | None = Query(default=None, alias="to"),
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    return return_service.get_admin_returns(
+        db=db,
+        status_filter=status_filter,
+        refund_status=refund_status,
+        keyword=keyword,
+        date_from=date_from,
+        date_to=date_to,
+        page=page,
+        limit=limit,
+    )
+
+
+@router.get(
+    "/admin/returns/{return_id}",
+    response_model=ReturnDetailResponse,
+)
+def get_admin_return_detail(
+    return_id: int,
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    return return_service.get_admin_return_detail(
+        db=db,
         return_id=return_id,
     )
 

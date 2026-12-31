@@ -11,7 +11,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.security import get_current_user
+from app.core.security import get_current_user, get_optional_user
 from app.schemas.blog import (
     BlogCreate,
     BlogUpdate,
@@ -42,22 +42,32 @@ router = APIRouter(
     response_model=BlogListResponse
 )
 def get_blogs(
+    title: str | None = Query(default=None, max_length=255),
     keyword: str | None = Query(default=None, max_length=255),
     author_name: str | None = Query(default=None, max_length=255),
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
+    include_hidden = (
+        current_user is not None
+        and str(getattr(current_user, "role", "")).lower() == "admin"
+    )
+
     return blog_service.get_blogs(
         db=db,
+        title=title,
         keyword=keyword,
         author_name=author_name,
         start_date=start_date,
         end_date=end_date,
         page=page,
-        limit=limit
+        limit=limit,
+        include_hidden=include_hidden,
+        user_id=current_user.user_id if current_user else None,
     )
 
 
@@ -67,11 +77,13 @@ def get_blogs(
 )
 def get_blog_stats(
     blog_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
     return blog_service.get_blog_stats(
         db=db,
-        blog_id=blog_id
+        blog_id=blog_id,
+        user_id=current_user.user_id if current_user else None,
     )
 
 
@@ -81,11 +93,13 @@ def get_blog_stats(
 )
 def get_blog_detail(
     blog_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
     return blog_service.get_blog_detail(
         db=db,
-        blog_id=blog_id
+        blog_id=blog_id,
+        user_id=current_user.user_id if current_user else None,
     )
 
 

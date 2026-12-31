@@ -1,5 +1,5 @@
 
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func, update, or_, cast, String
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.order import Order
@@ -144,6 +144,65 @@ def get_orders_by_user(
             Order.created_at.desc(),
             Order.order_id.desc()
         )
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all()
+
+    return orders, total
+
+
+def get_all_orders(
+    db: Session,
+    status: str | None,
+    payment_status: str | None,
+    keyword: str | None,
+    date_from,
+    date_to,
+    page: int,
+    limit: int,
+):
+    statement = (
+        select(Order)
+        .options(
+            selectinload(Order.items),
+            joinedload(Order.voucher)
+        )
+    )
+    count_statement = select(func.count(Order.order_id))
+
+    if status:
+        statement = statement.where(Order.status == status)
+        count_statement = count_statement.where(Order.status == status)
+
+    if payment_status:
+        statement = statement.where(Order.payment_status == payment_status)
+        count_statement = count_statement.where(
+            Order.payment_status == payment_status
+        )
+
+    if keyword:
+        normalized_keyword = f"%{keyword.strip()}%"
+        keyword_filter = or_(
+            Order.shipping_name.ilike(normalized_keyword),
+            Order.shipping_phone.ilike(normalized_keyword),
+            Order.shipping_address.ilike(normalized_keyword),
+            cast(Order.order_id, String).ilike(normalized_keyword)
+        )
+        statement = statement.where(keyword_filter)
+        count_statement = count_statement.where(keyword_filter)
+
+    if date_from:
+        statement = statement.where(Order.created_at >= date_from)
+        count_statement = count_statement.where(Order.created_at >= date_from)
+
+    if date_to:
+        statement = statement.where(Order.created_at <= date_to)
+        count_statement = count_statement.where(Order.created_at <= date_to)
+
+    total = db.scalar(count_statement) or 0
+    orders = db.scalars(
+        statement
+        .order_by(Order.created_at.desc(), Order.order_id.desc())
         .offset((page - 1) * limit)
         .limit(limit)
     ).all()
