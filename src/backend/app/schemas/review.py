@@ -1,4 +1,6 @@
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -34,6 +36,7 @@ class ReviewResponse(BaseModel):
     rating: int
     content: str | None
     status: str
+    created_at: datetime
     images: list[ReviewImageResponse]
 
 
