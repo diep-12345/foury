@@ -299,7 +299,7 @@ export default function ReturnRequest({ onBack, onSubmitted }) {
                             <input
                                 className="return-file-input"
                                 type="file"
-                                accept="image/jpeg,image/png,image/webp"
+                                accept="image/jpg,image/jpeg,image/png"
                                 onChange={handleFileChange}
                             />
                         </label>

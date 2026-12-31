@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth.js'
 import {
@@ -11,6 +10,7 @@ import {
     updateBlog
 } from '../../services/blogService.js'
 import BlogCard from '../../components/shop/BlogCard.jsx'
+import LoginRequiredModal from '../../components/common/LoginRequiredModal.jsx'
 import '../../styles/Blog.css'
 
 const LIKES_KEY = 'Foury-blog-likes'
@@ -26,7 +26,7 @@ function readLikes() {
     }
 }
 
-export default function Blogs({ onOpenBlog }) {
+export default function Blogs({ onOpenBlog, onOpenAuth }) {
     const { isAuthenticated, user } = useAuth()
 
     const [items, setItems] = useState([])
@@ -42,6 +42,8 @@ export default function Blogs({ onOpenBlog }) {
     const [filterBusy, setFilterBusy] = useState(false)
     const [total, setTotal] = useState(0)
     const [page, setPage] = useState(1)
+    const [pageInput, setPageInput] = useState('1')
+    const [showLoginModal, setShowLoginModal] = useState(false)
 
     const [keyword, setKeyword] = useState('')
     const [dateFrom, setDateFrom] = useState('')
@@ -50,7 +52,7 @@ export default function Blogs({ onOpenBlog }) {
 
     const [appliedFilters, setAppliedFilters] = useState({
         keyword: '',
-        author_id: '',
+        author_name: '',
         start_date: '',
         end_date: ''
     })
@@ -76,14 +78,24 @@ export default function Blogs({ onOpenBlog }) {
                 loadedItems.map(async item => {
                     try {
                         const stats = await getBlogStats(item.blog_id)
+
                         return {
                             ...item,
-                            like_count: Number(stats.like_count || 0),
+                            like_count: Number(
+                                stats.like_count ?? item.like_count ?? 0
+                            ),
+                            comment_count: Number(
+                                stats.comment_count ??
+                                stats.comments_count ??
+                                item.comment_count ??
+                                0
+                            )
                         }
                     } catch {
                         return {
                             ...item,
                             like_count: Number(item.like_count || 0),
+                            comment_count: Number(item.comment_count || 0)
                         }
                     }
                 })
@@ -103,6 +115,10 @@ export default function Blogs({ onOpenBlog }) {
     }, [page, appliedFilters])
 
     const totalPages = Math.max(1, Math.ceil(total / LIMIT))
+
+    useEffect(() => {
+        setPageInput(String(page))
+    }, [page])
 
     function applyFilters(e) {
         e.preventDefault()
@@ -141,6 +157,11 @@ export default function Blogs({ onOpenBlog }) {
     async function submit(e) {
         e.preventDefault()
 
+        if (!isAuthenticated) {
+            setShowLoginModal(true)
+            return
+        }
+
         if (busy) return
 
         setBusy(true)
@@ -167,6 +188,11 @@ export default function Blogs({ onOpenBlog }) {
     }
 
     async function toggleLike(blog) {
+        if (!isAuthenticated) {
+            setShowLoginModal(true)
+            return
+        }
+
         const id = String(blog.blog_id)
         const liked = likedIds.has(id)
 
@@ -208,6 +234,15 @@ export default function Blogs({ onOpenBlog }) {
         } catch (e) {
             setError(e.message || 'Không thể cập nhật lượt thích.')
         }
+    }
+
+    function openComments(blog) {
+        if (!isAuthenticated) {
+            setShowLoginModal(true)
+            return
+        }
+
+        onOpenBlog?.(blog.blog_id)
     }
 
     async function edit(blog) {
@@ -282,10 +317,11 @@ export default function Blogs({ onOpenBlog }) {
                     <button
                         className="primary-button"
                         onClick={() => {
-                             if (!isAuthenticated) {
-                                setError('Vui lòng đăng nhập để đăng bài viết.')
+                            if (!isAuthenticated) {
+                                setShowLoginModal(true)
                                 return
                             }
+
                             setFormOpen(true)
                         }}
                     >
@@ -398,9 +434,7 @@ export default function Blogs({ onOpenBlog }) {
 
                         <input
                             value={keyword}
-                            onChange={e =>
-                                setKeyword(e.target.value)
-                            }
+                            onChange={e => setKeyword(e.target.value)}
                             placeholder="Nhập tiêu đề hoặc nội dung..."
                         />
                     </label>
@@ -411,9 +445,7 @@ export default function Blogs({ onOpenBlog }) {
                         <input
                             type="date"
                             value={dateFrom}
-                            onChange={e =>
-                                setDateFrom(e.target.value)
-                            }
+                            onChange={e => setDateFrom(e.target.value)}
                         />
                     </label>
 
@@ -424,9 +456,7 @@ export default function Blogs({ onOpenBlog }) {
                             type="date"
                             value={dateTo}
                             min={dateFrom || undefined}
-                            onChange={e =>
-                                setDateTo(e.target.value)
-                            }
+                            onChange={e => setDateTo(e.target.value)}
                         />
                     </label>
 
@@ -435,7 +465,7 @@ export default function Blogs({ onOpenBlog }) {
 
                         <input
                             type="text"
-                             value={authorName}
+                            value={authorName}
                             onChange={e => setAuthorName(e.target.value)}
                             placeholder="Nhập tên tác giả..."
                         />
@@ -466,10 +496,6 @@ export default function Blogs({ onOpenBlog }) {
 
             <div className="blog-results-heading">
                 <span>{total} BÀI VIẾT</span>
-
-                <span>
-                    Trang {page} / {totalPages}
-                </span>
             </div>
 
             {filterBusy && items.length === 0 && (
@@ -485,6 +511,7 @@ export default function Blogs({ onOpenBlog }) {
                             onOpenBlog?.(blog.blog_id)
                         }
                         onLike={() => toggleLike(blog)}
+                        onComment={() => openComments(blog)}
                         onEdit={() => edit(blog)}
                         onDelete={() => remove(blog)}
                         liked={likedIds.has(
@@ -499,36 +526,93 @@ export default function Blogs({ onOpenBlog }) {
             </div>
 
             {totalPages > 1 && (
-                <nav
-                    className="blog-pagination"
-                    aria-label="Phân trang"
-                >
-                    <button
-                        className="pagination-button"
-                        disabled={page === 1 || filterBusy}
-                        onClick={() =>
-                            setPage(p => p - 1)
-                        }
-                    >
-                        <i className="fa-solid fa-chevron-left" />
-                        Trang trước
-                    </button>
+                <nav className="blog-pagination-new" aria-label="Phân trang">
+                    <span className="blog-pagination-label">
+                        Đi tới trang
+                    </span>
 
-                    <span className="pagination-info">
-                        {page} / {totalPages}
+                    <div className="blog-page-input-wrapper">
+                        <button
+                            type="button"
+                            className="blog-page-arrow"
+                            disabled={page <= 1 || filterBusy}
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            aria-label="Trang trước"
+                        >
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M15 18l-6-6 6-6" />
+                            </svg>
+                        </button>
+
+                        <input
+                            type="number"
+                            className="blog-page-input"
+                            min="1"
+                            max={totalPages}
+                            value={pageInput}
+                            onChange={e => setPageInput(e.target.value)}
+                            onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                    const target = Math.min(
+                                        totalPages,
+                                        Math.max(1, Number(pageInput) || 1)
+                                    )
+                                    setPage(target)
+                                }
+                            }}
+                            aria-label="Số trang"
+                        />
+
+                        <button
+                            type="button"
+                            className="blog-page-arrow"
+                            disabled={page >= totalPages || filterBusy}
+                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                            aria-label="Trang sau"
+                        >
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M9 18l6-6-6-6" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <span className="blog-page-total">
+                        / {totalPages}
                     </span>
 
                     <button
-                        className="pagination-button"
-                        disabled={
-                            page === totalPages || filterBusy
-                        }
-                        onClick={() =>
-                            setPage(p => p + 1)
-                        }
+                        type="button"
+                        className="blog-page-go"
+                        disabled={filterBusy}
+                        onClick={() => {
+                            const target = Math.min(
+                                totalPages,
+                                Math.max(1, Number(pageInput) || 1)
+                            )
+                            setPage(target)
+                        }}
                     >
-                        Trang sau
-                        <i className="fa-solid fa-chevron-right" />
+                        Đi
                     </button>
                 </nav>
             )}
@@ -544,6 +628,17 @@ export default function Blogs({ onOpenBlog }) {
                     </p>
                 </div>
             )}
+
+            <LoginRequiredModal
+                isOpen={showLoginModal}
+                onClose={() => setShowLoginModal(false)}
+                onLogin={() => {
+                    setShowLoginModal(false)
+                    onOpenAuth?.()
+                }}
+                title="Đăng nhập để tiếp tục"
+                message="Vui lòng đăng nhập tài khoản Foury để thích, bình luận và chia sẻ bài viết."
+            />
         </main>
     )
 }

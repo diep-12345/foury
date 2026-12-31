@@ -213,15 +213,6 @@ export default function Home({ onSelectProduct, onNavigate }) {
                     })}
                 </div>
             </section>
-
-            <section className="home-tet-art page-container" aria-label="Hình trang trí Tết">
-                <img
-                    src="/images/tetIcon/tet-pic.png"
-                    alt="Tranh trang trí Tết với hoa đào, đèn lồng, bánh chưng và dải lụa"
-                    loading="lazy"
-                />
-            </section>
-
             <section className="section-block page-container home-newest-section">
                 <div className="section-heading">
                     <div>

@@ -21,14 +21,13 @@ export function uploadAvatar(file) {
     }
 
     const allowedTypes = [
+        'image/jpg',
         'image/jpeg',
         'image/png',
-        'image/webp',
-        'image/gif',
     ]
 
     if (!allowedTypes.includes(file.type)) {
-        throw new Error('Chỉ hỗ trợ ảnh JPG, PNG, WEBP hoặc GIF')
+        throw new Error('Chỉ hỗ trợ ảnh JPG, JPEG hoặc PNG')
     }
 
     if (file.size > 5 * 1024 * 1024) {

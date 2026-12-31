@@ -75,10 +75,15 @@ export default function RegisterForm({ onRegistered }) {
                     {avatarPreview ? <img src={avatarPreview} alt="Ảnh đại diện" /> : <i className="fa-solid fa-user" />}
                 </div>
 
-                <div className="avatar-picker-info">
+               <div className="avatar-picker-info">
                     <label className="text-button avatar-picker-label">
                         Tải ảnh đại diện
-                        <input type="file" accept="image/jpeg,image/png" hidden onChange={handleAvatarChange} />
+                        <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                             hidden
+                             onChange={handleAvatarChange}
+                        />
                     </label>
                     <span className="avatar-picker-hint">JPG hoặc PNG, tối đa 5MB</span>
                 </div>
