@@ -28,6 +28,7 @@ def get_blog_by_id(db: Session, blog_id: int):
 
 def get_blogs(
     db: Session,
+    title: str | None = None,
     keyword: str | None = None,
     author_name: str | None = None,
     start_date: date | None = None,
@@ -44,6 +45,15 @@ def get_blogs(
 
     if not include_hidden:
         query = query.filter(Blog.status == "published")
+
+    if title:
+        normalized_title = normalize_search_text(title)
+        if normalized_title:
+            query = query.filter(
+                normalized_text_column(Blog.title).ilike(
+                    f"%{normalized_title}%"
+                )
+            )
 
     if keyword:
         normalized_keyword = normalize_search_text(keyword)

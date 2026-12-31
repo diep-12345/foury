@@ -111,6 +111,7 @@ def _get_comment_or_404(db: Session, comment_id: int):
 
 def get_blogs(
     db: Session,
+    title: str | None = None,
     keyword: str | None = None,
     author_name: str | None = None,
     start_date: date | None = None,
@@ -119,6 +120,7 @@ def get_blogs(
     limit: int = 10,
     include_hidden: bool = False,
 ):
+    title = title.strip() if title else None
     keyword = keyword.strip() if keyword else None
     author_name = author_name.strip() if author_name else None
 
@@ -130,6 +132,7 @@ def get_blogs(
 
     items, total = blog_repository.get_blogs(
         db=db,
+        title=title or None,
         keyword=keyword or None,
         author_name=author_name or None,
         start_date=start_date,

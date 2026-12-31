@@ -42,6 +42,7 @@ router = APIRouter(
     response_model=BlogListResponse
 )
 def get_blogs(
+    title: str | None = Query(default=None, max_length=255),
     keyword: str | None = Query(default=None, max_length=255),
     author_name: str | None = Query(default=None, max_length=255),
     start_date: date | None = Query(default=None),
@@ -58,6 +59,7 @@ def get_blogs(
 
     return blog_service.get_blogs(
         db=db,
+        title=title,
         keyword=keyword,
         author_name=author_name,
         start_date=start_date,

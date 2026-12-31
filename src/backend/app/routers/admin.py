@@ -15,6 +15,11 @@ from app.services.admin_service import (
     change_user_status,
     delete_admin_user,
 )
+from app.schemas.membership import (
+    MembershipTierCreate,
+    MembershipTierUpdate,
+    MembershipTierResponse,
+)
 from app.schemas.order import (
     OrderAdminStatusUpdate,
     OrderAdminStatusResponse,
@@ -38,7 +43,13 @@ from app.services.category_service import (
     delete_admin_category,
 )
 from app.services import blog_service
-from app.services.membership_service import review_membership_tiers
+from app.services.membership_service import (
+    review_membership_tiers,
+    get_membership_tiers,
+    create_membership_tier,
+    update_membership_tier,
+    delete_membership_tier,
+)
 
 from app.services.order_service import (
     admin_update_order_status,
@@ -270,3 +281,49 @@ def review_membership_tiers_api(
     db: Session = Depends(get_db)
 ):
     return review_membership_tiers(db)
+
+
+@router.get("/membership/tiers", response_model=list[MembershipTierResponse])
+def get_membership_tiers_api(
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return get_membership_tiers(db)
+
+
+@router.post(
+    "/membership/tiers",
+    response_model=MembershipTierResponse,
+    status_code=201,
+)
+def create_membership_tier_api(
+    data: MembershipTierCreate,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return create_membership_tier(db, data)
+
+
+@router.patch(
+    "/membership/tiers/{tier_id}",
+    response_model=MembershipTierResponse,
+)
+def update_membership_tier_api(
+    tier_id: int,
+    data: MembershipTierUpdate,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return update_membership_tier(db, tier_id, data)
+
+
+@router.delete(
+    "/membership/tiers/{tier_id}",
+    status_code=204,
+)
+def delete_membership_tier_api(
+    tier_id: int,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    delete_membership_tier(db, tier_id)
