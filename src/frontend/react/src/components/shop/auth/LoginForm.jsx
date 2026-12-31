@@ -23,6 +23,11 @@ export default function LoginForm({ onLoggedIn, onForgotPassword }) {
             onLoggedIn()
         } catch (err) {
             setError(err.message || 'Đăng nhập thất bại')
+
+            if (err.status === 423) {
+                setError('Tài khoản tạm khóa do nhập sai mật khẩu 5 lần. Vui lòng dùng Quên mật khẩu để đặt lại.')
+                onForgotPassword()
+            }
         } finally {
             setLoading(false)
         }
