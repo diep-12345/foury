@@ -94,7 +94,7 @@
     max-height: 4.5em;
     overflow: hidden;
     text-overflow: ellipsis;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     padding: 0;
     border: 0;
     background: transparent;
