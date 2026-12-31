@@ -1,5 +1,7 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { resetStoreFeed, prefetchFirstPage } from '../services/storeFeed.js'
+import { resetRatingCache } from '../components/shop/ProductCard.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import ProtectedRoute from '../components/common/ProtectedRoute.jsx'
 import ResetPasswordForm from '../components/shop/auth/ResetPasswordForm.jsx'
@@ -41,6 +43,16 @@ export default function AppRoutes({
     const [checkoutItems, setCheckoutItems] = useState(null)
     const [checkoutVoucherId, setCheckoutVoucherId] = useState(null)
 
+    // Sang trang chủ hoặc blog thì lần vào cửa hàng sau sẽ làm mới
+    useEffect(() => {
+        if (['home', 'blog', 'blog-detail'].includes(page)) {
+            resetStoreFeed()
+            resetRatingCache()
+            // Tải sẵn trang 1 để bấm vào Cửa hàng là có ngay
+            prefetchFirstPage()
+        }
+    }, [page])
+
     function handleOpenCheckout(selectedItems = null, voucherId = null) {
         if (Array.isArray(selectedItems)) {
             if (selectedItems.length === 0) return
@@ -52,6 +64,21 @@ export default function AppRoutes({
         }
 
         onOpenCheckout?.(selectedItems)
+    }
+    if ((page === 'cart' || page === 'checkout') && isAdmin) {
+        return (
+            <main className="page-container">
+                <div className="empty-state">
+                    <h2>Tài khoản quản trị không dùng chức năng mua hàng</h2>
+                    <button
+                        className="primary-button"
+                        onClick={() => navigate('admin')}
+                    >
+                        Về trang quản trị
+                    </button>
+                </div>
+            </main>
+        )
     }
 
 

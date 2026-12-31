@@ -12,6 +12,9 @@ export function getProducts(params = {}) {
         size: params.size,
         color: params.color,
         sort: params.sort || 'newest',
+        exclude_ids: params.exclude_ids?.length
+            ? params.exclude_ids.join(',')
+            : undefined,
         page: params.page || 1,
         limit: params.limit || 12,
     })

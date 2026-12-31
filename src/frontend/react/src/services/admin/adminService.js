@@ -129,13 +129,23 @@ export const deleteAdminCategory = () =>
 // ==========================================
 export const fetchAdminUsers = (params = {}) =>
   get('/api/admin/users', {
-    skip: params.skip ?? 0,
-    limit: Math.min(Number(params.limit ?? 100), 100),
+    skip: Math.max(0, Number(params.skip ?? 0)),
+    limit: Math.min(Math.max(1, Number(params.limit ?? 100)), 100),
   })
 
 export async function fetchAdminUsersManage(params = {}) {
-  const res = await get('/api/admin/users', { skip: 0, limit: 100 })
-  const all = toList(res).map((u) => ({
+  const BATCH = 100
+  const MAX_PAGES = 100 // tối đa 10.000 bản ghi
+  const rawAll = []
+
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const res = await get('/api/admin/users', { skip: i * BATCH, limit: BATCH })
+    const chunk = toList(res)
+    rawAll.push(...chunk)
+    if (chunk.length < BATCH) break
+  }
+
+  const all = rawAll.map((u) => ({
     ...u,
     is_active: u.is_active ?? true,
     is_vip: Boolean(u.is_vip),
@@ -167,8 +177,8 @@ export async function fetchAdminUsersManage(params = {}) {
     filtered = [...filtered].sort((a, b) => b.completed_orders_count - a.completed_orders_count)
   }
 
-  const page = Number(params.page || 1)
-  const limit = Number(params.limit || 20)
+  const page = Math.max(1, Number(params.page || 1))
+  const limit = Math.min(200, Math.max(1, Number(params.limit || 20)))
   const start = (page - 1) * limit
 
   return {
@@ -183,6 +193,8 @@ export async function fetchAdminUsersManage(params = {}) {
     },
   }
 }
+
+
 
 export const updateAdminUserRole = (id, role) =>
   patch(`/api/admin/users/${id}/role`, { role })

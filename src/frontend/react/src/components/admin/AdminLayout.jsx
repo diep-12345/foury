@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 
 const navGroups = [
   {
@@ -32,7 +33,10 @@ export default function AdminLayout({ activePage, onNavigate, pageTitle, onLogou
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const displayName = user?.full_name || 'Quản trị viên'
-  const avatarInitial = (user?.full_name || user?.email || 'A').charAt(0).toUpperCase()
+  const avatarFallback = (user?.full_name || user?.email || 'A').charAt(0).toUpperCase()
+  const adminAvatarSrc = user?.avatar_url
+    ? resolveMediaUrl(user.avatar_url)
+    : '/images/default-admin-avatar.png'
 
   return (
     <div className="solea-admin">
@@ -46,9 +50,9 @@ export default function AdminLayout({ activePage, onNavigate, pageTitle, onLogou
 
       <aside className={`admin-sidebar ${mobileOpen ? 'is-open' : ''}`}>
         <div className="admin-brand">
-          <span className="admin-brand-mark">S</span>
+          <img className="admin-brand-logo" src="/images/logo/logo.png" alt="Foury" />
           <span>
-            <strong>soléa</strong>
+            <strong>Foury</strong>
             <small>ADMINISTRATION</small>
           </span>
         </div>
@@ -89,7 +93,7 @@ export default function AdminLayout({ activePage, onNavigate, pageTitle, onLogou
             <span>✦</span>
             <div>
               <b>Cần hỗ trợ kỹ thuật?</b>
-              <small>Liên hệ đội ngũ phát triển Soléa</small>
+              <small>Liên hệ đội ngũ phát triển Foury</small>
             </div>
           </div>
         </div>
@@ -117,11 +121,14 @@ export default function AdminLayout({ activePage, onNavigate, pageTitle, onLogou
 
             <div className="admin-user">
               <div className="admin-avatar">
-                {user?.avatar_url ? (
-                  <img src={user.avatar_url} alt={displayName} />
-                ) : (
-                  avatarInitial
-                )}
+                <img
+                  src={adminAvatarSrc}
+                  alt={displayName}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                    e.currentTarget.parentElement.textContent = avatarFallback
+                  }}
+                />
               </div>
               <div>
                 <b>{displayName}</b>
@@ -138,7 +145,7 @@ export default function AdminLayout({ activePage, onNavigate, pageTitle, onLogou
         <div className="admin-content">{children}</div>
 
         <footer className="admin-footer">
-          © {new Date().getFullYear()} Soléa · Hệ thống quản trị nội bộ
+          © {new Date().getFullYear()} Foury · Hệ thống quản trị nội bộ
         </footer>
       </main>
     </div>

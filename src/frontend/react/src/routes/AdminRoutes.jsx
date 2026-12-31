@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import AdminLayout from '../components/admin/AdminLayout.jsx'
 import AdminDashboard from '../pages/admin/AdminDashboard.jsx'
@@ -27,6 +27,14 @@ export default function AdminRoutes() {
   const { user, isAdmin, login, logout, loading } = useAuth()
   const [activePage, setActivePage] = useState('dashboard')
   const [pageFilter, setPageFilter] = useState({})
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    const contentEl = document.querySelector('.admin-content')
+    if (contentEl) {
+      contentEl.scrollTop = 0
+    }
+  }, [activePage])
 
   // State cho biểu mẫu đăng nhập riêng tại cổng /admin
   const [email, setEmail] = useState('')
