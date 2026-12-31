@@ -217,7 +217,7 @@ def pick_and_apply_voucher(
     chosen = random.choice(top_pool)
 
     if chosen["discount_type"] == "percent":
-        discount = int(subtotal * chosen["discount_value"] / 100)
+        discount = subtotal * chosen["discount_value"] // 100
         if chosen["max_discount_amount"] is not None:
             discount = min(discount, chosen["max_discount_amount"])
     else:
@@ -589,6 +589,50 @@ def gen_carts_orders(
         RETURNING order_item_id
     """
     inserted_oi_ids = [r[0] for r in batch_insert_returning(cur, sql_insert_oi, oi_rows, batch_size=3000)]
+
+    if inserted_order_ids:
+        cur.execute(
+            """
+            WITH base AS (
+                SELECT
+                    oi.order_item_id,
+                    oi.order_id,
+                    o.discount_amount AS discount,
+                    oi.unit_price * oi.quantity AS line_amount,
+                    SUM(oi.unit_price * oi.quantity)
+                        OVER (PARTITION BY oi.order_id) AS subtotal
+                FROM order_items oi
+                JOIN orders o ON o.order_id = oi.order_id
+                WHERE oi.order_id = ANY(%s)
+            ),
+            shares AS (
+                SELECT
+                    base.*,
+                    div(discount * line_amount, subtotal) AS base_share,
+                    mod(discount * line_amount, subtotal) AS remainder
+                FROM base
+                WHERE subtotal > 0
+            ),
+            ranked AS (
+                SELECT
+                    shares.*,
+                    row_number() OVER (
+                        PARTITION BY order_id
+                        ORDER BY remainder DESC, order_item_id
+                    ) AS remainder_rank,
+                    discount - SUM(base_share) OVER (
+                        PARTITION BY order_id
+                    ) AS remainder_units
+                FROM shares
+            )
+            UPDATE order_items oi
+            SET discount_amount = r.base_share
+                + CASE WHEN r.remainder_rank <= r.remainder_units THEN 1 ELSE 0 END
+            FROM ranked r
+            WHERE r.order_item_id = oi.order_item_id
+            """,
+            (inserted_order_ids,),
+        )
 
     if history_rows:
         batch_insert(

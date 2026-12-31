@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS refunds (
 
 -- 7. Bảng lưu token đặt lại mật khẩu
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
-    id SERIAL PRIMARY KEY,
+    id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id INTEGER NULL
         REFERENCES users(user_id) ON DELETE CASCADE,
     email_hash VARCHAR(64) NOT NULL,
