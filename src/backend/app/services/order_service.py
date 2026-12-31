@@ -1,7 +1,5 @@
-
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 from datetime import datetime, timedelta, timezone
-
 from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -16,6 +14,7 @@ from app.models.order_status_history import OrderStatusHistory
 from app.repositories import order_repository as repo
 from app.services import voucher_service
 from app.services import interaction_service
+from app.utils.money import allocate_discount
 
 VALID_ORDER_STATUSES = {
     "pending",
@@ -168,7 +167,10 @@ def get_checkout_data(
 
         user_voucher = voucher_result["user_voucher"]
         voucher = voucher_result["voucher"]
-        discount_amount = voucher_result["discount_amount"]
+        discount_amount = voucher_result["discount_amount"].quantize(
+            Decimal("1"),
+            rounding=ROUND_DOWN,
+        )
 
     total = subtotal - discount_amount
 
@@ -275,7 +277,12 @@ def create_order(
         db.flush()
 
         # Trừ tồn kho và tạo chi tiết đơn hàng
-        for item in result["items"]:
+        line_discounts = allocate_discount(
+            [int(item["subtotal"]) for item in result["items"]],
+            int(result["discount_amount"]),
+        )
+
+        for item, line_discount in zip(result["items"], line_discounts):
             variant = item["variant"]
 
             stock_after = repo.reserve_variant_stock(
@@ -302,7 +309,8 @@ def create_order(
                 variant_info=item["variant_info"],
                 image_url=item["image_url"],
                 quantity=item["quantity"],
-                unit_price=item["unit_price"]
+                unit_price=item["unit_price"],
+                discount_amount=Decimal(line_discount),
             )
 
             repo.create_order_item(db, order_item)
@@ -520,6 +528,47 @@ def get_order_history(
     return {
         "items": repo.get_order_status_history(db, order_id)
     }
+
+
+def get_admin_orders(
+    db: Session,
+    status: str | None,
+    payment_status: str | None,
+    keyword: str | None,
+    date_from,
+    date_to,
+    page: int,
+    limit: int,
+):
+    orders, total = repo.get_all_orders(
+        db=db,
+        status=status,
+        payment_status=payment_status,
+        keyword=keyword,
+        date_from=date_from,
+        date_to=date_to,
+        page=page,
+        limit=limit,
+    )
+
+    return {
+        "items": orders,
+        "total": total,
+        "page": page,
+        "limit": limit,
+    }
+
+
+def get_admin_order_detail(db: Session, order_id: int):
+    order = repo.get_order_by_id(db, order_id)
+
+    if not order:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy đơn hàng"
+        )
+
+    return order
 
 
 def admin_update_order_status(
