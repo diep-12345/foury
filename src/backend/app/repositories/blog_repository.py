@@ -163,6 +163,13 @@ def get_blog_like(db: Session, blog_id: int, user_id: int):
     )
 
 
+def is_blog_liked(db: Session, blog_id: int, user_id: int | None):
+    if user_id is None:
+        return False
+
+    return get_blog_like(db, blog_id, user_id) is not None
+
+
 def add_blog_like(db: Session, blog_id: int, user_id: int):
     if get_blog_like(db, blog_id, user_id):
         return False

@@ -29,6 +29,7 @@ class BlogResponse(BaseModel):
     content: str
     thumbnail_url: str | None
     status: str | None
+    is_liked: bool = False
     created_at: datetime
     author: BlogAuthorResponse
 
@@ -80,3 +81,4 @@ class BlogStatsResponse(BaseModel):
     blog_id: int
     like_count: int
     comment_count: int
+    is_liked: bool = False

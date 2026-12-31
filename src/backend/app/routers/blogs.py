@@ -67,6 +67,7 @@ def get_blogs(
         page=page,
         limit=limit,
         include_hidden=include_hidden,
+        user_id=current_user.user_id if current_user else None,
     )
 
 
@@ -76,11 +77,13 @@ def get_blogs(
 )
 def get_blog_stats(
     blog_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
     return blog_service.get_blog_stats(
         db=db,
-        blog_id=blog_id
+        blog_id=blog_id,
+        user_id=current_user.user_id if current_user else None,
     )
 
 
@@ -90,11 +93,13 @@ def get_blog_stats(
 )
 def get_blog_detail(
     blog_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
     return blog_service.get_blog_detail(
         db=db,
-        blog_id=blog_id
+        blog_id=blog_id,
+        user_id=current_user.user_id if current_user else None,
     )
 
 
