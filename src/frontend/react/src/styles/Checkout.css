@@ -155,7 +155,7 @@
     color: #82736c;
     font-size: 13px;
     line-height: 1.5;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .checkout-page .checkout-address-check {
@@ -360,7 +360,7 @@
     color: #65534b;
     font-size: 12px;
     line-height: 1.5;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .checkout-page .summary-item > strong {
