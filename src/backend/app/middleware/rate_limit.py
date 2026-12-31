@@ -9,6 +9,8 @@ from starlette.responses import JSONResponse
 
 LOGIN_PATH = "/api/auth/login"
 CHAT_MESSAGE_PATH = re.compile(r"^/chat/sessions/[^/]+/messages$")
+PRODUCT_VIEW_PATH = re.compile(r"^/api/products/[0-9]+/view$")
+PRODUCT_INTENT_PATH = "/api/products/intents"
 
 
 @dataclass
@@ -23,6 +25,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.rules = {
             "login": RateLimitRule(limit=10, window_seconds=60),
             "chat": RateLimitRule(limit=30, window_seconds=60),
+            "product_view": RateLimitRule(limit=30, window_seconds=60),
+            "product_intent": RateLimitRule(limit=20, window_seconds=60),
         }
         self.requests: dict[tuple[str, str], list[float]] = defaultdict(list)
 
@@ -40,6 +44,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             request.url.path
         ):
             return "chat"
+        if request.method == "POST" and PRODUCT_VIEW_PATH.fullmatch(
+            request.url.path
+        ):
+            return "product_view"
+        if request.method == "POST" and request.url.path == PRODUCT_INTENT_PATH:
+            return "product_intent"
         return None
 
     async def dispatch(self, request, call_next):

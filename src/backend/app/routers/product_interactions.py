@@ -37,10 +37,29 @@ def record_interaction_intent(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    existing_ids = {
+        product.product_id
+        for product in db.query(Product)
+        .filter(
+            Product.product_id.in_(data.product_ids),
+            Product.status == "active",
+        )
+        .all()
+    }
+
+    if not existing_ids:
+        return {"recorded": 0}
+
+    valid_ids = [
+        product_id
+        for product_id in data.product_ids
+        if product_id in existing_ids
+    ]
+
     recorded = interaction_service.record_intents(
         db,
         current_user.user_id,
-        data.product_ids,
+        valid_ids,
         data.interaction_type,
     )
 
@@ -136,6 +155,12 @@ def record_product_view(
     product_id: int = Path(ge=1, le=2147483647),
     current_user=Depends(get_optional_user)
 ):
+    if product_id < 1 or product_id > 2147483647:
+        raise HTTPException(
+            status_code=422,
+            detail="ID sản phẩm không hợp lệ",
+        )
+
     product = db.get(Product, product_id)
 
     if product is None or product.status != "active":
