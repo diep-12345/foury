@@ -1,7 +1,9 @@
 
-from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.user import User
+from app.models.membership_tier import MembershipTier
 
 
 def get_user_by_email(db: Session, email: str):
@@ -77,9 +79,31 @@ def get_password_hash_by_user_id(db: Session, user_id: int):
 
     return user.password_hash if user else None
 
-def get_all_users(db: Session, skip: int = 0, limit: int = 20):
-    return (
+def get_all_users(
+    db: Session,
+    skip: int = 0,
+    limit: int = 20,
+    rank: str | None = None,
+):
+    query = (
         db.query(User)
+        .options(joinedload(User.membership_tier))
+    )
+
+    if rank:
+        normalized_rank = rank.strip().lower()
+        query = query.outerjoin(
+            MembershipTier,
+            MembershipTier.tier_id == User.tier_id,
+        ).filter(
+            or_(
+                MembershipTier.code.ilike(normalized_rank),
+                MembershipTier.name.ilike(normalized_rank),
+            )
+        )
+
+    return (
+        query
         .order_by(User.user_id.desc())
         .offset(skip)
         .limit(limit)
@@ -99,6 +123,30 @@ def update_user_role(db: Session, user_id: int, role: str):
     db.refresh(user)
 
     return user
+
+
+def update_user_status(db: Session, user_id: int, is_active: bool):
+    user = get_user_by_id(db, user_id)
+
+    if user is None:
+        return None
+
+    user.is_active = is_active
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def delete_user(db: Session, user_id: int):
+    user = get_user_by_id(db, user_id)
+
+    if user is None:
+        return False
+
+    db.delete(user)
+    db.commit()
+    return True
+
 
 def count_admins(db: Session):
     return db.query(User).filter(User.role == "admin").count()
