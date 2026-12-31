@@ -175,7 +175,7 @@ const emptyAddress = {
     is_default: false,
 }
 
-export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVoucherId }) {
+export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVoucherId: initialSelectedVoucherId }) {
     const { isAuthenticated, user } = useAuth()
     const { items: cartItems, removeItem } = useCart()
 
@@ -225,36 +225,56 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
     const [loadingCheckoutPreview, setLoadingCheckoutPreview] = useState(false)
     const [checkoutPreviewError, setCheckoutPreviewError] = useState('')
     const [selectedVoucherName, setSelectedVoucherName] = useState('')
+    const [voucherOptions, setVoucherOptions] = useState([])
+    const [voucherLoading, setVoucherLoading] = useState(false)
+    const [voucherError, setVoucherError] = useState('')
+    const [activeVoucherId, setActiveVoucherId] = useState(initialSelectedVoucherId || null)
 
     useEffect(() => {
         let active = true
 
-        async function loadSelectedVoucherName() {
-            if (!isAuthenticated || !selectedVoucherId) {
-                setSelectedVoucherName('')
+        async function loadVouchers() {
+            if (!isAuthenticated) {
+                setVoucherOptions([])
+                setActiveVoucherId(null)
                 return
             }
+
+            setVoucherLoading(true)
+            setVoucherError('')
 
             try {
                 const result = await getMyVouchers()
                 const rows = Array.isArray(result)
                     ? result
-                    : result?.items || result?.data || []
-                const selected = rows.find(
-                    item => Number(item.user_voucher_id) === Number(selectedVoucherId)
-                )
-                const voucher = selected?.voucher
-                const name = voucher?.title || voucher?.code || ''
-
-                if (active) setSelectedVoucherName(name)
-            } catch {
-                if (active) setSelectedVoucherName('')
+                    : result?.items || result?.data?.items || result?.data || []
+                if (active) setVoucherOptions(Array.isArray(rows) ? rows : [])
+            } catch (err) {
+                if (active) {
+                    setVoucherOptions([])
+                    setVoucherError(err.message || 'Không thể tải voucher của bạn.')
+                }
+            } finally {
+                if (active) setVoucherLoading(false)
             }
         }
 
-        loadSelectedVoucherName()
+        loadVouchers()
         return () => { active = false }
-    }, [isAuthenticated, selectedVoucherId])
+    }, [isAuthenticated])
+
+    useEffect(() => {
+        setActiveVoucherId(initialSelectedVoucherId || null)
+    }, [initialSelectedVoucherId])
+
+    useEffect(() => {
+        const selected = voucherOptions.find(
+            item => Number(item.user_voucher_id) === Number(activeVoucherId)
+        )
+        setSelectedVoucherName(
+            selected?.voucher?.title || selected?.voucher?.code || ''
+        )
+    }, [voucherOptions, activeVoucherId])
 
     async function loadAddresses() {
         if (!isAuthenticated) {
@@ -322,7 +342,7 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
                     address_id: Number(selectedAddressId),
                     delivery_phone: phone,
                     items: orderItems,
-                    user_voucher_id: selectedVoucherId || null,
+                    user_voucher_id: activeVoucherId || null,
                 })
 
                 if (active) {
@@ -350,7 +370,7 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
         form.shipping_phone,
         orderItems,
         items.length,
-        selectedVoucherId,
+        activeVoucherId,
     ])
 
     useEffect(() => {
@@ -602,13 +622,13 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
                 items: orderItems,
                 payment_method: 'COD',
                 note: form.note.trim() || null,
-                user_voucher_id: selectedVoucherId || null,
+                user_voucher_id: activeVoucherId || null,
             })
 
             setOrder(result?.order || result)
 
             await Promise.allSettled(
-                items.map(item => removeItem(item.id))
+                items.filter(item => item.id != null).map(item => removeItem(item.id))
             )
         } catch (err) {
             if (err.status === 404) {
@@ -937,6 +957,76 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
                         )}
                     </section>
 
+                    <section className="checkout-section checkout-voucher-section">
+                        <div className="checkout-section-heading">
+                            <h2><i className="fa-solid fa-ticket" /> Voucher của bạn</h2>
+                            {activeVoucherId && (
+                                <button
+                                    type="button"
+                                    className="text-link"
+                                    onClick={() => setActiveVoucherId(null)}
+                                >
+                                    Bỏ chọn
+                                </button>
+                            )}
+                        </div>
+
+                        {!isAuthenticated ? (
+                            <p className="empty-inline">Đăng nhập để sử dụng voucher.</p>
+                        ) : voucherLoading ? (
+                            <p className="empty-inline">Đang tải voucher khả dụng...</p>
+                        ) : voucherError ? (
+                            <p className="form-error">{voucherError}</p>
+                        ) : voucherOptions.filter(item => item.status === 'available' && item.voucher).length === 0 ? (
+                            <p className="empty-inline">Bạn chưa có voucher khả dụng.</p>
+                        ) : (
+                            <div className="checkout-voucher-list">
+                                {voucherOptions
+                                    .filter(item => item.status === 'available' && item.voucher)
+                                    .map(item => {
+                                        const voucher = item.voucher
+                                        const selected = Number(activeVoucherId) === Number(item.user_voucher_id)
+                                        const minAmount = Number(voucher.min_order_amount || 0)
+                                        const subtotal = Number(checkoutPreview?.subtotal || items.reduce((sum, product) => sum + Number(product.price || 0) * Number(product.quantity || 0), 0))
+                                        const eligible = subtotal >= minAmount
+                                        const discountLabel = voucher.discount_type === 'percent'
+                                            ? `Giảm ${Number(voucher.discount_value || 0)}%${voucher.max_discount_amount ? `, tối đa ${formatPrice(voucher.max_discount_amount)}` : ''}`
+                                            : `Giảm ${formatPrice(voucher.discount_value || 0)}`
+
+                                        return (
+                                            <label
+                                                key={item.user_voucher_id}
+                                                className={`checkout-voucher-option${selected ? ' selected' : ''}${!eligible ? ' disabled' : ''}`}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="checkout-voucher"
+                                                    checked={selected}
+                                                    disabled={!eligible}
+                                                    onChange={() => setActiveVoucherId(item.user_voucher_id)}
+                                                />
+                                                <span className="checkout-voucher-option-icon">
+                                                    <i className="fa-solid fa-ticket" />
+                                                </span>
+                                                <span className="checkout-voucher-option-info">
+                                                    <strong>{voucher.title || voucher.code || 'Voucher Foury'}</strong>
+                                                    <small>{discountLabel}</small>
+                                                    <small>Đơn tối thiểu {formatPrice(minAmount)}</small>
+                                                    {!eligible && <small className="checkout-voucher-ineligible">Chưa đủ giá trị đơn hàng</small>}
+                                                </span>
+                                                <span className="checkout-voucher-option-status">
+                                                    {selected ? 'Đã chọn' : eligible ? 'Chọn' : 'Chưa đủ điều kiện'}
+                                                </span>
+                                            </label>
+                                        )
+                                    })}
+                            </div>
+                        )}
+                        {activeVoucherId && checkoutPreview && Number(checkoutPreview.discount_amount || 0) === 0 && !loadingCheckoutPreview && (
+                            <p className="checkout-voucher-hint">Voucher chưa được áp dụng. Kiểm tra điều kiện đơn hàng hoặc trạng thái voucher.</p>
+                        )}
+                    </section>
+
                     <section className="checkout-section">
                         <h3>Ghi chú</h3>
 
@@ -1046,7 +1136,7 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
                         </p>
                     )}
 
-                    {selectedVoucherId && (
+                    {activeVoucherId && (
                         <p
                             className="checkout-voucher-note"
                             title={selectedVoucherName || 'Voucher đã áp dụng'}

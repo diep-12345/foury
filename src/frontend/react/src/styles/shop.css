@@ -1221,3 +1221,30 @@ td select { padding: 7px; border: 1px solid var(--foury-200); border-radius: 7px
 .detail-thumbnails button.selected {
     border: 2px solid #b77f8c;
 }
+
+
+.detail-buy-row .buy-now-button {
+    min-height: 46px;
+    padding: 0 20px;
+    border: 1px solid #b87580;
+    background: #b87580;
+    color: #fff;
+    min-width: 125px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.detail-buy-row .buy-now-button:hover:not(:disabled) {
+    border-color: #a45e6b;
+    background: #a45e6b;
+}
+
+.detail-buy-row .buy-now-button i {
+    margin-left: 8px;
+}
+
+@media (max-width: 640px) {
+    .detail-buy-row .buy-now-button {
+        flex: 1 1 100%;
+    }
+}

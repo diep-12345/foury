@@ -18,7 +18,7 @@ function extractProduct(response) {
     )
 }
 
-export default function ProductDetail({ productId, onBack, onOpenCart }) {
+export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow }) {
     const [product, setProduct] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -182,6 +182,38 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
         } catch (err) {
             setNotice(err.message || 'Không thể thêm sản phẩm vào giỏ hàng.')
         }
+    }
+
+    function buyNow() {
+        if (!variant) {
+            setNotice('Vui lòng chọn phân loại sản phẩm.')
+            return
+        }
+
+        const amount = Number(quantity)
+        if (!Number.isInteger(amount) || amount < 1) {
+            setQuantity(1)
+            setNotice('Số lượng phải là số nguyên lớn hơn 0.')
+            return
+        }
+
+        if (Number(variant.stock_quantity || 0) < amount) {
+            setQuantity(Number(variant.stock_quantity || 0))
+            setNotice(`Số lượng vượt quá tồn kho. Chỉ còn ${variant.stock_quantity} sản phẩm.`)
+            return
+        }
+
+        onBuyNow?.([{
+            id: null,
+            variant_id: Number(variant.variant_id),
+            product_id: Number(product.product_id),
+            name: product.name,
+            color: variant.color,
+            size: variant.size,
+            quantity: amount,
+            price: Number(displayPrice || basePrice || 0),
+            image: primaryImage || '',
+        }])
     }
 
     if (loading) {
@@ -499,6 +531,19 @@ export default function ProductDetail({ productId, onBack, onOpenCart }) {
                         >
                             Thêm vào giỏ hàng
                             <i className="fa-solid fa-bag-shopping" />
+                        </button>
+
+                        <button
+                            type="button"
+                            className="primary-button buy-now-button"
+                            disabled={
+                                variants.length > 0 &&
+                                (!variant || Number(variant.stock_quantity) <= 0)
+                            }
+                            onClick={buyNow}
+                        >
+                            Mua ngay
+                            <i className="fa-solid fa-bolt" />
                         </button>
 
                         <button

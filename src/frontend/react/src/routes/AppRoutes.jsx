@@ -40,15 +40,18 @@ export default function AppRoutes({
     const { user, isAdmin } = useAuth()
     const [checkoutItems, setCheckoutItems] = useState(null)
     const [checkoutVoucherId, setCheckoutVoucherId] = useState(null)
+    const [checkoutSource, setCheckoutSource] = useState('cart')
 
-    function handleOpenCheckout(selectedItems = null, voucherId = null) {
+    function handleOpenCheckout(selectedItems = null, voucherId = null, source = 'cart') {
         if (Array.isArray(selectedItems)) {
             if (selectedItems.length === 0) return
             setCheckoutItems(selectedItems)
             setCheckoutVoucherId(voucherId || null)
+            setCheckoutSource(source)
         } else {
             setCheckoutItems(null)
             setCheckoutVoucherId(null)
+            setCheckoutSource('cart')
         }
 
         onOpenCheckout?.(selectedItems)
@@ -102,6 +105,7 @@ export default function AppRoutes({
                 productId={productId}
                 onBack={() => navigate('store')}
                 onOpenCart={onOpenCart}
+                onBuyNow={items => handleOpenCheckout(items, null, 'direct')}
             />
         )
     }
@@ -254,7 +258,7 @@ export default function AppRoutes({
             <Checkout
                 selectedItems={checkoutItems}
                 selectedVoucherId={checkoutVoucherId}
-                onBack={onBackToCart}
+                onBack={() => checkoutSource === 'direct' ? navigate('detail') : onBackToCart()}
                 onOpenAuth={onOpenAuth}
                 onOpenAddresses={() => navigate('addresses')}
             />
