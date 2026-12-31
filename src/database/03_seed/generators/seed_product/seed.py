@@ -101,7 +101,6 @@ def size_sort_key(size: str) -> tuple:
 
 # Đổi size thành 'FREE' cho màu chỉ có 1 size và 1 màu, sắp xếp size từ bé đến lớn trong mỗi màu.
 def normalize_and_sort_variants(variants: list[tuple]) -> list[tuple]:
-    """Đổi size thành 'FREE' nếu chỉ có 1 màu và màu đó chỉ có 1 size; sắp xếp size từ bé đến lớn trong mỗi màu."""
     if not variants:
         return []
 
@@ -356,22 +355,15 @@ async def crawl_tiki_products(max_crawl_products: int, max_pages: int) -> list[d
     finally:
         await client.close()
 
-# Mở rộng danh sách sản phẩm nếu không đủ sản phầm
-def expand_products_if_needed(crawled: list[dict], target_total: int) -> list[dict]:
-    if not crawled or len(crawled) >= target_total:
-        return crawled[:target_total]
-
-    result = list(crawled)
-    batch_num = 2
-    while len(result) < target_total:
-        for item in crawled:
-            if len(result) >= target_total:
-                break
-            cloned = dict(item)
-            cloned["name"] = f"{item['name']} (Mẫu {batch_num})"
-            result.append(cloned)
-        batch_num += 1
-    return result
+# Bỏ sản phẩm trùng tên, lấy tối đa max_total
+def dedupe_products(crawled: list[dict], max_total: int) -> list[dict]:
+    seen, result = set(), []
+    for item in crawled:
+        key = " ".join(item["name"].lower().split())[:255]
+        if key not in seen:
+            seen.add(key)
+            result.append(item)
+    return result[:max_total]
 
 # Chèn danh mục, sản phẩm, biến thể và hình ảnh vào cơ sở dữ liệu
 def insert_catalog(
@@ -523,6 +515,6 @@ def gen_products(
         use_cache=use_cache,
         refresh=refresh,
     )
-    final_products = expand_products_if_needed(crawled, target_products)
+    final_products = dedupe_products(crawled, target_products)
     random.seed(seed)
     return insert_catalog(cur, final_products, days_back=days_back, ref_time=ref_time)

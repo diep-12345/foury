@@ -46,7 +46,7 @@ def run_large_seed():
 
             variants = gen_products(
                 cur,
-                target_products=1461,
+                target_products=1500,
                 max_crawl_products=15000,
                 max_pages=8,
                 days_back=730,
