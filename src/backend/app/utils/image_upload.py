@@ -16,6 +16,11 @@ ALLOWED_FORMATS = {
     "PNG": ".png",
 }
 
+ALLOWED_MIME_TYPES = {
+    "image/jpeg",
+    "image/png",
+}
+
 ALLOWED_FOLDERS = {
     "avatars",
     "products",
@@ -61,6 +66,12 @@ def save_image(file: UploadFile, folder: str) -> str:
         file.file.seek(0)
         content = file.file.read(MAX_FILE_SIZE + 1)
 
+        if file.content_type not in ALLOWED_MIME_TYPES:
+            raise HTTPException(
+                status_code=415,
+                detail="Unsupported media type",
+            )
+
         if not content:
             raise HTTPException(
                 status_code=422,
@@ -89,6 +100,17 @@ def save_image(file: UploadFile, folder: str) -> str:
                     detail="Only JPEG and PNG images are allowed"
                 )
 
+            expected_mime = (
+                "image/jpeg"
+                if image_format == "JPEG"
+                else "image/png"
+            )
+            if file.content_type != expected_mime:
+                raise HTTPException(
+                    status_code=415,
+                    detail="File MIME type does not match file content",
+                )
+
             image.verify()
 
             image = Image.open(BytesIO(content))
@@ -114,11 +136,18 @@ def save_image(file: UploadFile, folder: str) -> str:
 
         save_path = save_dir / filename
 
-        image.save(
-            save_path,
-            format=image_format,
-            optimize=True
-        )
+        temporary_path = save_path.with_suffix(".tmp")
+
+        try:
+            image.save(
+                temporary_path,
+                format=image_format,
+                optimize=True,
+            )
+            temporary_path.replace(save_path)
+        finally:
+            if temporary_path.exists():
+                temporary_path.unlink(missing_ok=True)
 
         return f"/uploads/{folder}/{filename}"
 
