@@ -129,14 +129,13 @@ export default function Profile({ onNavigate, initialTab = 'profile' }) {
         if (!file) return
 
         const allowedTypes = [
+            'image/jpg',
             'image/jpeg',
             'image/png',
-            'image/webp',
-            'image/gif',
         ]
 
         if (!allowedTypes.includes(file.type)) {
-            setError('Ảnh phải có định dạng JPG, PNG, WEBP hoặc GIF.')
+            setError('Ảnh phải có định dạng JPG, JPEG hoặc PNG.')
             event.target.value = ''
             return
         }
@@ -590,7 +589,7 @@ export default function Profile({ onNavigate, initialTab = 'profile' }) {
 
                                             <input
                                                 type="file"
-                                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                                accept="image/jpg,image/jpep,image/png"
                                                 onChange={handleAvatarChange}
                                                 disabled={busy}
                                                 hidden

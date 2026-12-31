@@ -398,15 +398,21 @@ export default function ReviewList({ productId }) {
                                 Ảnh (tối đa 5)
                                 <input
                                     type="file"
-                                    accept="image/jpeg,image/png,image/webp"
+                                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                                     multiple
-                                    onChange={event =>
-                                        setFiles(
-                                            Array.from(
-                                                event.target.files || []
-                                            ).slice(0, 5)
-                                        )
-                                    }
+                                    onChange={event => {
+                                        const selectedFiles = Array.from(event.target.files || [])
+
+                                        if (selectedFiles.some(file => !['image/jpeg', 'image/png'].includes(file.type))) {
+                                            setError('Chỉ chấp nhận ảnh JPG, JPEG hoặc PNG.')
+                                            event.target.value = ''
+                                            setFiles([])
+                                            return
+                                        }
+
+                                        setError('')
+                                         setFiles(selectedFiles.slice(0, 5))
+                                    }}
                                 />
                             </label>
 
