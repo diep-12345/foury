@@ -11,6 +11,9 @@ class AdminLogItemResponse(BaseModel):
     action: str
     target_table: str | None
     target_id: int | None
+    actor_name: str | None = None
+    old_data: dict | None = None
+    new_data: dict | None = None
     created_at: datetime
 
 

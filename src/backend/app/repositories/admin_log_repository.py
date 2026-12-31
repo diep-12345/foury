@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import select, func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.admin_log import AdminLog
 from app.utils.search import (
@@ -19,7 +19,7 @@ def get_admin_logs(
     date_from: datetime | None = None,
     date_to: datetime | None = None
 ):
-    statement = select(AdminLog)
+    statement = select(AdminLog).options(joinedload(AdminLog.admin))
     count_statement = select(func.count(AdminLog.log_id))
 
     if actor_id is not None:
