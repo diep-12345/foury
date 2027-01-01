@@ -1,4 +1,3 @@
--- Chạy chỉ trên database test/dev.
 -- Tạm bỏ các index chính của hai report hiện dùng để đo baseline; ROLLBACK
 -- khôi phục chúng sau khi EXPLAIN hoàn tất.
 BEGIN;
