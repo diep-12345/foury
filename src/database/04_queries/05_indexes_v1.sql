@@ -13,6 +13,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_product_primary_image
 CREATE INDEX IF NOT EXISTS idx_products_category_status_created
     ON products(category_id, status, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_products_status_created
+    ON products(status, created_at DESC, product_id DESC)
+    WHERE status = 'active';
+
 CREATE INDEX IF NOT EXISTS idx_products_status_effective_price
     ON products(status, (COALESCE(sale_price, base_price)));
 
@@ -70,5 +74,5 @@ CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_started
     ON chat_sessions(user_id, started_at DESC)
     WHERE user_id IS NOT NULL;
 
-CREATE INDEX IF NOT EXISTS idx_chat_messages_session_created
-    ON chat_messages(session_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_session_msg
+    ON chat_messages(session_id, message_id DESC);
