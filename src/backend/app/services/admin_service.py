@@ -253,20 +253,5 @@ def get_admin_logs(
 
 def get_admin_dashboard(
     db: Session,
-    date_from: date | None = None,
-    date_to: date | None = None,
-    group_by: str = "month",
 ):
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(
-            status_code=422,
-            detail="Ngày bắt đầu không được lớn hơn ngày kết thúc"
-        )
-
-    valid_group_by = group_by if group_by in ("day", "month", "year") else "month"
-    return admin_dashboard_repository.get_admin_dashboard(
-        db=db,
-        date_from=date_from,
-        date_to=date_to,
-        group_by=valid_group_by,
-    )
+    return admin_dashboard_repository.get_admin_dashboard(db=db)
