@@ -29,7 +29,30 @@ const NEXT_PROCESSING_STEP = {
 export default function AdminReturns({ initialFilter = {} }) {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
-  const [statusCounts, setStatusCounts] = useState({})
+  const [statusCounts, setStatusCounts] = useState({
+    all: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+  })
+  const loadStatusCounts = useCallback(async () => {
+    try {
+      const [allRes, pendingRes, approvedRes, rejectedRes] = await Promise.all([
+        fetchAdminReturns({ page: 1, limit: 1 }),
+        fetchAdminReturns({ page: 1, limit: 1, status: 'pending' }),
+        fetchAdminReturns({ page: 1, limit: 1, status: 'approved' }),
+        fetchAdminReturns({ page: 1, limit: 1, status: 'rejected' }),
+      ])
+      setStatusCounts({
+        all: Number(allRes?.total ?? 0),
+        pending: Number(pendingRes?.total ?? 0),
+        approved: Number(approvedRes?.total ?? 0),
+        rejected: Number(rejectedRes?.total ?? 0),
+      })
+    } catch {
+      // Giữ nguyên số cũ nếu lỗi mạng
+    }
+  }, [])
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
 
@@ -77,7 +100,6 @@ export default function AdminReturns({ initialFilter = {} }) {
       })
       setRows(res?.items || [])
       setTotal(res?.total ?? 0)
-      setStatusCounts(res?.status_counts || {})
       setLastUpdated(formatTimeStamp())
     } catch (err) {
       setError(err.message)
@@ -88,7 +110,8 @@ export default function AdminReturns({ initialFilter = {} }) {
 
   useEffect(() => {
     loadReturns()
-  }, [loadReturns])
+    loadStatusCounts()
+  }, [loadReturns, loadStatusCounts])
 
   function handleSearch(e) {
     e.preventDefault()
@@ -126,7 +149,7 @@ export default function AdminReturns({ initialFilter = {} }) {
     try {
       await decideAdminReturn(row.return_id, { decision: 'approved', reason: 'Đã duyệt yêu cầu hoàn trả' })
       setNotice(`Đã chấp nhận yêu cầu hoàn trả #${row.return_id}.`)
-      await loadReturns()
+      await Promise.all([loadReturns(), loadStatusCounts()])
       if (detail?.return_request?.return_id === row.return_id) await openDetail(row.return_id)
     } catch (err) {
       setError(err.message)
@@ -153,7 +176,7 @@ export default function AdminReturns({ initialFilter = {} }) {
       setNotice(`Đã từ chối yêu cầu hoàn trả #${rejectTarget.return_id}.`)
       setRejectTarget(null)
       setRejectReason('')
-      await loadReturns()
+      await Promise.all([loadReturns(), loadStatusCounts()])
       if (detail?.return_request?.return_id === rejectTarget.return_id) {
         await openDetail(rejectTarget.return_id)
       }
@@ -180,7 +203,7 @@ export default function AdminReturns({ initialFilter = {} }) {
         reason: decisionReason.trim() || (decision === 'approved' ? 'Đã duyệt yêu cầu hoàn trả' : null),
       })
       setNotice(`Đã ${decision === 'approved' ? 'duyệt' : 'từ chối'} yêu cầu hoàn trả #${id}.`)
-      await loadReturns()
+      await loadReturns([loadReturns(), loadStatusCounts()])
       await openDetail(id)
     } catch (err) {
       setError(err.message)
@@ -199,7 +222,7 @@ export default function AdminReturns({ initialFilter = {} }) {
       await updateAdminReturnStatus(id, { status: nextVal, note: procNote.trim() || null })
       const meta = RETURN_PROCESSING_META[nextVal]
       setNotice(`Đã cập nhật tiến độ hoàn trả #${id} sang "${meta?.label || nextVal}".`)
-      await loadReturns()
+      await loadReturns([loadReturns(), loadStatusCounts()])
       await openDetail(id)
     } catch (err) {
       setError(err.message)
@@ -223,7 +246,7 @@ export default function AdminReturns({ initialFilter = {} }) {
         note: refundNote.trim() || null,
       })
       setNotice(`Đã ghi nhận hoàn tiền ${formatCurrency(refundAmount)} cho yêu cầu #${id}.`)
-      await loadReturns()
+      await loadReturns([loadReturns(), loadStatusCounts()])
       await openDetail(id)
     } catch (err) {
       setError(err.message)
@@ -247,7 +270,15 @@ export default function AdminReturns({ initialFilter = {} }) {
         </div>
         <div className="admin-heading-actions">
           {lastUpdated && <span className="admin-updated-at">Cập nhật lúc {lastUpdated}</span>}
-          <button type="button" className="admin-outline-button" onClick={loadReturns} disabled={loading}>
+          <button
+            type="button"
+            className="admin-outline-button"
+            onClick={() => {
+              loadReturns()
+              loadStatusCounts()
+            }}
+            disabled={loading}
+          >
             <RefreshCw size={14} className={loading ? 'admin-spin' : ''} /> Làm mới
           </button>
         </div>

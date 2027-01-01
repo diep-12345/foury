@@ -12,7 +12,9 @@ import {
 } from 'lucide-react'
 import {
   deleteAdminUser,
+  fetchAdminDashboard,
   fetchAdminUsersManage,
+  invalidateAdminUsersCache,
   updateAdminUserRole,
   updateAdminUserStatus,
 } from '../../services/admin/adminService.js'
@@ -23,6 +25,7 @@ import {
   formatDateOnly,
   formatNumber,
   formatTimeStamp,
+  getRankMeta,
 } from '../../utils/adminLogMapper.js'
 import AdminPagination from '../../components/admin/AdminPagination.jsx'
 
@@ -40,28 +43,26 @@ function UserAvatar({ user, size = '' }) {
 }
 
 export default function AdminUsers() {
-  const { user: currentAdmin, refreshProfile } = useAuth()
+  const { user: currentAdmin } = useAuth()
 
-  // Khối 1: Quản trị viên (Admin)
   const [admins, setAdmins] = useState([])
   const [loadingAdmins, setLoadingAdmins] = useState(true)
 
-  // Khối 2: Khách hàng (Người dùng)
   const [customers, setCustomers] = useState([])
   const [totalCustomers, setTotalCustomers] = useState(0)
   const [summary, setSummary] = useState({
     total_users: 0,
     customer_count: 0,
     admin_count: 0,
-    vip_count: 0,
     blocked_count: 0,
   })
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
   const [searchInput, setSearchInput] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [vipFilter, setVipFilter] = useState('all') // all | vip | regular
-  const [statusFilter, setStatusFilter] = useState('all') // all | active | blocked
+  const [rankFilter, setRankFilter] = useState('all')
+
+  const [statusFilter, setStatusFilter] = useState('all')
   const [sort, setSort] = useState('newest')
   const [loadingCustomers, setLoadingCustomers] = useState(true)
 
@@ -70,11 +71,10 @@ export default function AdminUsers() {
   const [notice, setNotice] = useState('')
   const [lastUpdated, setLastUpdated] = useState('')
 
-
   const loadAdmins = useCallback(async () => {
     setLoadingAdmins(true)
     try {
-      const res = await fetchAdminUsersManage({ role: 'admin', page: 1, limit: 200, sort: 'name_asc' })
+      const res = await fetchAdminUsersManage({ role: 'admin', page: 1, limit: 100, sort: 'name_asc' })
       setAdmins(res?.items || [])
       if (res?.summary) setSummary(res.summary)
     } catch (err) {
@@ -88,25 +88,47 @@ export default function AdminUsers() {
     setLoadingCustomers(true)
     setError('')
     try {
-      const res = await fetchAdminUsersManage({
-        role: 'user',
-        page,
-        limit,
-        vip: vipFilter,
-        status: statusFilter,
-        sort,
-        keyword: keyword || undefined,
-      })
-      setCustomers(res?.items || [])
-      setTotalCustomers(res?.total ?? 0)
-      if (res?.summary) setSummary(res.summary)
+      const [res, dash] = await Promise.all([
+        fetchAdminUsersManage({
+          role: 'user',
+          page,
+          limit,
+          rank: rankFilter !== 'all' ? rankFilter : undefined,
+          status: statusFilter,
+          sort,
+          keyword: keyword || undefined,
+        }),
+        fetchAdminDashboard().catch(() => null),
+      ])
+
+      const items = res?.items || []
+      setCustomers(items)
+      setTotalCustomers(res?.total ?? items.length)
+
+      const dashUsers = dash?.users ?? dash?.summary ?? dash
+      setSummary((prev) => ({
+        ...prev,
+        ...(res?.summary || {}),
+        total_users: Number(
+          dashUsers?.total_users ?? res?.summary?.total_users ?? prev.total_users
+        ),
+        customer_count: Number(
+          dashUsers?.customer_count ?? res?.summary?.customer_count ?? prev.customer_count
+        ),
+        admin_count: Number(
+          dashUsers?.admin_count ?? res?.summary?.admin_count ?? prev.admin_count
+        ),
+      }))
+
       setLastUpdated(formatTimeStamp())
     } catch (err) {
       setError(err.message)
     } finally {
       setLoadingCustomers(false)
     }
-  }, [page, limit, vipFilter, statusFilter, sort, keyword])
+  }, [page, limit, rankFilter, statusFilter, sort, keyword])
+
+
 
   useEffect(() => {
     loadAdmins()
@@ -117,6 +139,7 @@ export default function AdminUsers() {
   }, [loadCustomers])
 
   function handleRefresh() {
+    invalidateAdminUsersCache()
     loadAdmins()
     loadCustomers()
   }
@@ -192,8 +215,6 @@ export default function AdminUsers() {
     }
   }
 
- 
-
   return (
     <div className="admin-page">
       <div className="admin-page-heading">
@@ -230,7 +251,6 @@ export default function AdminUsers() {
         </div>
       )}
 
-      {/* THỐNG KÊ NHANH */}
       <div className="admin-stat-grid">
         <article className="admin-stat-card">
           <div className="stat-card-top">
@@ -250,14 +270,6 @@ export default function AdminUsers() {
         </article>
         <article className="admin-stat-card">
           <div className="stat-card-top">
-            <span>Khách hàng VIP</span>
-            <i className="stat-icon gold"><Crown size={17} /></i>
-          </div>
-          <strong>{formatNumber(summary.vip_count)}</strong>
-          <small>≥ 3 đơn đã giao &amp; chi tiêu ≥ 2.000.000₫</small>
-        </article>
-        <article className="admin-stat-card">
-          <div className="stat-card-top">
             <span>Đang bị khóa (Block)</span>
             <i className="stat-icon danger"><Ban size={17} /></i>
           </div>
@@ -266,12 +278,11 @@ export default function AdminUsers() {
         </article>
       </div>
 
-      {/* KHỐI 1: QUẢN TRỊ VIÊN (ADMIN) */}
       <section className="admin-panel">
         <div className="admin-panel-heading">
           <div>
             <h2><ShieldCheck size={17} style={{ verticalAlign: 'text-bottom', marginRight: 6, color: '#a85668' }} />Đội ngũ Quản trị viên ({admins.length})</h2>
-            <p>Các tài khoản có quyền truy cập và quản lý hệ thống nội bộ Soléa</p>
+            <p>Các tài khoản có quyền truy cập và quản lý hệ thống nội bộ Foury</p>
           </div>
         </div>
         <div className="admin-table-wrap">
@@ -293,6 +304,7 @@ export default function AdminUsers() {
                 <tr><td colSpan="6" className="table-message">Chưa có quản trị viên.</td></tr>
               ) : (
                 admins.map((admin) => {
+                  const isSelf = Number(admin.user_id) === Number(currentAdmin?.user_id)
                   const active = admin.is_active !== false
                   return (
                     <tr key={admin.user_id}>
@@ -346,7 +358,6 @@ export default function AdminUsers() {
         </div>
       </section>
 
-      {/* KHỐI 2: KHÁCH HÀNG (NGƯỜI DÙNG) */}
       <section className="admin-panel">
         <div className="admin-panel-heading">
           <div>
@@ -355,27 +366,7 @@ export default function AdminUsers() {
           </div>
         </div>
 
-        <div className="admin-filter-pills">
-          {[
-            { id: 'all', label: 'Tất cả khách hàng', count: summary.customer_count },
-            { id: 'vip', label: 'Khách VIP', count: summary.vip_count },
-            { id: 'regular', label: 'Khách thường', count: Math.max(0, summary.customer_count - summary.vip_count) },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={`admin-pill ${vipFilter === tab.id ? 'active' : ''}`}
-              onClick={() => {
-                setVipFilter(tab.id)
-                setPage(1)
-              }}
-            >
-              {tab.id === 'vip' && <Crown size={12} />}
-              {tab.label}
-              <span className="admin-pill-count">{formatNumber(tab.count)}</span>
-            </button>
-          ))}
-        </div>
+
 
         <form className="admin-toolbar" onSubmit={handleSearchSubmit}>
           <label className="admin-search">
@@ -399,6 +390,21 @@ export default function AdminUsers() {
               </button>
             )}
           </label>
+
+          <select
+            value={rankFilter}
+            onChange={(e) => {
+              setRankFilter(e.target.value)
+              setPage(1)
+            }}
+            aria-label="Lọc hạng khách hàng"
+          >
+            <option value="all">Mọi hạng khách hàng</option>
+            <option value="diamond">Hạng Kim cương</option>
+            <option value="gold">Hạng Vàng</option>
+            <option value="silver">Hạng Bạc</option>
+            <option value="bronze">Hạng Đồng</option>
+          </select>
 
           <select
             value={statusFilter}
@@ -434,6 +440,7 @@ export default function AdminUsers() {
           <table className="admin-table">
             <thead>
               <tr>
+                <th>ID</th>
                 <th>KHÁCH HÀNG</th>
                 <th>SỐ ĐIỆN THOẠI</th>
                 <th>PHÂN HẠNG</th>
@@ -444,24 +451,24 @@ export default function AdminUsers() {
             </thead>
             <tbody>
               {loadingCustomers ? (
-                <tr><td colSpan="6" className="table-message">Đang tải danh sách khách hàng...</td></tr>
+                <tr><td colSpan="7" className="table-message">Đang tải danh sách khách hàng...</td></tr>
               ) : customers.length === 0 ? (
-                <tr><td colSpan="6" className="table-message">Không tìm thấy khách hàng phù hợp.</td></tr>
+                <tr><td colSpan="7" className="table-message">Không tìm thấy khách hàng phù hợp.</td></tr>
               ) : (
                 customers.map((user) => {
+                  const active = user.is_active !== false
+                  const rankMeta = getRankMeta(user)
+                  const RankIcon = rankMeta.Icon
                   return (
                     <tr key={user.user_id}>
+                      <td><b>#{user.user_id}</b></td>
                       <td>
                         <div className="user-cell">
                           <UserAvatar user={user} />
                           <div>
                             <b>
                               {user.full_name}{' '}
-                              {user.is_vip && (
-                                <span className="admin-badge vip" title="Khách VIP: ≥ 3 đơn đã giao & ≥ 2.000.000₫">
-                                  <Crown size={11} /> VIP
-                                </span>
-                              )}
+              
                             </b>
                             <small>{user.email} · ND-{String(user.user_id).padStart(4, '0')}</small>
                           </div>
@@ -469,8 +476,8 @@ export default function AdminUsers() {
                       </td>
                       <td>{user.phone || '—'}</td>
                       <td>
-                        <span className={`admin-badge ${user.is_vip ? 'vip' : 'muted'}`}>
-                          {user.tier_name || 'Đồng'}
+                        <span className={`admin-badge rank-${rankMeta.key}`}>
+                          <RankIcon size={12} /> {rankMeta.label}
                         </span>
                       </td>
                       <td>
@@ -539,7 +546,7 @@ export default function AdminUsers() {
           }}
         />
       </section>
-
     </div>
   )
 }
+

@@ -14,6 +14,7 @@ const navGroups = [
       { id: 'users', label: 'Người dùng', icon: '♙' },
       { id: 'orders', label: 'Đơn hàng', icon: '▣' },
       { id: 'returns', label: 'Hoàn trả', icon: '↺' },
+      { id: 'vouchers', label: 'Mã giảm giá', icon: '◈' },
     ],
   },
   {
@@ -25,7 +26,10 @@ const navGroups = [
   },
   {
     label: 'HỆ THỐNG',
-    items: [{ id: 'logs', label: 'Nhật ký hoạt động', icon: '≡' }],
+    items: [
+      { id: 'logs', label: 'Nhật ký hoạt động', icon: '≡' },
+      { id: 'settings', label: 'Cài đặt', icon: '⚙' },
+    ],
   },
 ]
 
@@ -122,6 +126,7 @@ export default function AdminLayout({ activePage, onNavigate, pageTitle, onLogou
             <div className="admin-user">
               <div className="admin-avatar">
                 <img
+                  key={adminAvatarSrc}
                   src={adminAvatarSrc}
                   alt={displayName}
                   onError={(e) => {
