@@ -16,6 +16,12 @@ services:
       - ../database/02_migrations/V4_alter_schema.sql:/docker-entrypoint-initdb.d/04-V4.sql:ro
       - ../database/02_migrations/V5_alter_schema.sql:/docker-entrypoint-initdb.d/05-V5.sql:ro
       - ../database/02_migrations/V6_alter_schema.sql:/docker-entrypoint-initdb.d/06-V6.sql:ro
+      - ../database/04_queries/05_indexes_v1.sql:/docker-entrypoint-initdb.d/07-idx1.sql:ro
+      - ../database/04_queries/05_indexes_v2.sql:/docker-entrypoint-initdb.d/08-idx2.sql:ro
+      - ../database/04_queries/05_indexes_v3.sql:/docker-entrypoint-initdb.d/09-idx3.sql:ro
+      - ../database/04_queries/05_indexes_v4.sql:/docker-entrypoint-initdb.d/10-idx4.sql:ro
+      - ../database/04_queries/05_indexes_v6.sql:/docker-entrypoint-initdb.d/11-idx6.sql:ro
+      - ../database/04_queries/01_views.sql:/docker-entrypoint-initdb.d/12-views.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-solea}"]
       interval: 5s
