@@ -1,55 +1,66 @@
--- Các truy vấn dùng cho Chatbot tích hợp
+-- Ánh xạ các query chatbot đang được chạy trong backend
+-- Nguồn: routers/chatbot.py -> services/chatbot_service.py
+--        -> repositories/chatbot_repository.py
 
--- Tra cứu sản phẩm còn hàng theo từ khóa, size, màu sắc và mức giá tối đa
--- Đầu vào mẫu: keyword = 'Áo', size = 'M', max_price = 400000
-SELECT
-    p.product_id,
-    p.name AS product_name,
-    c.name AS category_name,
-    COALESCE(p.sale_price, p.base_price) AS effective_price,
-    pv.size,
-    pv.color,
-    pv.stock_quantity
+-- Đọc phiên chat để xác thực quyền truy cập
+SELECT *
+FROM chat_sessions
+WHERE session_id = :session_id;
+
+-- Tạo phiên chat
+INSERT INTO chat_sessions (user_id, title)
+VALUES (:user_id, :title)
+RETURNING session_id, started_at;
+
+-- Tạo tin nhắn user hoặc bot
+INSERT INTO chat_messages (session_id, role, content)
+VALUES (:session_id, :role, :content)
+RETURNING message_id, session_id, role, content, created_at;
+
+-- Đếm tin nhắn để phân trang lịch sử
+SELECT COUNT(message_id)
+FROM chat_messages
+WHERE session_id = :session_id;
+
+-- Lấy một trang lịch sử, thứ tự cũ đến mới
+SELECT *
+FROM chat_messages
+WHERE session_id = :session_id
+ORDER BY message_id ASC
+LIMIT :limit OFFSET :offset;
+
+-- Lấy 10 tin nhắn gần nhất; service đảo danh sách để gửi theo thứ tự thời gian.
+SELECT *
+FROM chat_messages
+WHERE session_id = :session_id
+ORDER BY message_id DESC
+LIMIT :limit;
+
+-- Tìm sản phẩm active cho ngữ cảnh tư vấn.
+-- Keyword và tên sản phẩm được chuẩn hóa bởi app/utils/search.py.
+-- ORM eager-load thêm ảnh/biến thể; service chỉ dùng biến thể còn tồn để tạo size.
+SELECT p.*
 FROM products p
-JOIN categories c ON c.category_id = p.category_id
-JOIN product_variants pv ON pv.product_id = p.product_id
 WHERE p.status = 'active'
-  AND pv.stock_quantity > 0
-  AND (:keyword IS NULL OR p.name ILIKE '%' || :keyword || '%')
-  AND (:size IS NULL OR pv.size = :size)
-  AND (:max_price IS NULL OR COALESCE(p.sale_price, p.base_price) <= :max_price)
-ORDER BY effective_price ASC
-LIMIT 5;
+  AND (
+      CAST(:keyword AS text) IS NULL
+      OR regexp_replace(
+          translate(
+              lower(p.name),
+              'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ',
+              'aaaaaaaaaaaaaaaaadeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyy'
+          ),
+          '\s+',
+          '',
+          'g'
+      ) ILIKE '%' || CAST(:keyword AS text) || '%' ESCAPE '\'
+  )
+ORDER BY p.created_at DESC
+LIMIT :limit;
 
-
--- Tra cứu trạng thái đơn hàng của chính user đang đăng nhập (chặn rò rỉ dữ liệu người khác)
--- Đầu vào mẫu: user_id = 1, order_id = 10
-SELECT
-    o.order_id,
-    o.status AS order_status,
-    o.payment_method,
-    o.payment_status,
-    o.total_amount,
-    o.created_at,
-    o.updated_at
-FROM orders o
-WHERE o.user_id = :user_id
-  AND (:order_id IS NULL OR o.order_id = :order_id)
-ORDER BY o.created_at DESC
-LIMIT 3;
-
-
--- Tra cứu các mã giảm giá đang còn hiệu lực để tư vấn khách hàng
-SELECT
-    code,
-    discount_type,
-    discount_value,
-    min_order_amount,
-    max_discount_amount,
-    end_at
-FROM vouchers
-WHERE is_active = TRUE
-  AND CURRENT_TIMESTAMP BETWEEN start_at AND end_at
-  AND (usage_limit IS NULL OR used_count < usage_limit)
-ORDER BY end_at ASC
-LIMIT 5;
+-- Tra cứu sản phẩm active theo id trong luồng gợi ý size.
+-- ORM eager-load thêm ảnh và biến thể để service tính size còn hàng.
+SELECT *
+FROM products
+WHERE product_id = :product_id
+  AND status = 'active';
