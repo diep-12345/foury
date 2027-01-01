@@ -36,12 +36,6 @@ class Order(Base):
         Numeric(14, 0), nullable=False
     )
 
-    shipping_fee: Mapped[Decimal] = mapped_column(
-        Numeric(14, 0),
-        nullable=False,
-        server_default=text("0")
-    )
-
     payment_method: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default=text("'COD'")
     )
@@ -83,14 +77,13 @@ class Order(Base):
 
     __table_args__ = (
         CheckConstraint("total_amount >= 0", name="ck_orders_total_amount"),
-        CheckConstraint("shipping_fee = 0", name="ck_orders_shipping_fee"),
         CheckConstraint("discount_amount >= 0", name="ck_orders_discount_amount"),
         CheckConstraint(
             "payment_method = 'COD'",
             name="ck_orders_payment_method"
         ),
         CheckConstraint(
-            "payment_status IN ('unpaid','paid','refunded')",
+            "payment_status IN ('unpaid','paid','partially_refunded','refunded')",
             name="ck_orders_payment_status"
         ),
         CheckConstraint(

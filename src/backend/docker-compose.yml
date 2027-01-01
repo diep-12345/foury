@@ -1,0 +1,45 @@
+services:
+  postgres_db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-solea}
+    ports:
+      - "${DB_HOST_PORT:-15433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../database/01_schema/V1_init_schema.sql:/docker-entrypoint-initdb.d/01-V1.sql:ro
+      - ../database/02_migrations/V2_alter_schema.sql:/docker-entrypoint-initdb.d/02-V2.sql:ro
+      - ../database/02_migrations/V3_alter_schema.sql:/docker-entrypoint-initdb.d/03-V3.sql:ro
+      - ../database/02_migrations/V4_alter_schema.sql:/docker-entrypoint-initdb.d/04-V4.sql:ro
+      - ../database/02_migrations/V5_alter_schema.sql:/docker-entrypoint-initdb.d/05-V5.sql:ro
+      - ../database/02_migrations/V6_alter_schema.sql:/docker-entrypoint-initdb.d/06-V6.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-solea}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: src/backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    environment:
+      DB_HOST: postgres_db
+      DB_PORT: 5432
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_uploads:/app/uploads
+
+volumes:
+  postgres_data:
+  backend_uploads:

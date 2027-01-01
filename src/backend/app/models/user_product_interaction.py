@@ -22,6 +22,9 @@ INTERACTION_TYPES = (
     "add_to_cart",
     "remove_from_cart",
     "purchase",
+    "purchase_intent",
+    "search",
+    "category",
 )
 
 
@@ -64,8 +67,14 @@ class UserProductInteraction(Base):
     __table_args__ = (
         CheckConstraint(
             "interaction_type IN ('view','favorite','unfavorite',"
-            "'add_to_cart','remove_from_cart','purchase')",
+            "'add_to_cart','remove_from_cart','purchase','purchase_intent',"
+            "'search','category')",
             name="ck_interactions_type",
+        ),
+        CheckConstraint(
+            "interaction_type IN ('purchase','purchase_intent') "
+            "OR order_id IS NULL",
+            name="ck_interactions_order_id",
         ),
         Index(
             "ix_interactions_user_created", "user_id", "created_at"

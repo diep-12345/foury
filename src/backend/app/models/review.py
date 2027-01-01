@@ -1,5 +1,15 @@
 from datetime import datetime
-from sqlalchemy import BigInteger, Integer, String, Text, DateTime, ForeignKey, func, CheckConstraint
+from sqlalchemy import (
+    BigInteger,
+    Integer,
+    String,
+    Text,
+    DateTime,
+    ForeignKey,
+    func,
+    CheckConstraint,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -23,6 +33,10 @@ class Review(Base):
     __table_args__ = (
         CheckConstraint("rating BETWEEN 1 AND 5", name="ck_reviews_rating"),
         CheckConstraint("status IN ('visible','hidden')", name="ck_reviews_status"),
+        UniqueConstraint(
+            "order_item_id",
+            name="uq_reviews_order_item"
+        ),
     )
 
     user = relationship("User")

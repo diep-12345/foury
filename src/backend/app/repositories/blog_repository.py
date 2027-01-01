@@ -7,6 +7,10 @@ from app.models.blog import Blog
 from app.models.blog_comment import BlogComment
 from app.models.blog_like import BlogLike
 from app.models.user import User
+from app.utils.search import (
+    normalize_search_text,
+    normalized_text_column,
+)
 
 
 # =========================
@@ -29,28 +33,37 @@ def get_blogs(
     start_date: date | None = None,
     end_date: date | None = None,
     page: int = 1,
-    limit: int = 10
+    limit: int = 10,
+    include_hidden: bool = False,
 ):
     query = (
         db.query(Blog)
         .join(User, User.user_id == Blog.user_id)
         .options(joinedload(Blog.user))
-        .filter(Blog.status == "published")
     )
 
+    if not include_hidden:
+        query = query.filter(Blog.status == "published")
+
     if keyword:
-        search = f"%{keyword.strip()}%"
-        query = query.filter(
-            or_(
-                Blog.title.ilike(search),
-                Blog.content.ilike(search)
+        normalized_keyword = normalize_search_text(keyword)
+        if normalized_keyword:
+            search = f"%{normalized_keyword}%"
+            query = query.filter(
+                or_(
+                    normalized_text_column(Blog.title).ilike(search),
+                    normalized_text_column(Blog.content).ilike(search)
+                )
             )
-        )
 
     if author_name:
-        query = query.filter(
-            User.full_name.ilike(f"%{author_name.strip()}%")
-        )
+        normalized_author_name = normalize_search_text(author_name)
+        if normalized_author_name:
+            query = query.filter(
+                normalized_text_column(User.full_name).ilike(
+                    f"%{normalized_author_name}%"
+                )
+            )
 
     if start_date is not None:
         start_datetime = datetime.combine(start_date, time.min)
@@ -211,13 +224,17 @@ def get_blog_comments(
     blog_id: int,
     page: int = 1,
     limit: int = 10,
-    sort: str = "newest"
+    sort: str = "newest",
+    include_hidden: bool = False,
 ):
     query = (
         db.query(BlogComment)
         .options(joinedload(BlogComment.user))
         .filter(BlogComment.blog_id == blog_id)
     )
+
+    if not include_hidden:
+        query = query.filter(BlogComment.status == "visible")
 
     total = query.count()
 
@@ -279,6 +296,32 @@ def update_blog_comment(
 
         return get_comment_by_id(db, comment.comment_id)
 
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_blog_status(db: Session, blog: Blog, new_status: str):
+    try:
+        blog.status = new_status
+        db.commit()
+        db.refresh(blog)
+        return get_blog_by_id(db, blog.blog_id)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_comment_status(
+    db: Session,
+    comment: BlogComment,
+    new_status: str,
+):
+    try:
+        comment.status = new_status
+        db.commit()
+        db.refresh(comment)
+        return get_comment_by_id(db, comment.comment_id)
     except Exception:
         db.rollback()
         raise

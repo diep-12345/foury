@@ -1,6 +1,6 @@
 
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -22,6 +22,7 @@ from app.schemas.returns import (
 from app.repositories import return_repository as repo
 from app.repositories import order_repository as order_repo
 from app.utils.image_upload import is_valid_image_url
+from app.utils.money import refund_share
 
 
 # =====================================================
@@ -153,29 +154,42 @@ def _complete_return(db: Session, admin, return_request):
         )
 
 
-def _expected_refund_amount(order, return_items) -> Decimal:
-    """
-    Số tiền hoàn = giá trị hàng trả, trừ phần voucher đã giảm theo tỷ lệ.
-    """
-    items_value = sum(
-        (item.unit_price * item.quantity for item in return_items),
-        Decimal("0"),
-    )
+def _expected_refund_amount(db: Session, return_items) -> Decimal:
+    """Hoàn theo phần tiền thực trả của số lượng hàng được trả."""
+    total = 0
 
-    order_subtotal = (
-        order.total_amount
-        - order.shipping_fee
-        + order.discount_amount
-    )
+    for item in return_items:
+        order_item = item.order_item
+        if order_item is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Không tìm thấy dòng sản phẩm gốc của yêu cầu hoàn",
+            )
 
-    if order.discount_amount and order_subtotal > 0:
-        items_value = (
-            items_value
-            * (order_subtotal - order.discount_amount)
-            / order_subtotal
+        quantity_already_refunded = repo.get_refunded_quantity(
+            db,
+            order_item.order_item_id,
         )
 
-    return items_value.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        try:
+            item_discount = getattr(order_item, "discount_amount", 0) or 0
+            net_line_amount = int(
+                order_item.unit_price * order_item.quantity
+                - order_item.discount_amount
+            )
+            total += refund_share(
+                net=net_line_amount,
+                quantity=order_item.quantity,
+                before=quantity_already_refunded,
+                returning=item.quantity,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail="Số lượng hoàn hoặc số tiền phân bổ không hợp lệ",
+            ) from exc
+
+    return Decimal(total)
 
 
 # =====================================================
@@ -391,10 +405,111 @@ def get_my_returns(
         "limit": limit,
     }
 
+def _build_admin_return_item(db: Session, r: ReturnRequest) -> dict:
+    order = getattr(r, "order", None)
+    user = getattr(order, "user", None) if order else None
+    refund = getattr(r, "refund", None)
+
+    if refund is not None:
+        refund_amount = refund.amount
+    elif r.status == "rejected":
+        refund_amount = Decimal(0)
+    else:
+        try:
+            refund_amount = _expected_refund_amount(db, r.items or [])
+        except Exception:
+            refund_amount = Decimal(
+                sum(
+                    (item.unit_price or Decimal(0)) * (item.quantity or 0)
+                    for item in (r.items or [])
+                )
+            )
+
+    return {
+        "return_id": r.return_id,
+        "order_id": r.order_id,
+        "reason": r.reason,
+        "description": r.description,
+        "return_method": r.return_method or "pickup",
+        "status": r.status,
+        "processing_status": r.processing_status,
+        "refund_status": r.refund_status,
+        "created_at": r.created_at,
+        "customer_name": (
+            (order.shipping_name if order and order.shipping_name else None)
+            or (getattr(user, "full_name", None) if user else None)
+            or "—"
+        ),
+        "customer_phone": (
+            (order.shipping_phone if order and order.shipping_phone else None)
+            or (getattr(user, "phone", None) if user else None)
+        ),
+        "item_count": sum(i.quantity for i in (r.items or [])),
+        "refund_amount": refund_amount,
+    }
+
+def get_admin_returns(
+    db: Session,
+    status_filter: str | None = None,
+    refund_status: str | None = None,
+    keyword: str | None = None,
+    date_from=None,
+    date_to=None,
+    page: int = 1,
+    limit: int = 20,
+):
+    items, total = repo.get_all_returns(
+        db=db,
+        status=status_filter,
+        refund_status=refund_status,
+        keyword=keyword,
+        date_from=date_from,
+        date_to=date_to,
+        page=page,
+        limit=limit,
+    )
+
+    return {
+        "items": [_build_admin_return_item(db, r) for r in items],
+        "total": total,
+        "page": page,
+        "limit": limit,
+    }
+
 
 # =====================================================
 # 3. RETURN DETAIL
 # =====================================================
+
+def get_admin_return_detail(db: Session, return_id: int):
+    detail = repo.get_return_detail(db, return_id)
+
+    if not detail:
+        _not_found()
+
+    return {
+        "return_request": detail,
+        "items": [
+            {
+                "return_item_id": item.return_item_id,
+                "order_item_id": item.order_item_id,
+                "product_name": (
+                    item.order_item.product_name
+                    if item.order_item else None
+                ),
+                "variant_info": (
+                    item.order_item.variant_info
+                    if item.order_item else None
+                ),
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+            }
+            for item in detail.items
+        ],
+        "images": detail.images,
+        "status_history": detail.status_history,
+    }
+
 
 def get_return_detail(
     db: Session,
@@ -630,12 +745,52 @@ def record_refund(
             return_request.order_id,
         )
 
+        if not order:
+            raise HTTPException(
+                status_code=404,
+                detail="Không tìm thấy đơn hàng",
+            )
+
         expected_amount = _expected_refund_amount(
-            order,
+            db,
             return_items,
         )
 
-        if data.amount.quantize(Decimal("1")) != expected_amount:
+        already_refunded = repo.get_order_refunded_amount(
+            db,
+            order.order_id,
+        )
+        if already_refunded > order.total_amount:
+            raise HTTPException(
+                status_code=409,
+                detail="Dữ liệu hoàn tiền hiện tại đã vượt số tiền khách thanh toán",
+            )
+
+        order_items = repo.get_order_items(db, order.order_id)
+        returned_quantities = {
+            item.order_item_id: repo.get_refunded_quantity(
+                db,
+                item.order_item_id,
+            )
+            for item in order_items
+        }
+        for item in return_items:
+            returned_quantities[item.order_item_id] = (
+                returned_quantities.get(item.order_item_id, 0)
+                + item.quantity
+            )
+
+        is_final_refund = bool(order_items) and all(
+            returned_quantities.get(order_item.order_item_id, 0)
+            >= order_item.quantity
+            for order_item in order_items
+        )
+
+        if is_final_refund:
+            # Chốt phần dư do làm tròn hoặc giao dịch cũ để tổng hoàn khớp tiền đã trả.
+            expected_amount = order.total_amount - already_refunded
+
+        if data.amount != expected_amount:
             raise HTTPException(
                 status_code=409,
                 detail={
@@ -647,12 +802,30 @@ def record_refund(
                 },
             )
 
+        total_refunded = already_refunded + expected_amount
+
+        if total_refunded > order.total_amount:
+            raise HTTPException(
+                status_code=409,
+                detail="Tổng tiền hoàn vượt quá số tiền khách đã thanh toán",
+            )
+
+        if expected_amount > 0 and not data.method:
+            raise HTTPException(
+                status_code=422,
+                detail="Bắt buộc chọn phương thức hoàn tiền",
+            )
+
         refund = Refund(
             return_id=return_id,
-            amount=data.amount,
-            method=data.method,
-            reference=data.reference,
-            note=data.note,
+            amount=expected_amount,
+            method=data.method or "no_payment_due",
+            reference=data.reference if expected_amount > 0 else None,
+            note=(
+                data.note
+                if expected_amount > 0
+                else data.note or "Không phát sinh tiền hoàn sau khi áp dụng voucher"
+            ),
             refund_status="refunded",
             processed_by=admin.user_id,
             refunded_at=datetime.now(timezone.utc),
@@ -665,9 +838,10 @@ def record_refund(
 
         return_request.refund_status = "refunded"
 
-        # Hoàn tiền cho đơn đã trả toàn bộ
-        if order.status == "returned":
+        if total_refunded >= order.total_amount:
             order.payment_status = "refunded"
+        elif total_refunded > 0:
+            order.payment_status = "partially_refunded"
 
         _commit(db)
 

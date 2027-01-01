@@ -1,9 +1,13 @@
 from datetime import datetime
 
 from sqlalchemy import select, func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.admin_log import AdminLog
+from app.utils.search import (
+    normalize_search_text,
+    normalized_text_column,
+)
 
 
 def get_admin_logs(
@@ -15,7 +19,7 @@ def get_admin_logs(
     date_from: datetime | None = None,
     date_to: datetime | None = None
 ):
-    statement = select(AdminLog)
+    statement = select(AdminLog).options(joinedload(AdminLog.admin))
     count_statement = select(func.count(AdminLog.log_id))
 
     if actor_id is not None:
@@ -25,10 +29,13 @@ def get_admin_logs(
         )
 
     if action:
-        statement = statement.where(AdminLog.action.ilike(f"%{action}%"))
-        count_statement = count_statement.where(
-            AdminLog.action.ilike(f"%{action}%")
-        )
+        normalized_action = normalize_search_text(action)
+        if normalized_action:
+            action_filter = normalized_text_column(
+                AdminLog.action
+            ).ilike(f"%{normalized_action}%")
+            statement = statement.where(action_filter)
+            count_statement = count_statement.where(action_filter)
 
     if date_from is not None:
         statement = statement.where(

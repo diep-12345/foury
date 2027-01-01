@@ -1,3 +1,5 @@
+from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.review import Review
@@ -5,7 +7,9 @@ from app.repositories import review_repository
 from app.schemas.review import (
     ReviewResponse,
     ReviewImageResponse,
-    ReviewListResponse
+    ReviewListResponse,
+    PendingReviewListResponse,
+    PendingReviewItemResponse,
 )
 
 
@@ -22,6 +26,7 @@ def _build_review_response(review: Review):
         rating=review.rating,
         content=review.comment,
         status=review.status,
+        created_at=review.created_at,
         images=[
             ReviewImageResponse(
                 image_id=image.image_id,
@@ -68,6 +73,32 @@ def get_product_reviews(
         ],
         total=total,
         average_rating=round(average_rating, 2)
+    )
+
+
+def get_pending_reviews(
+    db: Session,
+    user_id: int
+):
+    items = review_repository.get_pending_review_items(
+        db=db,
+        user_id=user_id
+    )
+
+    return PendingReviewListResponse(
+        items=[
+            PendingReviewItemResponse(
+                order_item_id=item.order_item_id,
+                order_id=item.order_id,
+                product_id=item.variant.product_id,
+                product_name=item.product_name,
+                variant_info=item.variant_info,
+                image_url=item.image_url,
+                quantity=item.quantity
+            )
+            for item in items
+        ],
+        total=len(items)
     )
 
 
@@ -123,15 +154,32 @@ def create_product_review(
             detail="Đơn hàng này đã được dùng để đánh giá"
         )
 
-    review = review_repository.create_review(
-        db=db,
-        user_id=user_id,
-        product_id=product_id,
-        order_item_id=order_item_id,
-        rating=rating,
-        content=content,
-        image_urls=image_urls
-    )
+    try:
+        review = review_repository.create_review(
+            db=db,
+            user_id=user_id,
+            product_id=product_id,
+            order_item_id=order_item_id,
+            rating=rating,
+            content=content,
+            image_urls=image_urls
+        )
+    except IntegrityError as exc:
+        db.rollback()
+
+        constraint_name = getattr(
+            getattr(exc.orig, "diag", None),
+            "constraint_name",
+            None
+        )
+
+        if constraint_name != "uq_reviews_order_item":
+            raise
+
+        raise HTTPException(
+            status_code=409,
+            detail="Đơn hàng này đã được dùng để đánh giá"
+        )
 
     return _build_review_response(review)
 

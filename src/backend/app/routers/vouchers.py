@@ -1,6 +1,7 @@
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
 
 from app.database import get_db
 from app.core.security import require_admin
@@ -70,3 +71,31 @@ def delete_voucher_api(
     db: Session = Depends(get_db)
 ):
     return voucher_service.delete_voucher(db, voucher_id)
+
+class AssignVoucherRequest(BaseModel):
+    user_ids: list[int] | None = None
+    all_eligible_users: bool = False
+
+
+@router.get("/{voucher_id}/users")
+def get_voucher_users_api(
+    voucher_id: int,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return voucher_service.get_voucher_users(db, voucher_id)
+
+
+@router.post("/{voucher_id}/assign")
+def assign_voucher_users_api(
+    voucher_id: int,
+    payload: AssignVoucherRequest,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return voucher_service.assign_voucher_to_users(
+        db=db,
+        voucher_id=voucher_id,
+        user_ids=payload.user_ids,
+        all_eligible_users=payload.all_eligible_users,
+    )

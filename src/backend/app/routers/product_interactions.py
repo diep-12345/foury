@@ -15,6 +15,7 @@ from app.schemas.favorite import (
     FavoriteListResponse,
     FavoriteStatusResponse,
     ViewRecordedResponse,
+    InteractionIntentRequest,
 )
 from app.services import favorite_service, interaction_service
 
@@ -25,6 +26,25 @@ router = APIRouter(
     prefix="/api/products",
     tags=["Product Favorites"]
 )
+
+
+@router.post(
+    "/intents",
+    summary="Ghi nhận ý định tìm kiếm hoặc xem theo danh mục"
+)
+def record_interaction_intent(
+    data: InteractionIntentRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    recorded = interaction_service.record_intents(
+        db,
+        current_user.user_id,
+        data.product_ids,
+        data.interaction_type,
+    )
+
+    return {"recorded": recorded}
 
 
 @router.get(

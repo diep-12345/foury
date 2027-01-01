@@ -1,0 +1,25 @@
+
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: src/backend/Dockerfile
+
+    container_name: foury-backend
+    restart: unless-stopped
+
+    env_file:
+      - ../../.env
+
+    environment:
+      DB_HOST: 172.16.0.6
+      DB_PORT: "5432"
+
+    ports:
+      - "172.16.0.5:8000:8000"
+
+    volumes:
+      - backend_uploads:/app/uploads
+
+volumes:
+  backend_uploads:
