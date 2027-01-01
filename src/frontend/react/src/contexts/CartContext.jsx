@@ -80,8 +80,18 @@ export function CartProvider({ children }) {
     const [subtotal, setSubtotal] = useState(0)
     const [loading, setLoading] = useState(false)
 
-    const applyRemoteCart = useCallback(async cart => {
-        setItems(await hydrateCartImages(cart))
+    const applyRemoteCart = useCallback(async (cart, firstVariantId = null) => {
+        const nextItems = await hydrateCartImages(cart)
+
+        if (firstVariantId !== null) {
+            nextItems.sort((a, b) => {
+                if (Number(a.variant_id) === Number(firstVariantId)) return -1
+                if (Number(b.variant_id) === Number(firstVariantId)) return 1
+                return 0
+            })
+        }
+
+        setItems(nextItems)
         setSubtotal(Number(cart?.subtotal || 0))
     }, [])
 
@@ -98,6 +108,7 @@ export function CartProvider({ children }) {
 
     useEffect(() => {
         let active = true
+
         async function sync() {
             if (!isAuthenticated) {
                 setItems([])
@@ -105,10 +116,13 @@ export function CartProvider({ children }) {
                 localStorage.removeItem(STORAGE_KEY)
                 return
             }
+
             setLoading(true)
+
             try {
                 localStorage.removeItem(STORAGE_KEY)
                 const cart = await getCart()
+
                 if (active) {
                     await applyRemoteCart(cart)
                 }
@@ -121,41 +135,48 @@ export function CartProvider({ children }) {
                 if (active) setLoading(false)
             }
         }
+
         sync()
-        return () => { active = false }
+
+        return () => {
+            active = false
+        }
     }, [isAuthenticated, applyRemoteCart])
 
     const addItem = useCallback(async (product, variant, quantity = 1) => {
         if (!isAuthenticated) {
             throw new Error('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.')
         }
+
         if (!variant?.variant_id) {
             throw new Error('Sản phẩm cần chọn phân loại hợp lệ trước khi thêm vào giỏ.')
         }
+
         const cart = await addCartItem(variant.variant_id, quantity)
-        await applyRemoteCart(cart)
-        window.dispatchEvent(
-            new CustomEvent('foury:interactions-changed')
-        )
+        await applyRemoteCart(cart, variant.variant_id)
     }, [isAuthenticated, applyRemoteCart])
 
     const changeQuantity = useCallback(async (itemId, quantity) => {
         if (!isAuthenticated) {
             throw new Error('Vui lòng đăng nhập để cập nhật giỏ hàng.')
         }
+
         if (quantity < 1) return
+
         const cart = await updateCartItem(itemId, quantity)
         await applyRemoteCart(cart)
     }, [isAuthenticated, applyRemoteCart])
 
     const removeItem = useCallback(async itemId => {
         if (!isAuthenticated) return
+
         await removeCartItem(itemId)
         await refreshCart()
     }, [isAuthenticated, refreshCart])
 
     const clearCart = useCallback(async () => {
         if (isAuthenticated) await clearRemoteCart()
+
         setItems([])
         setSubtotal(0)
         localStorage.removeItem(STORAGE_KEY)
@@ -182,6 +203,10 @@ export function CartProvider({ children }) {
 
 export function useCart() {
     const context = useContext(CartContext)
-    if (!context) throw new Error('useCart phải được sử dụng bên trong CartProvider')
+
+    if (!context) {
+        throw new Error('useCart phải được sử dụng bên trong CartProvider')
+    }
+
     return context
 }

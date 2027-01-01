@@ -126,6 +126,14 @@ class UserResponse(BaseModel):
     full_name: str
     role: str
     avatar_url: str | None = None
+    is_active: bool = True
+    tier_id: int | None = None
+    tier_code: str | None = None
+    tier_name: str | None = None
+    tier_level: int | None = None
+    total_spent: float = 0
+    completed_orders_count: int = 0
+    order_count: int = 0
 
     model_config = {"from_attributes": True}
 
@@ -175,3 +183,7 @@ class PasswordChange(BaseModel):
 
 class UserRoleUpdate(BaseModel):
     role: str = Field(pattern="^(user|admin)$")
+
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool

@@ -13,7 +13,9 @@
     isolation: isolate;
     overflow: hidden;
     width: 100%;
+    margin-top: auto;
     padding: clamp(38px, 5vw, 76px) clamp(22px, 7vw, 120px) 28px;
+    border-top: 1px solid var(--foury-200);
     background: var(--footer-bg);
     color: var(--footer-text);
     box-sizing: border-box;
@@ -30,9 +32,9 @@
     z-index: 2;
     display: grid;
     grid-template-columns:
-        minmax(0, 1.25fr)
-        minmax(0, 1.25fr)
-        minmax(0, 1.15fr)
+        minmax(0, 1fr)
+        minmax(0, 0.95fr)
+        minmax(0, 1.4fr)
         minmax(0, 1fr);
     gap: clamp(22px, 3.2vw, 58px);
     width: 100%;
@@ -46,11 +48,17 @@
     min-width: 0;
 }
 
+.footer-contact,
+.footer-connect {
+    border-left: 1px solid var(--footer-line);
+    padding-left: clamp(15px, 3vw, 40px);
+}
+
 .footer-logo {
     display: flex;
     align-items: flex-start;
     gap: 7px;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(40px, 3.5vw, 64px);
     line-height: 1;
     letter-spacing: -2px;
@@ -85,6 +93,12 @@
     font-family: Georgia, 'Times New Roman', serif;
     font-size: clamp(13px, 1vw, 16px);
     line-height: 1.85;
+}
+
+.footer-brand .footer-note {
+    font-family: 'Be Vietnam Pro', Arial, sans-serif;
+    font-style: normal;
+    line-height: 1.7;
 }
 
 .footer-column h3 {
@@ -137,7 +151,7 @@
     font-family: Georgia, 'Times New Roman', serif;
     font-size: clamp(13px, 0.95vw, 15px);
     line-height: 1.6;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
 }
 
 .site-footer .footer-contact-icon {
@@ -193,6 +207,7 @@
     font-size: inherit;
     line-height: 1.6;
     text-align: left;
+    overflow-wrap: normal;
 }
 
 .footer-contact-item a {
@@ -359,18 +374,21 @@
 }
 
 .footer-bottom p {
-    position: relative;
+    display: flex;
     flex: 0 0 auto;
-    top: auto;
-    left: auto;
+    align-items: center;
+    justify-content: center;
     width: max-content;
     max-width: 100%;
     margin: 0;
-    transform: none;
+    font-family: 'Manrope', Arial, sans-serif;
     color: #967b72;
     font-size: clamp(8px, 0.7vw, 11px);
     letter-spacing: 1.5px;
+    line-height: 1.5;
     text-align: center;
+    font-variant-numeric: lining-nums;
+    transform: none;
 }
 
 /* Responsive Footer */
@@ -393,6 +411,13 @@
     .footer-inner {
         grid-template-columns: minmax(0, 1fr);
         gap: 35px 28px;
+    }
+
+    .footer-contact,
+    .footer-connect {
+        border-left: 0;
+        border-top: 1px solid var(--footer-line);
+        padding: 25px 0 0;
     }
 
     .footer-column h3 {
@@ -437,7 +462,7 @@
         font-size: 15px;
     }
 
-    .footer-contact-item {
+    .site-footer .footer-contact-item {
         min-height: 34px;
         gap: 9px;
         font-size: 12px;
@@ -469,8 +494,7 @@
     }
 
     .footer-bottom p {
-        top: 20px;
-        font-size: 8px;
+        font-size: 9px;
         letter-spacing: 0.8px;
     }
 
@@ -1036,6 +1060,19 @@
 
 .footer-policies button:hover svg {
     transform: translateX(4px);
+}
+
+.site-footer .footer-tagline,
+.site-footer .footer-note,
+.site-footer .footer-policies button,
+.site-footer .footer-contact-item,
+.site-footer .footer-bottom p {
+    font-family: 'Playfair Display', Georgia, serif;
+}
+
+.foury-letter-paper,
+.foury-letter-paper * {
+    font-family: 'Playfair Display', Georgia, serif !important;
 }
 .footer-policies button {
     display: flex;

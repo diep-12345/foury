@@ -310,9 +310,6 @@ export default function AdminCategories() {
           </table>
         </div>
 
-        <div className="admin-table-foot">
-          Đã kết nối đầy đủ API quản trị danh mục (<code>GET/POST/PATCH/DELETE /api/admin/categories</code>).
-        </div>
       </section>
 
       {modalOpen && (

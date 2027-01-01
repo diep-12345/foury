@@ -229,6 +229,27 @@
   font-size: 12px;
   background: #fdfbfb;
 }
+.admin-table .link-button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: inline;
+}
+
+.admin-table .link-button:hover {
+  text-decoration: underline;
+}
+
+.admin-table .link-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 
 .product-cell,
 .user-cell {
@@ -401,11 +422,28 @@
   color: #a85668;
 }
 
-.admin-badge.vip {
-  background: linear-gradient(135deg, #fff3c7, #fde18d);
-  color: #8a5600;
-  border: 1px solid #f0c954;
-  font-weight: 700;
+.admin-badge.rank-diamond {
+  background: #e0f2fe;
+  color: #075985;
+  border-color: #38bdf8;
+}
+
+.admin-badge.rank-gold {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #f59e0b;
+}
+
+.admin-badge.rank-silver {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #94a3b8;
+}
+
+.admin-badge.rank-bronze {
+  background: #ffedd5;
+  color: #9a3412;
+  border-color: #fb923c;
 }
 
 .rank-badge {
@@ -494,72 +532,139 @@
 }
 
 /* ===== PAGINATION ===== */
-.admin-pagination {
+
+/* ===== PAGINATION ===== */
+.solea-admin .admin-pagination {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 12px 16px;
   padding: 13px 18px;
   border-top: 1px solid #f2e9eb;
   background: #fdfbfb;
   font-size: 12px;
   color: #837376;
   flex-wrap: wrap;
+  width: 100%;
 }
 
-.admin-pagination-left {
+.solea-admin .admin-pagination-left {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }
 
-.admin-pagination-left select {
-  height: 30px;
+.solea-admin .admin-pagination-left select {
+  height: 32px;
   border: 1px solid #e5d8dc;
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   background: #fff;
   color: var(--admin-ink);
+  outline: 0;
 }
 
-.admin-pagination-buttons {
+.solea-admin .admin-pagination-right {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.solea-admin .admin-pagination-buttons {
+  display: inline-flex;
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
 }
 
-.admin-page-btn {
-  min-width: 30px;
-  height: 30px;
+.solea-admin .admin-pagination-buttons button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 32px;
+  height: 32px;
   padding: 0 8px;
+  margin: 0;
   border: 1px solid #e6d7db;
   background: #fff;
   color: #6f5a5f;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   display: inline-grid;
   place-items: center;
+  transition: background 0.14s, border-color 0.14s;
 }
 
-.admin-page-btn:hover:not(:disabled) {
+.solea-admin .admin-pagination-buttons button:hover:not(:disabled) {
   background: #fcf4f6;
   border-color: #d4b2bb;
 }
 
-.admin-page-btn.active {
+.solea-admin .admin-pagination-buttons button.active {
   background: #b86c7d;
   border-color: #b86c7d;
   color: #fff;
 }
 
-.admin-page-btn:disabled {
+.solea-admin .admin-pagination-buttons button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.solea-admin .admin-pagination-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #6f5a5f;
+}
+
+.solea-admin .admin-pagination-jump input {
+  width: 62px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #dfc3ca;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--admin-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  outline: 0;
+}
+
+.solea-admin .admin-pagination-jump input:focus {
+  border-color: #c98192;
+  box-shadow: 0 0 0 3px rgba(212, 137, 152, 0.16);
+}
+
+.solea-admin .admin-pagination-total {
+  color: #8f8083;
+  white-space: nowrap;
+}
+
+.solea-admin .admin-pagination-go {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 14px;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #b86c7d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.solea-admin .admin-pagination-go:hover {
+  background: #a05768;
 }
 
 /* ===== MODALS ===== */
@@ -685,6 +790,9 @@
   margin-top: 18px;
   flex-wrap: wrap;
 }
+.admin-modal.size-normal { max-width: 720px; }
+.admin-modal.size-wide { max-width: 1040px; width: 94vw; }
+.admin-modal-scroll { max-height: 72vh; overflow-y: auto; }
 
 .admin-detail-grid {
   display: grid;
@@ -779,4 +887,13 @@
     max-width: none;
     flex-basis: 100%;
   }
+}
+
+.solea-admin .admin-pagination-buttons button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  margin: 0;
 }

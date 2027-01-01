@@ -238,11 +238,14 @@ def send_chat_message(
     product_context = []
 
     for product in products:
-        available_sizes = sorted({
-            variant.size
-            for variant in product.variants
-            if variant.stock_quantity > 0
-        })
+        available_sizes = sorted(
+            {
+                variant.size
+                for variant in product.variants
+                if variant.stock_quantity > 0
+            },
+            key=_size_sort_key,
+        )
 
         product_context.append({
             "product_id": product.product_id,
@@ -339,6 +342,42 @@ def send_chat_message(
     }
 
 
+import re
+
+_LETTER_SIZE_ORDER = {
+    "xxxs": 0, "3xs": 0, "xxs": 1, "2xs": 1, "xs": 2,
+    "small": 3, "s": 3, "s/m": 4, "s-m": 4,
+    "m": 5, "m+": 5.5, "m/l": 6, "m-l": 6,
+    "large": 7, "l": 7, "l+": 7.5, "l-ll": 8, "l/xl": 8, "l-xl": 8,
+    "x": 9, "xl": 9, "xl/2xl": 10,
+    "xx": 11, "xxl": 11, "2xl": 11,
+    "xxxl": 12, "3xl": 12, "xxxxl": 13, "4xl": 13,
+    "xxxxxl": 14, "5xl": 14, "6xl": 15,
+}
+_FREE_SIZE_RE = re.compile(r"^(free\s*size|freesize|free|one\s*size|f|fesize)", re.IGNORECASE)
+_LEADING_SIZE_NUM_RE = re.compile(r"^(?:size\s*)?(\d+)(?:\b|\s|$|[^0-9])", re.IGNORECASE)
+_EMBEDDED_LETTER_SIZE_RE = re.compile(
+    r"(?:^|[\s:\-_/(\.,])(xxxs|3xs|xxs|2xs|xs|s/m|s-m|m/l|m-l|l/xl|l-ll|l-xl|xxxxxl|5xl|6xl|xxxxl|4xl|xxxl|3xl|xxl|2xl|xl|small|large|s|m\+|m|l\+|l)(?:$|[\s:\-_/)\.,<])",
+    re.IGNORECASE,
+)
+
+
+def _size_sort_key(size: str) -> tuple:
+    low = (size or "").strip().lower()
+    if _FREE_SIZE_RE.match(low):
+        return (3, 0, low)
+    cleaned = re.sub(r"^size\s+", "", low).strip()
+    if cleaned in _LETTER_SIZE_ORDER:
+        return (0, _LETTER_SIZE_ORDER[cleaned], low)
+    num_match = _LEADING_SIZE_NUM_RE.match(low)
+    if num_match:
+        return (1, int(num_match.group(1)), low)
+    letter_match = _EMBEDDED_LETTER_SIZE_RE.search(low)
+    if letter_match and letter_match.group(1).lower() in _LETTER_SIZE_ORDER:
+        return (0, _LETTER_SIZE_ORDER[letter_match.group(1).lower()], low)
+    return (2, 0, low)
+
+
 def recommend_size(
     db: Session,
     product_id: int,
@@ -355,11 +394,14 @@ def recommend_size(
             detail="Không tìm thấy sản phẩm đang kinh doanh"
         )
 
-    available_sizes = sorted({
-        variant.size
-        for variant in product.variants
-        if variant.stock_quantity > 0
-    })
+    available_sizes = sorted(
+        {
+            variant.size
+            for variant in product.variants
+            if variant.stock_quantity > 0
+        },
+        key=_size_sort_key,
+    )
 
     if not available_sizes:
         raise HTTPException(

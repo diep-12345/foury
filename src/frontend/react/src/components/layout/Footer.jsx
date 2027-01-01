@@ -305,7 +305,9 @@ export default function Footer({ onNavigate }) {
 
                         <div className="footer-contact-item">
                             <ContactIcon type="email" />
-                               <span>foury0401@gmail.com</span>
+                            <a href="mailto:foury0401@gmail.com">
+                                foury0401@<wbr />gmail.com
+                            </a>
                         </div>
 
                         <div className="footer-contact-item">

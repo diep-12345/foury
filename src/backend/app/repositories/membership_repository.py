@@ -9,6 +9,34 @@ from app.models.order import Order
 from app.models.order_status_history import OrderStatusHistory
 from app.models.refund import Refund
 from app.models.return_request import ReturnRequest
+from app.models.membership_tier import MembershipTier
+
+
+def get_membership_tier(db: Session, tier_id: int):
+    return db.query(MembershipTier).filter(
+        MembershipTier.tier_id == tier_id
+    ).first()
+
+
+def create_membership_tier(db: Session, data: dict):
+    tier = MembershipTier(**data)
+    db.add(tier)
+    db.commit()
+    db.refresh(tier)
+    return tier
+
+
+def update_membership_tier(db: Session, tier: MembershipTier, data: dict):
+    for key, value in data.items():
+        setattr(tier, key, value)
+    db.commit()
+    db.refresh(tier)
+    return tier
+
+
+def delete_membership_tier(db: Session, tier: MembershipTier):
+    db.delete(tier)
+    db.commit()
 
 
 VN_TZ = timezone(timedelta(hours=7))

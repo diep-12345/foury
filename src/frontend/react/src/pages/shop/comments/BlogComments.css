@@ -18,7 +18,7 @@
 .blog-related-heading h2 {
     margin: 6px 0 0;
     color: var(--foury-brown, #563b32);
-    font: 500 clamp(25px, 3vw, 36px) Georgia, serif;
+    font: 500 clamp(25px, 3vw, 36px) 'Roboto Slab', Georgia, serif;
 }
 
 .blog-comments-count {

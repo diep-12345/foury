@@ -11,6 +11,7 @@ from app.models.product_image import ProductImage
 from app.repositories.product_repository import (
     get_all_products,
     get_product_by_id,
+    get_product_favorite_ids,
     create_product,
     update_product,
     hide_product,
@@ -33,9 +34,10 @@ def get_products(
     sort="newest",
     exclude_ids=None,
     page=1,
-    limit=12
+    limit=12,
+    user_id: int | None = None,
 ):
-    return get_all_products(
+    products, total = get_all_products(
         db=db,
         keyword=keyword,
         category_id=category_id,
@@ -50,8 +52,26 @@ def get_products(
         limit=limit
     )
 
+    favorite_ids = (
+        get_product_favorite_ids(
+            db,
+            [product.product_id for product in products],
+            user_id,
+        )
+        if user_id else set()
+    )
 
-def get_product_detail(db: Session, product_id: int):
+    for product in products:
+        product.is_favorite = product.product_id in favorite_ids
+
+    return products, total
+
+
+def get_product_detail(
+    db: Session,
+    product_id: int,
+    user_id: int | None = None,
+):
     product = get_product_by_id(db, product_id)
 
     if product is None or product.status != "active":
@@ -59,6 +79,12 @@ def get_product_detail(db: Session, product_id: int):
             status_code=404,
             detail="Không tìm thấy sản phẩm"
         )
+
+    favorite_ids = (
+        get_product_favorite_ids(db, [product_id], user_id)
+        if user_id else set()
+    )
+    product.is_favorite = product_id in favorite_ids
 
     return product
 

@@ -10,6 +10,8 @@ import AdminReturns from '../pages/admin/AdminReturns.jsx'
 import AdminBlogs from '../pages/admin/AdminBlogs.jsx'
 import AdminReviews from '../pages/admin/AdminReviews.jsx'
 import AdminLogs from '../pages/admin/AdminLogs.jsx'
+import AdminVouchers from '../pages/admin/AdminVouchers.jsx'
+import AdminSettings from '../pages/admin/AdminSettings.jsx'
 
 const PAGE_TITLES = {
   dashboard: 'Tổng quan',
@@ -18,15 +20,22 @@ const PAGE_TITLES = {
   users: 'Người dùng',
   orders: 'Đơn hàng',
   returns: 'Hoàn trả',
+  vouchers: 'Mã giảm giá',
   blog: 'Bài viết',
   reviews: 'Đánh giá',
   logs: 'Nhật ký hoạt động',
+  settings: 'Cài đặt',
 }
 
 export default function AdminRoutes() {
-  const { user, isAdmin, login, logout, loading } = useAuth()
+  const { user, isAdmin, login, logout, loading, setUser } = useAuth()
+  const [adminUser, setAdminUser] = useState(user)
   const [activePage, setActivePage] = useState('dashboard')
   const [pageFilter, setPageFilter] = useState({})
+
+  useEffect(() => {
+    setAdminUser(user)
+  }, [user])
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -45,6 +54,14 @@ export default function AdminRoutes() {
   const handleNavigate = (pageId, filter = {}) => {
     setActivePage(pageId)
     setPageFilter(filter)
+  }
+
+  const handleUserUpdated = (updatedUser) => {
+    if (!updatedUser) return
+    setAdminUser((prev) => ({ ...(prev || {}), ...updatedUser }))
+    if (typeof setUser === 'function') {
+      setUser((prev) => ({ ...(prev || {}), ...updatedUser }))
+    }
   }
 
   const handleAdminLogin = async (e) => {
@@ -67,6 +84,7 @@ export default function AdminRoutes() {
 
   const handleLogout = () => {
     logout()
+    setAdminUser(null)
     setActivePage('dashboard')
     setPageFilter({})
     setEmail('')
@@ -78,7 +96,7 @@ export default function AdminRoutes() {
   if (loading) {
     return (
       <main className="admin-access-state">
-        <div className="admin-loading-mark">S</div>
+        <div className="admin-loading-mark"><img src="/logo.png" alt="Foury" /></div>
         <p>Đang kiểm tra phiên làm việc quản trị...</p>
       </main>
     )
@@ -113,10 +131,10 @@ export default function AdminRoutes() {
     return (
       <main className="admin-access-state">
         <div className="admin-access-card">
-          <div className="admin-loading-mark">S</div>
-          <p className="admin-eyebrow">SOLÉA ADMINISTRATION</p>
+          <div className="admin-loading-mark"><img src="/logo.png" alt="Foury" /></div>
+          <p className="admin-eyebrow">FOURY ADMINISTRATION</p>
           <h1>Đăng nhập Quản trị</h1>
-          <p>Khu vực dành riêng cho đội ngũ vận hành và quản lý hệ thống Soléa.</p>
+          <p>Khu vực dành riêng cho đội ngũ vận hành và quản lý hệ thống Foury.</p>
 
           {authError && (
             <div className="admin-alert error" style={{ textAlign: 'left' }}>
@@ -132,7 +150,7 @@ export default function AdminRoutes() {
                 type="email"
                 required
                 autoComplete="email"
-                placeholder="admin@solea.vn"
+                placeholder="admin@foury.vn"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -164,6 +182,8 @@ export default function AdminRoutes() {
     )
   }
 
+  const effectiveUser = adminUser || user
+
   // 4. Đã xác thực quyền Admin -> render trang con tương ứng
   const renderPage = () => {
     switch (activePage) {
@@ -177,12 +197,21 @@ export default function AdminRoutes() {
         return <AdminOrders initialFilter={pageFilter} />
       case 'returns':
         return <AdminReturns initialFilter={pageFilter} />
+      case 'vouchers':
+        return <AdminVouchers />
       case 'blog':
         return <AdminBlogs initialFilter={pageFilter} />
       case 'reviews':
         return <AdminReviews />
       case 'logs':
         return <AdminLogs />
+      case 'settings':
+        return (
+          <AdminSettings
+            currentUser={effectiveUser}
+            onUserUpdated={handleUserUpdated}
+          />
+        )
       default:
         return <AdminDashboard onNavigate={handleNavigate} />
     }
@@ -194,7 +223,7 @@ export default function AdminRoutes() {
       onNavigate={handleNavigate}
       pageTitle={PAGE_TITLES[activePage] || 'Tổng quan'}
       onLogout={handleLogout}
-      user={user}
+      user={effectiveUser}
     >
       {renderPage()}
     </AdminLayout>

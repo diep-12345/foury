@@ -67,7 +67,7 @@ class Refund(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "amount > 0",
+            "amount >= 0",
             name="ck_refunds_amount"
         ),
         CheckConstraint(

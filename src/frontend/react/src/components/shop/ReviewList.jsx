@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useAuth } from '../../hooks/useAuth.js'
 import {
     createReview,
@@ -9,9 +10,10 @@ import {
 } from '../../services/reviewService.js'
 import { getMyOrders } from '../../services/orderService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
+import ReviewImageViewer from './ReviewImageViewer.jsx'
 
 function extractItems(response) {
-    if ( (Array.isArray(response?.items)) ) return response.items
+    if (Array.isArray(response?.items)) return response.items
     if (Array.isArray(response?.orders)) return response.orders
     if (Array.isArray(response?.data?.items)) return response.data.items
     if (Array.isArray(response?.data?.orders)) return response.data.orders
@@ -20,7 +22,13 @@ function extractItems(response) {
 
 export default function ReviewList({ productId }) {
     const { isAuthenticated, user } = useAuth()
-    const [data, setData] = useState({ items: [], total: 0, average_rating: 0 })
+
+    const [data, setData] = useState({
+        items: [],
+        total: 0,
+        average_rating: 0,
+    })
+
     const [deliveredOrders, setDeliveredOrders] = useState([])
     const [rating, setRating] = useState(5)
     const [content, setContent] = useState('')
@@ -30,6 +38,26 @@ export default function ReviewList({ productId }) {
     const [notice, setNotice] = useState('')
     const [busy, setBusy] = useState(false)
     const [eligibilityLoading, setEligibilityLoading] = useState(false)
+
+    const [viewer, setViewer] = useState(null)
+
+    const closeViewer = useCallback(() => {
+        setViewer(null)
+    }, [])
+
+    const changeViewerImage = useCallback((index) => {
+        setViewer(previous => {
+            if (!previous) return null
+            return { ...previous, activeIndex: index }
+        })
+    }, [])
+
+    function openViewer(images, index) {
+        setViewer({
+            images,
+            activeIndex: index,
+        })
+    }
 
     async function loadReviews() {
         const response = await getProductReviews(productId, {
@@ -48,14 +76,21 @@ export default function ReviewList({ productId }) {
         }
 
         setEligibilityLoading(true)
+
         try {
             const firstResponse = await getMyOrders({
                 status: 'delivered',
                 page: 1,
                 limit: 100,
             })
+
             const firstItems = extractItems(firstResponse)
-            const total = Number(firstResponse?.total ?? firstResponse?.data?.total ?? firstItems.length)
+            const total = Number(
+                firstResponse?.total ??
+                firstResponse?.data?.total ??
+                firstItems.length
+            )
+
             const pageCount = Math.max(1, Math.ceil(total / 100))
             let allOrders = [...firstItems]
 
@@ -65,10 +100,13 @@ export default function ReviewList({ productId }) {
                     page,
                     limit: 100,
                 })
+
                 allOrders = allOrders.concat(extractItems(response))
             }
 
-            setDeliveredOrders(allOrders.filter(order => order.status === 'delivered'))
+            setDeliveredOrders(
+                allOrders.filter(order => order.status === 'delivered')
+            )
         } catch (err) {
             setError(
                 err.response?.data?.detail ||
@@ -86,12 +124,14 @@ export default function ReviewList({ productId }) {
 
         async function load() {
             setError('')
+
             try {
                 const response = await getProductReviews(productId, {
                     page: 1,
                     limit: 100,
                     sort: 'newest',
                 })
+
                 if (active) setData(response)
 
                 if (isAuthenticated) {
@@ -100,8 +140,15 @@ export default function ReviewList({ productId }) {
                         page: 1,
                         limit: 100,
                     })
+
                     const firstItems = extractItems(firstResponse)
-                    const total = Number(firstResponse?.total ?? firstResponse?.data?.total ?? firstItems.length)
+
+                    const total = Number(
+                        firstResponse?.total ??
+                        firstResponse?.data?.total ??
+                        firstItems.length
+                    )
+
                     const pageCount = Math.max(1, Math.ceil(total / 100))
                     let allOrders = [...firstItems]
 
@@ -111,11 +158,18 @@ export default function ReviewList({ productId }) {
                             page,
                             limit: 100,
                         })
-                        allOrders = allOrders.concat(extractItems(orderResponse))
+
+                        allOrders = allOrders.concat(
+                            extractItems(orderResponse)
+                        )
                     }
 
                     if (active) {
-                        setDeliveredOrders(allOrders.filter(order => order.status === 'delivered'))
+                        setDeliveredOrders(
+                            allOrders.filter(
+                                order => order.status === 'delivered'
+                            )
+                        )
                     }
                 } else if (active) {
                     setDeliveredOrders([])
@@ -190,6 +244,7 @@ export default function ReviewList({ productId }) {
             setFiles([])
             setRating(5)
             setNotice('Đã gửi đánh giá.')
+
             await loadReviews()
             await loadDeliveredOrders()
         } catch (err) {
@@ -204,14 +259,27 @@ export default function ReviewList({ productId }) {
     }
 
     async function editReview(item) {
-        const nextContent = window.prompt('Chỉnh sửa nhận xét', item.content || '')
+        const nextContent = window.prompt(
+            'Chỉnh sửa nhận xét',
+            item.content || ''
+        )
+
         if (nextContent === null) return
 
-        const nextRating = window.prompt('Số sao (1–5)', String(item.rating))
+        const nextRating = window.prompt(
+            'Số sao (1–5)',
+            String(item.rating)
+        )
+
         if (nextRating === null) return
 
         const parsedRating = Number(nextRating)
-        if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+
+        if (
+            !Number.isInteger(parsedRating) ||
+            parsedRating < 1 ||
+            parsedRating > 5
+        ) {
             setError('Số sao phải nằm trong khoảng từ 1 đến 5.')
             return
         }
@@ -221,9 +289,14 @@ export default function ReviewList({ productId }) {
                 content: nextContent,
                 rating: parsedRating,
             })
+
             await loadReviews()
         } catch (err) {
-            setError(err.response?.data?.detail || err.message || 'Không thể sửa đánh giá.')
+            setError(
+                err.response?.data?.detail ||
+                err.message ||
+                'Không thể sửa đánh giá.'
+            )
         }
     }
 
@@ -233,9 +306,16 @@ export default function ReviewList({ productId }) {
         try {
             await deleteReview(id)
             await loadReviews()
-            if (isAuthenticated) await loadDeliveredOrders()
+
+            if (isAuthenticated) {
+                await loadDeliveredOrders()
+            }
         } catch (err) {
-            setError(err.response?.data?.detail || err.message || 'Không thể ẩn đánh giá.')
+            setError(
+                err.response?.data?.detail ||
+                err.message ||
+                'Không thể ẩn đánh giá.'
+            )
         }
     }
 
@@ -246,6 +326,7 @@ export default function ReviewList({ productId }) {
                     <p className="section-eyebrow">CUSTOMER VOICES</p>
                     <h2>Đánh giá sản phẩm</h2>
                 </div>
+
                 <strong>
                     {Number(data.average_rating || 0).toFixed(1)} / 5 · {data.total || 0} đánh giá
                 </strong>
@@ -263,17 +344,24 @@ export default function ReviewList({ productId }) {
                                 Chọn sản phẩm trong đơn hàng đã giao
                                 <select
                                     value={orderItemId}
-                                    onChange={event => setOrderItemId(event.target.value)}
+                                    onChange={event =>
+                                        setOrderItemId(event.target.value)
+                                    }
                                     required
                                 >
-                                    <option value="">Chọn đơn hàng / sản phẩm</option>
+                                    <option value="">
+                                        Chọn đơn hàng / sản phẩm
+                                    </option>
+
                                     {eligibleOrderItems.map(item => (
                                         <option
                                             key={item.order_item_id}
                                             value={item.order_item_id}
                                         >
                                             Đơn #{item.order_id} · {item.product_name}
-                                            {item.variant_info ? ` · ${item.variant_info}` : ''}
+                                            {item.variant_info
+                                                ? ` · ${item.variant_info}`
+                                                : ''}
                                         </option>
                                     ))}
                                 </select>
@@ -283,7 +371,9 @@ export default function ReviewList({ productId }) {
                                 Số sao
                                 <select
                                     value={rating}
-                                    onChange={event => setRating(Number(event.target.value))}
+                                    onChange={event =>
+                                        setRating(Number(event.target.value))
+                                    }
                                 >
                                     {[5, 4, 3, 2, 1].map(number => (
                                         <option key={number} value={number}>
@@ -297,7 +387,9 @@ export default function ReviewList({ productId }) {
                                 Nhận xét
                                 <textarea
                                     value={content}
-                                    onChange={event => setContent(event.target.value)}
+                                    onChange={event =>
+                                        setContent(event.target.value)
+                                    }
                                     maxLength="2000"
                                 />
                             </label>
@@ -306,15 +398,28 @@ export default function ReviewList({ productId }) {
                                 Ảnh (tối đa 5)
                                 <input
                                     type="file"
-                                    accept="image/jpeg,image/png,image/webp"
+                                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                                     multiple
-                                    onChange={event =>
-                                        setFiles(Array.from(event.target.files || []).slice(0, 5))
-                                    }
+                                    onChange={event => {
+                                        const selectedFiles = Array.from(event.target.files || [])
+
+                                        if (selectedFiles.some(file => !['image/jpeg', 'image/png'].includes(file.type))) {
+                                            setError('Chỉ chấp nhận ảnh JPG, JPEG hoặc PNG.')
+                                            event.target.value = ''
+                                            setFiles([])
+                                            return
+                                        }
+
+                                        setError('')
+                                         setFiles(selectedFiles.slice(0, 5))
+                                    }}
                                 />
                             </label>
 
-                            <button className="primary-button" disabled={busy}>
+                            <button
+                                className="primary-button"
+                                disabled={busy}
+                            >
                                 {busy ? 'Đang gửi...' : 'Gửi đánh giá'}
                             </button>
                         </>
@@ -332,43 +437,82 @@ export default function ReviewList({ productId }) {
             {notice && <p className="form-success">{notice}</p>}
 
             <div className="review-list">
-                {(data.items || []).map(item => (
-                    <article className="review-card" key={item.review_id}>
-                        <strong>{item.user_name}</strong>
-                        <span>{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</span>
-                        <p>{item.content}</p>
-                        <div className="review-images">
-                            {(item.images || []).map(image => (
-                                <img
-                                    key={image.image_id}
-                                    src={resolveMediaUrl(image.image_url)}
-                                    alt="Ảnh đánh giá"
-                                />
-                            ))}
-                        </div>
-                        {Number(user?.user_id) === Number(item.user_id) && (
-                            <div className="button-row">
-                                <button
-                                    className="text-link"
-                                    onClick={() => editReview(item)}
-                                >
-                                    Sửa đánh giá
-                                </button>
-                                <button
-                                    className="text-link danger-link"
-                                    onClick={() => removeReview(item.review_id)}
-                                >
-                                    Ẩn đánh giá
-                                </button>
+                {(data.items || []).map(item => {
+                    const reviewImages = (item.images || [])
+                        .map(image => resolveMediaUrl(image.image_url))
+                        .filter(Boolean)
+
+                    return (
+                        <article
+                            className="review-card"
+                            key={item.review_id}
+                        >
+                            <strong>{item.user_name}</strong>
+
+                            <span>
+                                {'★'.repeat(item.rating)}
+                                {'☆'.repeat(5 - item.rating)}
+                            </span>
+
+                            <p>{item.content}</p>
+
+                            <div className="review-images">
+                                {reviewImages.map((imageUrl, index) => (
+                                    <button
+                                        type="button"
+                                        key={item.images[index].image_id}
+                                        onClick={() =>
+                                            openViewer(reviewImages, index)
+                                        }
+                                        aria-label={`Xem ảnh đánh giá ${index + 1}`}
+                                    >
+                                        <img
+                                            src={imageUrl}
+                                            alt={`Ảnh đánh giá ${index + 1}`}
+                                            loading="lazy"
+                                        />
+                                    </button>
+                                ))}
                             </div>
-                        )}
-                    </article>
-                ))}
+
+                            {Number(user?.user_id) === Number(item.user_id) && (
+                                <div className="button-row">
+                                    <button
+                                        className="text-link"
+                                        onClick={() => editReview(item)}
+                                    >
+                                        Sửa đánh giá
+                                    </button>
+
+                                    <button
+                                        className="text-link danger-link"
+                                        onClick={() =>
+                                            removeReview(item.review_id)
+                                        }
+                                    >
+                                        Ẩn đánh giá
+                                    </button>
+                                </div>
+                            )}
+                        </article>
+                    )
+                })}
 
                 {!data.items?.length && (
-                    <p className="empty-inline">Chưa có đánh giá cho sản phẩm này.</p>
+                    <p className="empty-inline">
+                        Chưa có đánh giá cho sản phẩm này.
+                    </p>
                 )}
             </div>
+
+            {viewer && (
+                <ReviewImageViewer
+                    images={viewer.images}
+                    activeIndex={viewer.activeIndex}
+                    onClose={closeViewer}
+                    onChange={changeViewerImage}
+                />
+            )}
         </section>
     )
 }

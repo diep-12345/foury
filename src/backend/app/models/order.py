@@ -83,7 +83,7 @@ class Order(Base):
             name="ck_orders_payment_method"
         ),
         CheckConstraint(
-            "payment_status IN ('unpaid','paid','refunded')",
+            "payment_status IN ('unpaid','paid','partially_refunded','refunded')",
             name="ck_orders_payment_status"
         ),
         CheckConstraint(

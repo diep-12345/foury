@@ -1,7 +1,5 @@
 
-import { useEffect, useState } from 'react'
-import { resetStoreFeed, prefetchFirstPage } from '../services/storeFeed.js'
-import { resetRatingCache } from '../components/shop/ProductCard.jsx'
+import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth.js'
 import ProtectedRoute from '../components/common/ProtectedRoute.jsx'
 import ResetPasswordForm from '../components/shop/auth/ResetPasswordForm.jsx'
@@ -24,7 +22,7 @@ import AdminRoutes from './AdminRoutes.jsx'
 
 export default function AppRoutes({
     page,
-    resetToken, 
+    resetToken,
     productId,
     blogId,
     orderId,
@@ -42,25 +40,18 @@ export default function AppRoutes({
     const { user, isAdmin } = useAuth()
     const [checkoutItems, setCheckoutItems] = useState(null)
     const [checkoutVoucherId, setCheckoutVoucherId] = useState(null)
+    const [checkoutSource, setCheckoutSource] = useState('cart')
 
-    // Sang trang chủ hoặc blog thì lần vào cửa hàng sau sẽ làm mới
-    useEffect(() => {
-        if (['home', 'blog', 'blog-detail'].includes(page)) {
-            resetStoreFeed()
-            resetRatingCache()
-            // Tải sẵn trang 1 để bấm vào Cửa hàng là có ngay
-            prefetchFirstPage()
-        }
-    }, [page])
-
-    function handleOpenCheckout(selectedItems = null, voucherId = null) {
+    function handleOpenCheckout(selectedItems = null, voucherId = null, source = 'cart') {
         if (Array.isArray(selectedItems)) {
             if (selectedItems.length === 0) return
             setCheckoutItems(selectedItems)
             setCheckoutVoucherId(voucherId || null)
+            setCheckoutSource(source)
         } else {
             setCheckoutItems(null)
             setCheckoutVoucherId(null)
+            setCheckoutSource('cart')
         }
 
         onOpenCheckout?.(selectedItems)
@@ -81,7 +72,6 @@ export default function AppRoutes({
         )
     }
 
-
     if (page === 'reset-password') {
         return (
             <ResetPasswordForm
@@ -93,7 +83,6 @@ export default function AppRoutes({
             />
         )
     }
-
 
     if (page === 'cart') {
         return (
@@ -120,6 +109,7 @@ export default function AppRoutes({
                 key={JSON.stringify(storeFilters)}
                 initialFilters={storeFilters}
                 onSelectProduct={openProduct}
+                onOpenAuth={onOpenAuth}
             />
         )
     }
@@ -130,6 +120,7 @@ export default function AppRoutes({
                 productId={productId}
                 onBack={() => navigate('store')}
                 onOpenCart={onOpenCart}
+                onBuyNow={items => handleOpenCheckout(items, null, 'direct')}
             />
         )
     }
@@ -143,7 +134,6 @@ export default function AppRoutes({
                         <div className="empty-state">
                             <h2>Bạn chưa đăng nhập</h2>
                             <p>Đăng nhập để xem thông tin tài khoản.</p>
-
                             <button
                                 className="primary-button"
                                 onClick={onOpenAuth}
@@ -221,7 +211,12 @@ export default function AppRoutes({
                         <div className="empty-state">
                             <h2>Bạn chưa đăng nhập</h2>
                             <p>Đăng nhập để xem đánh giá của bạn.</p>
-                            <button className="primary-button" onClick={onOpenAuth}>Đăng nhập</button>
+                            <button
+                                className="primary-button"
+                                onClick={onOpenAuth}
+                            >
+                                Đăng nhập
+                            </button>
                         </div>
                     </main>
                 }
@@ -239,7 +234,6 @@ export default function AppRoutes({
                     <main className="page-container">
                         <div className="empty-state">
                             <h2>Bạn không có quyền truy cập</h2>
-
                             <button
                                 className="secondary-button"
                                 onClick={() => navigate('home')}
@@ -269,6 +263,7 @@ export default function AppRoutes({
         return (
             <Blogs
                 onOpenBlog={openBlog}
+                onOpenAuth={onOpenAuth}
             />
         )
     }
@@ -278,7 +273,7 @@ export default function AppRoutes({
             <Checkout
                 selectedItems={checkoutItems}
                 selectedVoucherId={checkoutVoucherId}
-                onBack={onBackToCart}
+                onBack={() => checkoutSource === 'direct' ? navigate('detail') : onBackToCart()}
                 onOpenAuth={onOpenAuth}
                 onOpenAddresses={() => navigate('addresses')}
             />

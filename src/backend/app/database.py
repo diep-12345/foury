@@ -5,13 +5,14 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
-# Đường dẫn đến thư mục C:\Users\ADMIN
-BASE_DIR = Path(__file__).resolve().parents[3]
+CURRENT_DIR = Path(__file__).resolve().parent
 
-# Đọc file .env ở thư mục gốc repository
-ENV_PATH = BASE_DIR / ".env"
-load_dotenv(dotenv_path=ENV_PATH, override=True)
-
+# Tìm file .env từ thư mục hiện tại đi ngược lên repository root
+for parent in CURRENT_DIR.parents:
+    env_path = parent / ".env"
+    if env_path.is_file():
+        load_dotenv(dotenv_path=env_path, override=False)
+        break
 
 DATABASE_URL = URL.create(
     drivername="postgresql+psycopg",
@@ -19,7 +20,7 @@ DATABASE_URL = URL.create(
     password=os.getenv("DB_PASSWORD"),
     host=os.getenv("DB_HOST"),
     port=int(os.getenv("DB_PORT", 15432)),
-    database=os.getenv("DB_NAME")
+    database=os.getenv("DB_NAME"),
 )
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
@@ -27,7 +28,7 @@ engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False,
-    autocommit=False
+    autocommit=False,
 )
 
 class Base(DeclarativeBase):

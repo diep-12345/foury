@@ -11,8 +11,85 @@ from app.schemas.membership import (
 from app.models.membership_tier import MembershipTier
 from app.repositories import membership_repository as membership_repo
 from app.repositories import voucher_repository as voucher_repo
+from app.repositories import membership_repository
 
 VN_TZ = timezone(timedelta(hours=7))
+RANK_ALIASES: dict[str, list[str]] = {
+    "diamond": ["diamond", "kim cuong", "kim cương"],
+    "gold": ["gold", "vang", "vàng", "vip"],
+    "silver": ["silver", "bac", "bạc"],
+    "bronze": ["bronze", "dong", "đồng", "regular"],
+}
+
+
+
+def get_membership_tiers(db: Session):
+    return (
+        db.query(MembershipTier)
+        .order_by(MembershipTier.tier_level.asc())
+        .all()
+    )
+
+
+def create_membership_tier(db: Session, data):
+    payload = data.model_dump()
+    existing = db.query(MembershipTier).filter(
+        (MembershipTier.code == payload["code"])
+        | (MembershipTier.name == payload["name"])
+        | (MembershipTier.tier_level == payload["tier_level"])
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="Code, tên hoặc cấp hạng đã tồn tại",
+        )
+    return membership_repository.create_membership_tier(db, payload)
+
+
+def update_membership_tier(db: Session, tier_id: int, data):
+    tier = membership_repository.get_membership_tier(db, tier_id)
+    if tier is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hạng")
+
+    payload = data.model_dump(exclude_unset=True)
+    if not payload:
+        raise HTTPException(
+            status_code=422,
+            detail="Bạn chưa cung cấp thông tin cần cập nhật",
+        )
+
+    code = payload.get("code", tier.code)
+    name = payload.get("name", tier.name)
+    level = payload.get("tier_level", tier.tier_level)
+    existing = db.query(MembershipTier).filter(
+        MembershipTier.tier_id != tier_id,
+        (
+            (MembershipTier.code == code)
+            | (MembershipTier.name == name)
+            | (MembershipTier.tier_level == level)
+        ),
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="Code, tên hoặc cấp hạng đã tồn tại",
+        )
+
+    return membership_repository.update_membership_tier(db, tier, payload)
+
+
+def delete_membership_tier(db: Session, tier_id: int):
+    tier = membership_repository.get_membership_tier(db, tier_id)
+    if tier is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hạng")
+
+    if tier.users:
+        raise HTTPException(
+            status_code=409,
+            detail="Không thể xóa hạng đang được gán cho người dùng",
+        )
+
+    membership_repository.delete_membership_tier(db, tier)
 
 def review_membership_tiers(
     db: Session,
