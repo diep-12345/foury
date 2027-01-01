@@ -85,6 +85,7 @@ class ProductResponse(BaseModel):
     base_price: Decimal
     sale_price: Decimal | None
     status: str
+    is_favorite: bool = False
     variants: list[ProductVariantResponse] = Field(default_factory=list)
     images: list[ProductImageResponse] = Field(default_factory=list)
 

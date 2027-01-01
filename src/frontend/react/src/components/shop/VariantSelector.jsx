@@ -1,6 +1,7 @@
 // Thành phần VariantSelector sẽ được tách từ giao diện hiện tại khi có nghiệp vụ tương ứng.
 
 import { useEffect, useMemo, useState } from 'react'
+import { sortSizes } from '../../utils/sortSizes.js'
 
 export default function VariantSelector({
     variants = [],
@@ -39,9 +40,11 @@ export default function VariantSelector({
     )
 
     const sizes = useMemo(
-        () => [...new Set(
-            availableVariants.map(item => item.size).filter(Boolean)
-        )],
+        () => sortSizes(
+            new Set(
+                availableVariants.map(item => item.size).filter(Boolean)
+            )
+        ),
         [availableVariants]
     )
 

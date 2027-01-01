@@ -1,10 +1,10 @@
-
 import { useRef, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext.jsx'
+import ForgotPasswordForm from '../shop/auth/ForgotPasswordForm.jsx'
 import '../../styles/Auth.css'
 
 export default function AuthModal({ open, onClose }) {
-    const { login, register, forgotPassword } = useAuth()
+    const { login, register } = useAuth()
 
     const [mode, setMode] = useState('login')
     const [email, setEmail] = useState('')
@@ -27,8 +27,11 @@ export default function AuthModal({ open, onClose }) {
         setMode('login')
         setError('')
         setNotice('')
+        setEmail('')
         setPassword('')
         setConfirmPassword('')
+        setShowPassword(false)
+        setShowConfirmPassword(false)
         onClose()
     }
 
@@ -94,18 +97,18 @@ export default function AuthModal({ open, onClose }) {
                 setNotice('Đăng ký thành công. Vui lòng kiểm tra email để xác nhận tài khoản.')
                 setPassword('')
                 setConfirmPassword('')
-            } else {
-                await forgotPassword(email)
-                setNotice('Yêu cầu đặt lại mật khẩu đã được gửi. Vui lòng kiểm tra email.')
             }
         } catch (err) {
             const fallback = mode === 'login'
                 ? 'Đăng nhập thất bại'
-                : mode === 'register'
-                    ? 'Đăng ký thất bại'
-                    : 'Không thể gửi yêu cầu đặt lại mật khẩu'
+                : 'Đăng ký thất bại'
 
-            setError(err.message || fallback)
+            setError(
+                err.response?.data?.detail ||
+                err.response?.data?.message ||
+                err.message ||
+                fallback
+            )
         } finally {
             setLoading(false)
         }
@@ -167,176 +170,203 @@ export default function AuthModal({ open, onClose }) {
                     </p>
                 </div>
 
-                <form className="foury-auth-form" onSubmit={handleSubmit}>
-                    {mode === 'register' && (
-                        <div className="foury-auth-row">
-                            <label className="foury-auth-field">
-                                <span>Họ</span>
-                                <input
-                                    type="text"
-                                    value={lastName}
-                                    onChange={e => setLastName(e.target.value)}
-                                    placeholder="Nguyễn"
-                                    required
-                                    autoComplete="family-name"
-                                />
-                            </label>
-
-                            <label className="foury-auth-field">
-                                <span>Tên</span>
-                                <input
-                                    type="text"
-                                    value={firstName}
-                                    onChange={e => setFirstName(e.target.value)}
-                                    placeholder="An"
-                                    required
-                                    autoComplete="given-name"
-                                />
-                            </label>
-                        </div>
-                    )}
-
-                    <label className="foury-auth-field">
-                        <span>Email</span>
-                        <input
-                            type="email"
-                            value={email}
-                            onChange={e => setEmail(e.target.value)}
-                            placeholder="example@email.com"
-                            required
-                            autoComplete="email"
-                        />
-                    </label>
-
-                    {mode === 'register' && (
+                {mode === 'forgot' ? (
+                    <div className="foury-auth-form">
                         <label className="foury-auth-field">
-                            <span>Số điện thoại</span>
+                            <span>Email</span>
                             <input
-                                type="tel"
-                                value={phone}
-                                onChange={e => setPhone(e.target.value)}
-                                placeholder="Nhập số điện thoại"
-                                pattern="(03|05|07|08|09)[0-9]{8}"
+                                type="email"
+                                value={email}
+                                onChange={e => setEmail(e.target.value)}
+                                placeholder="example@email.com"
                                 required
-                                autoComplete="tel"
+                                autoComplete="email"
                             />
-                            <small>Dùng để đăng nhập và nhận hàng.</small>
                         </label>
-                    )}
 
-                   {mode !== 'forgot' && (
-    <label className="foury-auth-field foury-auth-password">
-        <span>Mật khẩu</span>
-        <div className="foury-auth-input-wrap">
-            <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder={mode === 'register'
-                    ? 'Nhập mật khẩu'
-                    : 'Nhập mật khẩu'}
-                minLength={mode === 'register' ? 8 : undefined}
-                required
-                autoComplete={mode === 'register'
-                    ? 'new-password'
-                    : 'current-password'}
-            />
+                        <ForgotPasswordForm
+                            email={email}
+                            onRequested={message => {
+                                setNotice(message)
+                                setError('')
+                            }}
+                        />
 
-            <button
-                type="button"
-                onClick={() => setShowPassword(v => !v)}
-                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-                <i className={showPassword
-                    ? 'fa-solid fa-eye-slash'
-                    : 'fa-solid fa-eye'} />
-            </button>
-        </div>
-    </label>
-)}
+                        {notice && (
+                            <p className="foury-auth-message success">
+                                {notice}
+                            </p>
+                        )}
+                    </div>
+                ) : (
+                    <form className="foury-auth-form" onSubmit={handleSubmit}>
+                        {mode === 'register' && (
+                            <div className="foury-auth-row">
+                                <label className="foury-auth-field">
+                                    <span>Họ</span>
+                                    <input
+                                        type="text"
+                                        value={lastName}
+                                        onChange={e => setLastName(e.target.value)}
+                                        placeholder="Nguyễn"
+                                        required
+                                        autoComplete="family-name"
+                                    />
+                                </label>
 
-{mode === 'register' && (
-    <>
-        <p className="foury-auth-hint">
-           • Mật khẩu cần có ít nhất 8 ký tự.
-        </p>
-        <p className="foury-auth-hint2">
-            • Bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
-        </p>
-    </>
-)}
+                                <label className="foury-auth-field">
+                                    <span>Tên</span>
+                                    <input
+                                        type="text"
+                                        value={firstName}
+                                        onChange={e => setFirstName(e.target.value)}
+                                        placeholder="An"
+                                        required
+                                        autoComplete="given-name"
+                                    />
+                                </label>
+                            </div>
+                        )}
 
-{mode === 'register' && (
-    <label className="foury-auth-field foury-auth-password">
-        <span>Xác nhận mật khẩu</span>
-        <div className="foury-auth-input-wrap">
-            <input
-                type={showConfirmPassword ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={e => setConfirmPassword(e.target.value)}
-                placeholder="Nhập lại mật khẩu"
-                required
-                autoComplete="new-password"
-            />
+                        <label className="foury-auth-field">
+                            <span>Email</span>
+                            <input
+                                type="email"
+                                value={email}
+                                onChange={e => setEmail(e.target.value)}
+                                placeholder="example@email.com"
+                                required
+                                autoComplete="email"
+                            />
+                        </label>
 
-            <button
-                type="button"
-                onClick={() => setShowConfirmPassword(v => !v)}
-                aria-label={showConfirmPassword
-                    ? 'Ẩn mật khẩu'
-                    : 'Hiện mật khẩu'}
-            >
-                <i className={showConfirmPassword
-                    ? 'fa-solid fa-eye-slash'
-                    : 'fa-solid fa-eye'} />
-            </button>
-        </div>
-    </label>
-)}
+                        {mode === 'register' && (
+                            <label className="foury-auth-field">
+                                <span>Số điện thoại</span>
+                                <input
+                                    type="tel"
+                                    value={phone}
+                                    onChange={e => setPhone(e.target.value)}
+                                    placeholder="Nhập số điện thoại"
+                                    pattern="(03|05|07|08|09)[0-9]{8}"
+                                    required
+                                    autoComplete="tel"
+                                />
+                                <small>Dùng để đăng nhập và nhận hàng.</small>
+                            </label>
+                        )}
 
-                    {mode === 'login' && (
-                        <div className="foury-auth-forgot">
-                            <button
-                                type="button"
-                                onClick={() => switchMode('forgot')}
-                            >
-                                Quên mật khẩu?
-                            </button>
-                        </div>
-                    )}
+                        <label className="foury-auth-field foury-auth-password">
+                            <span>Mật khẩu</span>
+                            <div className="foury-auth-input-wrap">
+                                <input
+                                    type={showPassword ? 'text' : 'password'}
+                                    value={password}
+                                    onChange={e => setPassword(e.target.value)}
+                                    placeholder="Nhập mật khẩu"
+                                    minLength={mode === 'register' ? 8 : undefined}
+                                    required
+                                    autoComplete={mode === 'register'
+                                        ? 'new-password'
+                                        : 'current-password'}
+                                />
 
-                    {error && (
-                        <p className="foury-auth-message error">
-                            {error}
-                        </p>
-                    )}
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword(v => !v)}
+                                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                >
+                                    <i className={showPassword
+                                        ? 'fa-solid fa-eye-slash'
+                                        : 'fa-solid fa-eye'} />
+                                </button>
+                            </div>
+                        </label>
 
-                    {notice && (
-                        <p className="foury-auth-message success">
-                            {notice}
-                        </p>
-                    )}
+                        {mode === 'register' && (
+                            <>
+                                <p className="foury-auth-hint">
+                                    • Mật khẩu cần có ít nhất 8 ký tự.
+                                </p>
+                                <p className="foury-auth-hint2">
+                                    • Bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
+                                </p>
+                            </>
+                        )}
 
-                    <button
-                        type="submit"
-                        className="foury-auth-submit"
-                        disabled={loading}
-                    >
-                        {loading
-                            ? 'Vui lòng chờ...'
-                            : mode === 'login'
-                                ? 'Đăng nhập'
-                                : mode === 'register'
-                                    ? 'Tạo tài khoản'
-                                    : 'Gửi yêu cầu'}
-                    </button>
-                </form>
+                        {mode === 'register' && (
+                            <label className="foury-auth-field foury-auth-password">
+                                <span>Xác nhận mật khẩu</span>
+                                <div className="foury-auth-input-wrap">
+                                    <input
+                                        type={showConfirmPassword ? 'text' : 'password'}
+                                        value={confirmPassword}
+                                        onChange={e => setConfirmPassword(e.target.value)}
+                                        placeholder="Nhập lại mật khẩu"
+                                        required
+                                        autoComplete="new-password"
+                                    />
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowConfirmPassword(v => !v)}
+                                        aria-label={showConfirmPassword
+                                            ? 'Ẩn mật khẩu'
+                                            : 'Hiện mật khẩu'}
+                                    >
+                                        <i className={showConfirmPassword
+                                            ? 'fa-solid fa-eye-slash'
+                                            : 'fa-solid fa-eye'} />
+                                    </button>
+                                </div>
+                            </label>
+                        )}
+
+                        {mode === 'login' && (
+                            <div className="foury-auth-forgot">
+                                <button
+                                    type="button"
+                                    onClick={() => switchMode('forgot')}
+                                >
+                                    Quên mật khẩu?
+                                </button>
+                            </div>
+                        )}
+
+                        {error && (
+                            <p className="foury-auth-message error">
+                                {error}
+                            </p>
+                        )}
+
+                        {notice && (
+                            <p className="foury-auth-message success">
+                                {notice}
+                            </p>
+                        )}
+
+                        <button
+                            type="submit"
+                            className="foury-auth-submit"
+                            disabled={loading}
+                        >
+                            {loading
+                                ? 'Vui lòng chờ...'
+                                : mode === 'login'
+                                    ? 'Đăng nhập'
+                                    : 'Tạo tài khoản'}
+                        </button>
+                    </form>
+                )}
 
                 <div className="foury-auth-switch">
                     {mode === 'login' && (
                         <p>
                             Bạn chưa có tài khoản?
-                            <button onClick={() => switchMode('register')}>
+                            <button
+                                type="button"
+                                onClick={() => switchMode('register')}
+                            >
                                 Đăng ký ngay
                             </button>
                         </p>
@@ -345,7 +375,10 @@ export default function AuthModal({ open, onClose }) {
                     {mode === 'register' && (
                         <p>
                             Đã có tài khoản?
-                            <button onClick={() => switchMode('login')}>
+                            <button
+                                type="button"
+                                onClick={() => switchMode('login')}
+                            >
                                 Đăng nhập ngay
                             </button>
                         </p>
@@ -354,7 +387,10 @@ export default function AuthModal({ open, onClose }) {
                     {mode === 'forgot' && (
                         <p>
                             Nhớ lại mật khẩu?
-                            <button onClick={() => switchMode('login')}>
+                            <button
+                                type="button"
+                                onClick={() => switchMode('login')}
+                            >
                                 Quay lại đăng nhập
                             </button>
                         </p>

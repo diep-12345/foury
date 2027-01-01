@@ -9,6 +9,10 @@ export default function useEmailVerification() {
     const verifyCalled = useRef(false)
 
     useEffect(() => {
+        if (window.location.pathname.replace(/\/+$/, '') === '/reset-password') {
+            return
+        }
+
         const token = new URLSearchParams(window.location.search).get('token')
 
         if (!token || verifyCalled.current) return

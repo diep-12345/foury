@@ -1,12 +1,17 @@
 
 from decimal import Decimal
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.product_image import ProductImage
+from app.utils.search import (
+    normalize_search_text,
+    normalized_text_column,
+    ilike_contains,
+)
 
 
 def get_all_products(
@@ -18,6 +23,7 @@ def get_all_products(
     size: str | None = None,
     color: str | None = None,
     sort: str = "newest",
+    exclude_ids: list[int] | None = None,
     status: str = "active",
     page: int = 1,
     limit: int = 12
@@ -27,8 +33,17 @@ def get_all_products(
     if status is not None:
         query = query.filter(Product.status == status)
 
+    if exclude_ids:
+        query = query.filter(
+            Product.product_id.not_in(exclude_ids)
+        )
+
     if keyword:
-        query = query.filter(Product.name.ilike(f"%{keyword}%"))
+        normalized_keyword = normalize_search_text(keyword)
+        if normalized_keyword:
+            query = query.filter(
+                ilike_contains(Product.name, normalized_keyword)
+            )
 
     if category_id is not None:
         query = query.filter(Product.category_id == category_id)
@@ -52,8 +67,9 @@ def get_all_products(
             query = query.filter(ProductVariant.size == size)
 
         if color is not None:
+            normalized_color = normalize_search_text(color)
             query = query.filter(
-                ProductVariant.color.ilike(color)
+                ilike_contains(ProductVariant.color, normalized_color)
             )
 
     # Đếm số sản phẩm duy nhất, tránh đếm trùng do JOIN
@@ -74,7 +90,8 @@ def get_all_products(
         )
     else:
         query = query.order_by(
-            Product.created_at.desc()
+            Product.created_at.desc(),
+            Product.product_id.desc()
         )
 
     products = (
@@ -100,6 +117,22 @@ def get_product_by_id(db: Session, product_id: int):
         )
         .filter(Product.product_id == product_id)
         .first()
+    )
+
+
+def get_product_favorite_ids(db: Session, product_ids: list[int], user_id: int):
+    if not product_ids:
+        return set()
+
+    from app.models.product_favorite import ProductFavorite
+
+    return set(
+        db.scalars(
+            select(ProductFavorite.product_id).where(
+                ProductFavorite.user_id == user_id,
+                ProductFavorite.product_id.in_(product_ids),
+            )
+        ).all()
     )
 
 

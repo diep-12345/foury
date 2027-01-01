@@ -16,15 +16,8 @@ CREATE INDEX IF NOT EXISTS idx_products_category_status_created
 CREATE INDEX IF NOT EXISTS idx_products_status_effective_price
     ON products(status, (COALESCE(sale_price, base_price)));
 
-CREATE INDEX IF NOT EXISTS idx_product_variants_product_id
-    ON product_variants(product_id);
-
 CREATE INDEX IF NOT EXISTS idx_product_images_product_color
     ON product_images(product_id, color, is_primary DESC);
-
--- 3. Giỏ hàng
-CREATE INDEX IF NOT EXISTS idx_cart_items_cart_id
-    ON cart_items(cart_id);
 
 -- 4. Đơn hàng và chi tiết đơn hàng
 CREATE INDEX IF NOT EXISTS idx_orders_user_created

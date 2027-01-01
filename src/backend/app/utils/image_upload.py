@@ -16,6 +16,11 @@ ALLOWED_FORMATS = {
     "PNG": ".png",
 }
 
+ALLOWED_MIME_TYPES = {
+    "image/jpeg",
+    "image/png",
+}
+
 ALLOWED_FOLDERS = {
     "avatars",
     "products",
@@ -23,6 +28,9 @@ ALLOWED_FOLDERS = {
     "blogs",
     "returns",
 }
+
+JPEG_SIGNATURE = b"\xff\xd8\xff"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 IMAGE_URL_PATTERN = re.compile(
@@ -40,6 +48,13 @@ def is_valid_image_url(image_url: str | None, folder: str) -> bool:
     return bool(match) and match.group("folder") == folder
 
 
+def _has_supported_image_signature(content: bytes) -> bool:
+    return (
+        content.startswith(JPEG_SIGNATURE)
+        or content.startswith(PNG_SIGNATURE)
+    )
+
+
 def save_image(file: UploadFile, folder: str) -> str:
     if folder not in ALLOWED_FOLDERS:
         raise HTTPException(
@@ -50,6 +65,12 @@ def save_image(file: UploadFile, folder: str) -> str:
     try:
         file.file.seek(0)
         content = file.file.read(MAX_FILE_SIZE + 1)
+
+        if file.content_type not in ALLOWED_MIME_TYPES:
+            raise HTTPException(
+                status_code=415,
+                detail="Unsupported media type",
+            )
 
         if not content:
             raise HTTPException(
@@ -63,6 +84,12 @@ def save_image(file: UploadFile, folder: str) -> str:
                 detail="Image size must not exceed 5MB"
             )
 
+        if not _has_supported_image_signature(content):
+            raise HTTPException(
+                status_code=422,
+                detail="Invalid image file"
+            )
+
         try:
             image = Image.open(BytesIO(content))
             image_format = image.format
@@ -71,6 +98,17 @@ def save_image(file: UploadFile, folder: str) -> str:
                 raise HTTPException(
                     status_code=422,
                     detail="Only JPEG and PNG images are allowed"
+                )
+
+            expected_mime = (
+                "image/jpeg"
+                if image_format == "JPEG"
+                else "image/png"
+            )
+            if file.content_type != expected_mime:
+                raise HTTPException(
+                    status_code=415,
+                    detail="File MIME type does not match file content",
                 )
 
             image.verify()
@@ -98,11 +136,18 @@ def save_image(file: UploadFile, folder: str) -> str:
 
         save_path = save_dir / filename
 
-        image.save(
-            save_path,
-            format=image_format,
-            optimize=True
-        )
+        temporary_path = save_path.with_suffix(".tmp")
+
+        try:
+            image.save(
+                temporary_path,
+                format=image_format,
+                optimize=True,
+            )
+            temporary_path.replace(save_path)
+        finally:
+            if temporary_path.exists():
+                temporary_path.unlink(missing_ok=True)
 
         return f"/uploads/{folder}/{filename}"
 

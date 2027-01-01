@@ -92,15 +92,6 @@ def resolve_payment_status(order_status: str, payment_method: str) -> str:
 
     return "unpaid"
 
-# Tính phí vận chuyển dựa trên tổng tiền hàng và tỉnh,thành phố nhận hàng.
-def calc_shipping_fee(subtotal: int, province: str) -> int:
-    if subtotal >= 300_000:
-        return 0
-    is_major_city = any(k in province.lower() for k in ("hà nội", "hồ chí minh"))
-    if is_major_city:
-        return random.choice([15_000, 20_000, 22_000])
-    return random.choice([28_000, 30_000, 35_000])
-
 
 def load_variants_from_db(cur) -> list[dict]:
     cur.execute("""
@@ -226,7 +217,7 @@ def pick_and_apply_voucher(
     chosen = random.choice(top_pool)
 
     if chosen["discount_type"] == "percent":
-        discount = int(subtotal * chosen["discount_value"] / 100)
+        discount = subtotal * chosen["discount_value"] // 100
         if chosen["max_discount_amount"] is not None:
             discount = min(discount, chosen["max_discount_amount"])
     else:
@@ -474,8 +465,7 @@ def gen_carts_orders(
             cur_tier_level,
             used_user_vouchers,
         )
-        shipping_fee = calc_shipping_fee(subtotal, province)
-        total_amount = subtotal - discount_amount + shipping_fee
+        total_amount = subtotal - discount_amount
         note = random.choice(ORDER_NOTES) if random.random() < 0.20 else None
 
         if status == "delivered":
@@ -489,7 +479,6 @@ def gen_carts_orders(
             voucher_id,
             discount_amount,
             total_amount,
-            shipping_fee,
             draft["payment_method"],
             draft["payment_status"],
             status,
@@ -508,7 +497,7 @@ def gen_carts_orders(
     sql_insert_orders = """
         INSERT INTO orders (
             user_id, shipping_name, shipping_phone, shipping_address,
-            voucher_id, discount_amount, total_amount, shipping_fee,
+            voucher_id, discount_amount, total_amount,
             payment_method, payment_status, status, note, created_at, updated_at
         )
         VALUES %s
@@ -600,6 +589,50 @@ def gen_carts_orders(
         RETURNING order_item_id
     """
     inserted_oi_ids = [r[0] for r in batch_insert_returning(cur, sql_insert_oi, oi_rows, batch_size=3000)]
+
+    if inserted_order_ids:
+        cur.execute(
+            """
+            WITH base AS (
+                SELECT
+                    oi.order_item_id,
+                    oi.order_id,
+                    o.discount_amount AS discount,
+                    oi.unit_price * oi.quantity AS line_amount,
+                    SUM(oi.unit_price * oi.quantity)
+                        OVER (PARTITION BY oi.order_id) AS subtotal
+                FROM order_items oi
+                JOIN orders o ON o.order_id = oi.order_id
+                WHERE oi.order_id = ANY(%s)
+            ),
+            shares AS (
+                SELECT
+                    base.*,
+                    div(discount * line_amount, subtotal) AS base_share,
+                    mod(discount * line_amount, subtotal) AS remainder
+                FROM base
+                WHERE subtotal > 0
+            ),
+            ranked AS (
+                SELECT
+                    shares.*,
+                    row_number() OVER (
+                        PARTITION BY order_id
+                        ORDER BY remainder DESC, order_item_id
+                    ) AS remainder_rank,
+                    discount - SUM(base_share) OVER (
+                        PARTITION BY order_id
+                    ) AS remainder_units
+                FROM shares
+            )
+            UPDATE order_items oi
+            SET discount_amount = r.base_share
+                + CASE WHEN r.remainder_rank <= r.remainder_units THEN 1 ELSE 0 END
+            FROM ranked r
+            WHERE r.order_item_id = oi.order_item_id
+            """,
+            (inserted_order_ids,),
+        )
 
     if history_rows:
         batch_insert(

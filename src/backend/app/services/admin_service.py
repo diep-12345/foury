@@ -6,7 +6,6 @@ from app.repositories import admin_log_repository
 from app.repositories import admin_dashboard_repository
 from app.repositories.user_repository import (
     count_users,
-    get_all_users,
     get_users_paged,
     get_user_by_id,
     update_user_role,

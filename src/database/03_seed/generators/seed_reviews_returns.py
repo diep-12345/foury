@@ -320,15 +320,17 @@ def gen_reviews_returns(
         target_oids = [m["order_id"] for m in return_meta]
         cur.execute(
             """
-            SELECT order_id, order_item_id, quantity, unit_price
+            SELECT order_id, order_item_id, quantity, unit_price, discount_amount
             FROM order_items
             WHERE order_id = ANY(%s)
             """,
             (target_oids,),
         )
         oi_by_order = {}
-        for oid, oi_id, qty, uprice in cur.fetchall():
-            oi_by_order.setdefault(oid, []).append((oi_id, qty, uprice))
+        for oid, oi_id, qty, uprice, discount in cur.fetchall():
+            oi_by_order.setdefault(oid, []).append(
+                (oi_id, qty, uprice, discount)
+            )
 
         for ret_id, meta in zip(inserted_return_ids, return_meta):
             oid = meta["order_id"]
@@ -336,10 +338,11 @@ def gen_reviews_returns(
             refund_total = 0
             if items:
                 chosen_items = random.sample(items, random.randint(1, len(items)))
-                for oi_id, qty, uprice in chosen_items:
+                for oi_id, qty, uprice, discount in chosen_items:
                     ret_qty = random.randint(1, qty)
                     return_items_rows.append((ret_id, oi_id, ret_qty, uprice))
-                    refund_total += ret_qty * uprice
+                    net_line_amount = int(uprice * qty - discount)
+                    refund_total += net_line_amount * ret_qty // qty
 
             # Ảnh minh chứng (1-3 ảnh)
             for idx in range(1, random.randint(1, 3) + 1):
@@ -371,14 +374,18 @@ def gen_reviews_returns(
                     meta["updated_at"],
                 ))
 
-            # Giao dịch hoàn tiền thực tế (chỉ khi đã refunded và có số tiền > 0)
-            if meta["refund_status"] == "refunded" and refund_total > 0:
+            # Lưu cả khoản hoàn 0 đồng để trạng thái refund luôn có bản ghi đối soát.
+            if meta["refund_status"] == "refunded":
                 refunds_rows.append((
                     ret_id,
                     refund_total,
-                    "bank_transfer",
-                    f"REF-{oid}-{ret_id}",
-                    f"Hoàn tiền qua {meta['bank_name']}",
+                    "bank_transfer" if refund_total > 0 else "no_payment_due",
+                    f"REF-{oid}-{ret_id}" if refund_total > 0 else None,
+                    (
+                        f"Hoàn tiền qua {meta['bank_name']}"
+                        if refund_total > 0
+                        else "Không phát sinh tiền hoàn sau khi áp dụng voucher"
+                    ),
                     "refunded",
                     meta["decided_by"],
                     random_after(meta["updated_at"], min_hours=1, max_hours=24),

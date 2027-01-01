@@ -47,7 +47,7 @@ def _validate_blog_image_url(image_url: str | None):
         )
 
 
-def _build_blog_response(blog):
+def _build_blog_response(blog, is_liked: bool = False):
     return BlogResponse(
         blog_id=blog.blog_id,
         user_id=blog.user_id,
@@ -55,6 +55,7 @@ def _build_blog_response(blog):
         content=blog.content,
         thumbnail_url=blog.thumbnail_url,
         status=blog.status,
+        is_liked=is_liked,
         created_at=blog.created_at,
         author=BlogAuthorResponse(
             user_id=blog.user.user_id,
@@ -111,6 +112,7 @@ def _get_comment_or_404(db: Session, comment_id: int):
 
 def get_blogs(
     db: Session,
+    title: str | None = None,
     keyword: str | None = None,
     author_name: str | None = None,
     start_date: date | None = None,
@@ -118,7 +120,9 @@ def get_blogs(
     page: int = 1,
     limit: int = 10,
     include_hidden: bool = False,
+    user_id: int | None = None,
 ):
+    title = title.strip() if title else None
     keyword = keyword.strip() if keyword else None
     author_name = author_name.strip() if author_name else None
 
@@ -130,6 +134,7 @@ def get_blogs(
 
     items, total = blog_repository.get_blogs(
         db=db,
+        title=title or None,
         keyword=keyword or None,
         author_name=author_name or None,
         start_date=start_date,
@@ -140,14 +145,40 @@ def get_blogs(
     )
 
     return BlogListResponse(
-        items=[_build_blog_response(blog) for blog in items],
+        items=[
+            _build_blog_response(
+                blog,
+                blog_repository.is_blog_liked(db, blog.blog_id, user_id),
+            )
+            for blog in items
+        ],
         total=total
     )
 
 
-def get_blog_detail(db: Session, blog_id: int):
+def get_blog_detail(db: Session, blog_id: int, user_id: int | None = None):
     blog = _get_blog_or_404(db, blog_id)
-    return _build_blog_response(blog)
+    return _build_blog_response(
+        blog,
+        blog_repository.is_blog_liked(db, blog.blog_id, user_id),
+    )
+
+
+def update_blog_status(db: Session, blog_id: int, new_status: str):
+    blog = blog_repository.get_blog_by_id(db, blog_id)
+
+    if blog is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy bài viết"
+        )
+
+    updated = blog_repository.update_blog_status(
+        db=db,
+        blog=blog,
+        new_status=new_status,
+    )
+    return _build_blog_response(updated)
 
 
 def update_blog_status(db: Session, blog_id: int, new_status: str):
@@ -422,11 +453,12 @@ def update_blog_comment_status(
 # BLOG STATS
 # =========================
 
-def get_blog_stats(db: Session, blog_id: int):
+def get_blog_stats(db: Session, blog_id: int, user_id: int | None = None):
     _get_blog_or_404(db, blog_id)
 
     return BlogStatsResponse(
         blog_id=blog_id,
         like_count=blog_repository.count_blog_likes(db, blog_id),
-        comment_count=blog_repository.count_blog_comments(db, blog_id)
+        comment_count=blog_repository.count_blog_comments(db, blog_id),
+        is_liked=blog_repository.is_blog_liked(db, blog_id, user_id),
     )

@@ -1,10 +1,9 @@
 
-from sqlalchemy import func ,or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.user import User
 from app.models.membership_tier import MembershipTier
-from app.services.membership_service import RANK_ALIASES
 
 
 def get_user_by_email(db: Session, email: str):
@@ -79,56 +78,6 @@ def get_password_hash_by_user_id(db: Session, user_id: int):
     user = get_user_by_id(db, user_id)
 
     return user.password_hash if user else None
-
-def _apply_user_filters(
-    query,
-    role: str | None = None,
-    rank: str | None = None,
-    status: str | None = None,
-    keyword: str | None = None,
-):
-    if role and role != "all":
-        query = query.filter(User.role == role)
-
-    if rank and rank != "all":
-        rank_clean = rank.strip().lower()
-        query = query.outerjoin(
-            MembershipTier, User.tier_id == MembershipTier.tier_id
-        ).filter(func.lower(MembershipTier.code) == rank_clean)
-
-    if status == "active":
-        query = query.filter(User.is_active.is_(True))
-    elif status == "blocked":
-        query = query.filter(User.is_active.is_(False))
-
-    if keyword and keyword.strip():
-        kw = f"%{keyword.strip()}%"
-        query = query.filter(
-            or_(
-                User.full_name.ilike(kw),
-                User.email.ilike(kw),
-                User.phone.ilike(kw),
-            )
-        )
-
-    return query
-
-def count_users(
-    db: Session,
-    role: str | None = None,
-    rank: str | None = None,
-    status: str | None = None,
-    keyword: str | None = None,
-) -> int:
-    query = db.query(func.count(User.user_id))
-    query = _apply_user_filters(
-        query=query,
-        role=role,
-        rank=rank,
-        status=status,
-        keyword=keyword,
-    )
-    return int(query.scalar() or 0)
 
 def get_all_users(
     db: Session,

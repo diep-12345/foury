@@ -2,7 +2,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class MembershipTierResponse(BaseModel):
@@ -14,6 +14,24 @@ class MembershipTierResponse(BaseModel):
     tier_level: int
     min_spent: Decimal
     min_orders: int
+    description: str | None = None
+
+
+class MembershipTierCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=50)
+    tier_level: int = Field(ge=1)
+    min_spent: Decimal = Field(ge=0)
+    min_orders: int = Field(ge=0)
+    description: str | None = None
+
+
+class MembershipTierUpdate(BaseModel):
+    code: str | None = Field(default=None, min_length=1, max_length=20)
+    name: str | None = Field(default=None, min_length=1, max_length=50)
+    tier_level: int | None = Field(default=None, ge=1)
+    min_spent: Decimal | None = Field(default=None, ge=0)
+    min_orders: int | None = Field(default=None, ge=0)
     description: str | None = None
 
 

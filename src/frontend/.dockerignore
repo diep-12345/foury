@@ -1,0 +1,9 @@
+react/node_modules
+react/dist
+react/.git
+react/.gitignore
+react/npm-debug.log
+react/.env
+react/.env.*
+!react/.env.example
+react/README.md

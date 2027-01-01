@@ -28,6 +28,18 @@ export default function App() {
         setAuthOpen(true)
     }
 
+    useEffect(() => {
+        function handleOpenAuth() {
+            setAuthOpen(true)
+        }
+
+        window.addEventListener('foury:open-auth', handleOpenAuth)
+
+        return () => {
+            window.removeEventListener('foury:open-auth', handleOpenAuth)
+        }
+    }, [])
+
     function handleOpenCart() {
         if (isAdmin) {
             nav.navigate('admin')
@@ -60,13 +72,17 @@ export default function App() {
         <>
             <PetalClickEffect />
             <TetIntro />
+
             <ShopLayout
                 page={nav.page}
                 onNavigate={nav.navigate}
                 onOpenAuth={openAuth}
                 onOpenCart={handleOpenCart}
             >
-                <Toast message={notice} onDismiss={() => setNotice('')} />
+                <Toast
+                    message={notice}
+                    onDismiss={() => setNotice('')}
+                />
 
                 <AppRoutes
                     {...nav}

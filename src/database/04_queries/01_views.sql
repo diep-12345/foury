@@ -50,7 +50,6 @@ SELECT
     o.shipping_name,
     o.shipping_phone,
     o.total_amount,
-    o.shipping_fee,
     o.discount_amount,
     v.code AS voucher_code,
     o.payment_method,
@@ -80,8 +79,6 @@ LEFT JOIN refunds rf ON rf.return_id = rr.return_id;
 
 
 -- View 3: Tổng quan hạng thành viên, chu kỳ 1 năm và ví voucher khả dụng của từng khách hàng
-DROP VIEW IF EXISTS v_user_membership;
-
 CREATE OR REPLACE VIEW v_user_membership AS
 SELECT
     u.user_id,

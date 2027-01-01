@@ -19,14 +19,11 @@ CREATE INDEX IF NOT EXISTS idx_user_vouchers_voucher_id
 
 -- Tối ưu hàm tính lại hạng thành viên khi đơn hàng chuyển sang delivered
 CREATE INDEX IF NOT EXISTS idx_orders_user_delivered
-    ON orders(user_id)
+    ON orders(user_id, created_at DESC)
+    INCLUDE (total_amount)
     WHERE status = 'delivered';
 
--- Tối ưu truy vấn lấy danh sách đơn hàng của một user
-CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
-
 -- Tối ưu job xét tụt hạng hàng năm (lọc user không mua hàng quá 1 năm)
-DROP INDEX IF EXISTS idx_users_tier_downgrade;
 CREATE INDEX IF NOT EXISTS idx_users_tier_downgrade
     ON users(last_delivered_order_at, last_tier_reviewed_at)
     WHERE role = 'user';

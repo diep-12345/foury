@@ -2,11 +2,11 @@
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.security import require_admin
+from app.core.security import require_admin, get_optional_user
 
 from app.schemas.product import (
     ProductCreate,
@@ -47,9 +47,11 @@ def get_product_list(
     size: str | None = None,
     color: str | None = None,
     sort: Literal["newest", "price_asc", "price_desc"] = "newest",
+    exclude_ids: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=12, ge=1, le=100),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
     if (
         min_price is not None
@@ -71,8 +73,14 @@ def get_product_list(
         size=size,
         color=color,
         sort=sort,
+        exclude_ids=[
+            int(product_id)
+            for product_id in (exclude_ids or "").split(",")
+            if product_id.strip().isdigit()
+        ],
         page=page,
-        limit=limit
+        limit=limit,
+        user_id=current_user.user_id if current_user else None,
     )
 
     return {
@@ -87,10 +95,15 @@ def get_product_list(
 
 @router.get("/{product_id}", response_model=ProductResponse)
 def get_product(
-    product_id: int,
-    db: Session = Depends(get_db)
+    product_id: int = Path(ge=1, le=2147483647),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_user),
 ):
-    return get_product_detail(db, product_id)
+    return get_product_detail(
+        db,
+        product_id,
+        current_user.user_id if current_user else None,
+    )
 
 
 # CREATE PRODUCT (ADMIN)
@@ -116,8 +129,8 @@ def create_product_api(
     dependencies=[Depends(require_admin)]
 )
 def update_product_api(
-    product_id: int,
     data: ProductUpdate,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db)
 ):
     return update_existing_product(db, product_id, data)
@@ -130,8 +143,8 @@ def update_product_api(
     dependencies=[Depends(require_admin)]
 )
 def delete_product_api(
-    product_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    product_id: int = Path(ge=1, le=2147483647),
 ):
     return hide_existing_product(db, product_id)
 
@@ -145,8 +158,8 @@ def delete_product_api(
     dependencies=[Depends(require_admin)]
 )
 def add_product_variant_api(
-    product_id: int,
     data: ProductVariantCreate,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db)
 ):
     return add_product_variant(db, product_id, data)
@@ -161,8 +174,8 @@ def add_product_variant_api(
     dependencies=[Depends(require_admin)]
 )
 def add_product_image_api(
-    product_id: int,
     data: ProductImageCreate,
+    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db)
 ):
     return add_product_image(db, product_id, data)

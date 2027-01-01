@@ -145,7 +145,6 @@ def get_admin_dashboard(
         for row in db.execute(top_products_statement)
     ]
 
-
     total_orders = db.scalar(select(func.count(Order.order_id))) or 0
     pending_orders = db.scalar(
         select(func.count(Order.order_id)).where(Order.status == "pending")

@@ -10,6 +10,7 @@ from app.models.user import User
 from app.utils.search import (
     normalize_search_text,
     normalized_text_column,
+    ilike_contains,
 )
 
 
@@ -28,6 +29,7 @@ def get_blog_by_id(db: Session, blog_id: int):
 
 def get_blogs(
     db: Session,
+    title: str | None = None,
     keyword: str | None = None,
     author_name: str | None = None,
     start_date: date | None = None,
@@ -45,14 +47,20 @@ def get_blogs(
     if not include_hidden:
         query = query.filter(Blog.status == "published")
 
+    if title:
+        normalized_title = normalize_search_text(title)
+        if normalized_title:
+            query = query.filter(
+                ilike_contains(Blog.title, normalized_title)
+            )
+
     if keyword:
         normalized_keyword = normalize_search_text(keyword)
         if normalized_keyword:
-            search = f"%{normalized_keyword}%"
             query = query.filter(
                 or_(
-                    normalized_text_column(Blog.title).ilike(search),
-                    normalized_text_column(Blog.content).ilike(search)
+                    ilike_contains(Blog.title, normalized_keyword),
+                    ilike_contains(Blog.content, normalized_keyword),
                 )
             )
 
@@ -60,9 +68,7 @@ def get_blogs(
         normalized_author_name = normalize_search_text(author_name)
         if normalized_author_name:
             query = query.filter(
-                normalized_text_column(User.full_name).ilike(
-                    f"%{normalized_author_name}%"
-                )
+                ilike_contains(User.full_name, normalized_author_name)
             )
 
     if start_date is not None:
@@ -151,6 +157,13 @@ def get_blog_like(db: Session, blog_id: int, user_id: int):
         )
         .first()
     )
+
+
+def is_blog_liked(db: Session, blog_id: int, user_id: int | None):
+    if user_id is None:
+        return False
+
+    return get_blog_like(db, blog_id, user_id) is not None
 
 
 def add_blog_like(db: Session, blog_id: int, user_id: int):

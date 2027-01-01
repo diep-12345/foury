@@ -67,7 +67,7 @@
     max-width: 100%;
     color: var(--foury-muted);
     font-size: 10px;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .profile-sidebar > button {
@@ -714,7 +714,7 @@
 .profile-user span {
     font-size: 14px;
     color: #988984;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 /* SIDEBAR NAVIGATION */

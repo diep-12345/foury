@@ -7,6 +7,7 @@ from app.models.admin_log import AdminLog
 from app.utils.search import (
     normalize_search_text,
     normalized_text_column,
+    ilike_contains,
 )
 
 
@@ -31,9 +32,10 @@ def get_admin_logs(
     if action:
         normalized_action = normalize_search_text(action)
         if normalized_action:
-            action_filter = normalized_text_column(
-                AdminLog.action
-            ).ilike(f"%{normalized_action}%")
+            action_filter = ilike_contains(
+                AdminLog.action,
+                normalized_action,
+            )
             statement = statement.where(action_filter)
             count_statement = count_statement.where(action_filter)
 

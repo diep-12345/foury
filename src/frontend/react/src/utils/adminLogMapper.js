@@ -1,3 +1,4 @@
+import { Award, Crown, Gem, Medal } from 'lucide-react'
 export const ORDER_STATUS_META = {
   pending: { label: 'Chờ xác nhận', badge: 'warning', color: '#d9931a' },
   confirmed: { label: 'Đã xác nhận', badge: 'info', color: '#5b8fb8' },
@@ -7,7 +8,6 @@ export const ORDER_STATUS_META = {
   returned: { label: 'Hoàn trả', badge: 'muted', color: '#99898c' },
 }
 
-
 export const PAYMENT_STATUS_META = {
   unpaid: { label: 'Chưa thanh toán', badge: 'warning' },
   paid: { label: 'Đã thanh toán', badge: 'success' },
@@ -15,12 +15,13 @@ export const PAYMENT_STATUS_META = {
 }
 
 export const REFUND_STATUS_META = {
-  not_refunded: { label: 'Chưa hoàn tiền', className: 'badge-muted' },
-  pending: { label: 'Đang xử lý hoàn tiền', className: 'badge-warning' },
-  partially_refunded: { label: 'Hoàn tiền một phần', className: 'badge-info' },
-  refunded: { label: 'Đã hoàn tiền', className: 'badge-success' },
-  failed: { label: 'Hoàn tiền thất bại', className: 'badge-danger' },
+  not_refunded: { label: 'Chưa hoàn tiền', badge: 'muted' },
+  pending: { label: 'Đang xử lý hoàn tiền', badge: 'warning' },
+  partially_refunded: { label: 'Hoàn tiền một phần', badge: 'info' },
+  refunded: { label: 'Đã hoàn tiền', badge: 'success' },
+  failed: { label: 'Hoàn tiền thất bại', badge: 'danger' },
 }
+
 
 export const RETURN_PROCESSING_META = {
   pending: { label: 'Chờ xử lý', badge: 'warning' },
@@ -148,7 +149,7 @@ export function formatDateOnly(value) {
   return date.toLocaleDateString('vi-VN')
 }
 
-import { Award, Crown, Gem, Medal } from 'lucide-react'
+
 
 export const RANK_META = {
   diamond: { key: 'diamond', label: 'Kim cương', Icon: Gem },

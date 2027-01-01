@@ -1,3 +1,5 @@
+BEGIN;
+
 -- 1. Cập nhật bảng users: thêm trạng thái khóa tài khoản và thời điểm cập nhật
 ALTER TABLE users
     ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -66,3 +68,5 @@ ALTER TABLE blog_comments
 -- 9. Cập nhật bảng chat_sessions: đặt giá trị mặc định cho cột title đã có ở V1
 ALTER TABLE chat_sessions
     ALTER COLUMN title SET DEFAULT 'Cuộc trò chuyện mới';
+
+COMMIT;

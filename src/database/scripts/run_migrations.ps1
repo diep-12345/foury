@@ -87,10 +87,13 @@ $sqlFiles = @(
     "02_migrations/V2_alter_schema.sql",
     "02_migrations/V3_alter_schema.sql",
     "02_migrations/V4_alter_schema.sql",
+    "02_migrations/V5_alter_schema.sql",
+    "02_migrations/V6_alter_schema.sql",
     "04_queries/05_indexes_v1.sql",
     "04_queries/05_indexes_v2.sql",
     "04_queries/05_indexes_v3.sql",
     "04_queries/05_indexes_v4.sql",
+    "04_queries/05_indexes_v6.sql",
     "04_queries/01_views.sql"
 )
 

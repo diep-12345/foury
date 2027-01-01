@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -20,6 +20,11 @@ from app.schemas.category import (
     CategoryCreate,
     CategoryResponse,
     CategoryUpdate,
+)
+from app.schemas.membership import (
+    MembershipTierCreate,
+    MembershipTierResponse,
+    MembershipTierUpdate,
 )
 from app.schemas.order import (
     OrderAdminStatusResponse,
@@ -43,7 +48,13 @@ from app.services.category_service import (
     delete_admin_category,
     update_admin_category,
 )
-from app.services.membership_service import review_membership_tiers
+from app.services.membership_service import (
+    create_membership_tier,
+    delete_membership_tier,
+    get_membership_tiers,
+    review_membership_tiers,
+    update_membership_tier,
+)
 from app.services.order_service import (
     admin_update_order_status,
     get_admin_order_detail,
@@ -159,7 +170,6 @@ def delete_user_api(
         user_id=user_id,
         current_admin_id=current_admin.user_id,
     )
-
 
 @router.patch(
     "/orders/{order_id}/status",
@@ -342,3 +352,47 @@ def get_admin_products_api(
         "page": page,
         "limit": limit,
     }
+@router.get("/membership/tiers", response_model=list[MembershipTierResponse])
+def get_membership_tiers_api(
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return get_membership_tiers(db)
+
+
+@router.post(
+    "/membership/tiers",
+    response_model=MembershipTierResponse,
+    status_code=201,
+)
+def create_membership_tier_api(
+    data: MembershipTierCreate,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return create_membership_tier(db, data)
+
+
+@router.patch(
+    "/membership/tiers/{tier_id}",
+    response_model=MembershipTierResponse,
+)
+def update_membership_tier_api(
+    tier_id: int,
+    data: MembershipTierUpdate,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return update_membership_tier(db, tier_id, data)
+
+
+@router.delete(
+    "/membership/tiers/{tier_id}",
+    status_code=204,
+)
+def delete_membership_tier_api(
+    tier_id: int,
+    current_admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    delete_membership_tier(db, tier_id)

@@ -175,7 +175,7 @@ def _expected_refund_amount(db: Session, return_items) -> Decimal:
             item_discount = getattr(order_item, "discount_amount", 0) or 0
             net_line_amount = int(
                 order_item.unit_price * order_item.quantity
-                - order_item.discount_amount
+                - item_discount
             )
             total += refund_share(
                 net=net_line_amount,
@@ -475,6 +475,9 @@ def get_admin_returns(
         "page": page,
         "limit": limit,
     }
+
+
+
 
 
 # =====================================================

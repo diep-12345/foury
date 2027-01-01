@@ -1,0 +1,83 @@
+/* Vùng hiệu ứng chỉ nằm trong Header */
+.site-header {
+    position: sticky;
+    top: 0;
+    isolation: isolate;
+}
+
+.foury-petal-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.site-header .header-inner {
+    position: relative;
+    z-index: 2;
+}
+
+/* Cánh hoa đào nhỏ */
+.foury-cherry-petal {
+    position: absolute;
+    top: -12px;
+    left: var(--petal-left);
+    width: var(--petal-size, 6px);
+    height: calc(var(--petal-size, 6px) * 1.35);
+    border-radius: 80% 10% 80% 10%;
+    background: linear-gradient(
+        145deg,
+        #ffe6ec 0%,
+        #f7b2c4 55%,
+        #e58da4 100%
+    );
+    opacity: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 1px rgba(180, 105, 125, 0.15));
+    animation: foury-petal-fall
+        var(--petal-duration)
+        var(--petal-delay)
+        linear infinite;
+    will-change: transform, top, opacity;
+}
+
+@keyframes foury-petal-fall {
+    0% {
+        top: -12px;
+        transform: translateX(0) rotate(var(--petal-rotate, 0deg));
+        opacity: 0;
+    }
+
+    12% {
+        opacity: 0.85;
+    }
+
+    40% {
+        transform: translateX(var(--petal-drift))
+            rotate(calc(var(--petal-rotate, 0deg) + 120deg));
+    }
+
+    75% {
+        transform: translateX(calc(var(--petal-drift) * -0.4))
+            rotate(calc(var(--petal-rotate, 0deg) + 260deg));
+    }
+
+    90% {
+        opacity: 0.75;
+    }
+
+    100% {
+        top: calc(100% + 12px);
+        transform: translateX(var(--petal-drift))
+            rotate(calc(var(--petal-rotate, 0deg) + 360deg));
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .foury-cherry-petal {
+        animation: none;
+        display: none;
+    }
+}

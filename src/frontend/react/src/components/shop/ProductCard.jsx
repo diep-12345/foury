@@ -6,6 +6,7 @@ import { useCart } from '../../contexts/CartContext.jsx'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { getMyVouchers } from '../../services/voucherService.js'
+import LoginRequiredModal from '../common/LoginRequiredModal.jsx'
 import '../../styles/ProductCard.css'
 
 export function formatPrice(value) {
@@ -23,7 +24,7 @@ function extractProduct(response) {
     )
 }
 
-export default function ProductCard({ product, onClick }) {
+export default function ProductCard({ product, onClick, onOpenAuth }) {
     const { addItem } = useCart()
     const { user, isAuthenticated } = useAuth()
     const { isFavorite, toggleFavorite } = useFavorites()
@@ -44,6 +45,7 @@ export default function ProductCard({ product, onClick }) {
     const [adding, setAdding] = useState(false)
     const [notice, setNotice] = useState('')
     const [availableVoucher, setAvailableVoucher] = useState(null)
+    const [showLoginModal, setShowLoginModal] = useState(false)
 
     useEffect(() => {
         let active = true
@@ -235,6 +237,11 @@ export default function ProductCard({ product, onClick }) {
     }
 
     async function handleQuickAdd() {
+        if (!isAuthenticated) {
+            setShowLoginModal(true)
+            return
+        }
+
         if (loadingVariants || adding) return
 
         setNotice('')
@@ -275,7 +282,6 @@ export default function ProductCard({ product, onClick }) {
 
             setSelectedColor(firstAvailable.color || '')
             setSelectedSize(firstAvailable.size || '')
-            setQuantity('1')
 
             if (!variantColors.length && !variantSizes.length) {
                 await addSelectedVariant(firstAvailable)
@@ -291,6 +297,11 @@ export default function ProductCard({ product, onClick }) {
     }
 
     async function confirmQuickAdd() {
+        if (!isAuthenticated) {
+            setShowLoginModal(true)
+            return
+        }
+
         if (!selectedVariant) {
             setNotice('Vui lòng chọn màu sắc và kích cỡ.')
             return
@@ -303,7 +314,13 @@ export default function ProductCard({ product, onClick }) {
         onClick?.()
     }
 
+    function handleLogin() {
+        setShowLoginModal(false)
+        onOpenAuth?.()
+    }
+
     return (
+        <>
         <article className="product-card product-card-quick">
             <div
                 className="product-card-main"
@@ -543,5 +560,13 @@ export default function ProductCard({ product, onClick }) {
                 )}
             </div>
         </article>
+        <LoginRequiredModal
+            isOpen={showLoginModal}
+            onClose={() => setShowLoginModal(false)}
+            onLogin={handleLogin}
+            title="Đăng nhập để mua sắm"
+            message="Bạn cần đăng nhập tài khoản để thêm sản phẩm vào giỏ hàng."
+        />
+        </>
     )
 }

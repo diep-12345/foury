@@ -208,7 +208,7 @@
     margin: 13px 0 0;
     color: #725d58;
     line-height: 1.6;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .address-page .address-card .button-row {
@@ -469,7 +469,7 @@
 .address-page .address-card-location p {
     margin: 0;
     line-height: 1.65;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .address-page .address-card-actions {

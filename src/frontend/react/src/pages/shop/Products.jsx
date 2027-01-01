@@ -72,7 +72,7 @@ function normalizeInitialFilters(filters = {}) {
     }
 }
 
-export default function Store({ onSelectProduct, initialFilters = {} }) {
+export default function Store({ onSelectProduct, onOpenAuth, initialFilters = {} }) {
     const [categories, setCategories] = useState([])
     const [draftFilters, setDraftFilters] = useState(() => normalizeInitialFilters(initialFilters))
     const [appliedFilters, setAppliedFilters] = useState(() => normalizeInitialFilters(initialFilters))
@@ -350,6 +350,7 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                             onClick={() =>
                                 onSelectProduct(product.product_id ?? product.id)
                             }
+                            onOpenAuth={onOpenAuth}
                         />
                     ))}
                 </div>
@@ -386,25 +387,67 @@ export default function Store({ onSelectProduct, initialFilters = {} }) {
                         }}
                     >
                         <label htmlFor="store-page-input">Đi tới trang</label>
-                        <input
-                            id="store-page-input"
-                            type="number"
-                            min="1"
-                            max={totalPages}
-                            step="1"
-                            inputMode="numeric"
-                            value={pageInput}
-                            onChange={event => setPageInput(event.target.value)}
-                            onBlur={() => {
-                                if (!pageInput) {
-                                    setPageInput(String(appliedFilters.page))
-                                }
-                            }}
-                            aria-label={`Nhập số trang từ 1 đến ${totalPages}`}
-                        />
+
+                        <div className="store-page-input-wrap">
+                            <button
+                                type="button"
+                                className="store-page-arrow"
+                                disabled={appliedFilters.page <= 1 || loading}
+                                onClick={() => changePage(appliedFilters.page - 1)}
+                                aria-label="Trang trước"
+                            >
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path
+                                        d="M15 18l-6-6 6-6"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </button>
+
+                            <input
+                                id="store-page-input"
+                                type="number"
+                                min="1"
+                                max={totalPages}
+                                step="1"
+                                inputMode="numeric"
+                                value={pageInput}
+                                onChange={event => setPageInput(event.target.value)}
+                                onBlur={() => {
+                                    if (!pageInput) {
+                                        setPageInput(String(appliedFilters.page))
+                                    }
+                                }}
+                                aria-label={`Nhập số trang từ 1 đến ${totalPages}`}
+                            />
+
+                            <button
+                                type="button"
+                                className="store-page-arrow"
+                                disabled={appliedFilters.page >= totalPages || loading}
+                                onClick={() => changePage(appliedFilters.page + 1)}
+                                aria-label="Trang tiếp theo"
+                            >
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path
+                                        d="M9 18l6-6-6-6"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </button>
+                        </div>
+
                         <span className="store-pagination-total">/ {totalPages}</span>
+
                         <button
                             type="submit"
+                            className="store-page-go"
                             disabled={
                                 loading ||
                                 !/^\d+$/.test(pageInput) ||

@@ -37,6 +37,7 @@ const dateFormat = (value) => {
 const paymentStatusLabels = {
     unpaid: 'Chưa thanh toán',
     paid: 'Đã thanh toán',
+    partially_refunded: 'Đã hoàn một phần',
     refunded: 'Đã hoàn tiền',
 }
 
