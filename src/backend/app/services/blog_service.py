@@ -181,6 +181,23 @@ def update_blog_status(db: Session, blog_id: int, new_status: str):
     return _build_blog_response(updated)
 
 
+def update_blog_status(db: Session, blog_id: int, new_status: str):
+    blog = blog_repository.get_blog_by_id(db, blog_id)
+
+    if blog is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy bài viết"
+        )
+
+    updated = blog_repository.update_blog_status(
+        db=db,
+        blog=blog,
+        new_status=new_status,
+    )
+    return _build_blog_response(updated)
+
+
 def create_blog(
     db: Session,
     user,

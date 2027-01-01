@@ -14,6 +14,13 @@ from app.repositories import voucher_repository as voucher_repo
 from app.repositories import membership_repository
 
 VN_TZ = timezone(timedelta(hours=7))
+RANK_ALIASES: dict[str, list[str]] = {
+    "diamond": ["diamond", "kim cuong", "kim cương"],
+    "gold": ["gold", "vang", "vàng", "vip"],
+    "silver": ["silver", "bac", "bạc"],
+    "bronze": ["bronze", "dong", "đồng", "regular"],
+}
+
 
 
 def get_membership_tiers(db: Session):

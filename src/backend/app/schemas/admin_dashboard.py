@@ -4,7 +4,10 @@ from pydantic import BaseModel
 
 
 class AdminTopProductResponse(BaseModel):
+    product_id: int | None = None
     product_name: str
+    category_name: str | None = None
+    thumbnail_url: str | None = None
     quantity: int
     revenue: Decimal
 

@@ -172,9 +172,10 @@ def _expected_refund_amount(db: Session, return_items) -> Decimal:
         )
 
         try:
+            item_discount = getattr(order_item, "discount_amount", 0) or 0
             net_line_amount = int(
                 order_item.unit_price * order_item.quantity
-                - order_item.discount_amount
+                - item_discount
             )
             total += refund_share(
                 net=net_line_amount,
@@ -404,6 +405,48 @@ def get_my_returns(
         "limit": limit,
     }
 
+def _build_admin_return_item(db: Session, r: ReturnRequest) -> dict:
+    order = getattr(r, "order", None)
+    user = getattr(order, "user", None) if order else None
+    refund = getattr(r, "refund", None)
+
+    if refund is not None:
+        refund_amount = refund.amount
+    elif r.status == "rejected":
+        refund_amount = Decimal(0)
+    else:
+        try:
+            refund_amount = _expected_refund_amount(db, r.items or [])
+        except Exception:
+            refund_amount = Decimal(
+                sum(
+                    (item.unit_price or Decimal(0)) * (item.quantity or 0)
+                    for item in (r.items or [])
+                )
+            )
+
+    return {
+        "return_id": r.return_id,
+        "order_id": r.order_id,
+        "reason": r.reason,
+        "description": r.description,
+        "return_method": r.return_method or "pickup",
+        "status": r.status,
+        "processing_status": r.processing_status,
+        "refund_status": r.refund_status,
+        "created_at": r.created_at,
+        "customer_name": (
+            (order.shipping_name if order and order.shipping_name else None)
+            or (getattr(user, "full_name", None) if user else None)
+            or "—"
+        ),
+        "customer_phone": (
+            (order.shipping_phone if order and order.shipping_phone else None)
+            or (getattr(user, "phone", None) if user else None)
+        ),
+        "item_count": sum(i.quantity for i in (r.items or [])),
+        "refund_amount": refund_amount,
+    }
 
 def get_admin_returns(
     db: Session,
@@ -427,11 +470,14 @@ def get_admin_returns(
     )
 
     return {
-        "items": items,
+        "items": [_build_admin_return_item(db, r) for r in items],
         "total": total,
         "page": page,
         "limit": limit,
     }
+
+
+
 
 
 # =====================================================

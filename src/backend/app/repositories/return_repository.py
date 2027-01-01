@@ -348,6 +348,11 @@ def get_all_returns(
     total = db.scalar(count_query) or 0
     items = db.scalars(
         query
+        .options(
+            selectinload(ReturnRequest.order).selectinload(Order.user),
+            selectinload(ReturnRequest.items).selectinload(ReturnItem.order_item),
+            selectinload(ReturnRequest.refund),
+        )
         .order_by(ReturnRequest.created_at.desc())
         .offset((page - 1) * limit)
         .limit(limit)

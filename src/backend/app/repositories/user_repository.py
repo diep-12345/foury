@@ -1,5 +1,5 @@
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.user import User
@@ -110,6 +110,100 @@ def get_all_users(
         .all()
     )
 
+def _build_users_query(
+    db: Session,
+    rank: str | None = None,
+    role: str | None = None,
+    status: str | None = None,
+    keyword: str | None = None,
+):
+    query = db.query(User).options(joinedload(User.membership_tier))
+
+    if role and role.strip().lower() != "all":
+        query = query.filter(User.role == role.strip().lower())
+
+    if rank and rank.strip().lower() != "all":
+        normalized_rank = rank.strip().lower()
+        query = query.outerjoin(
+            MembershipTier,
+            MembershipTier.tier_id == User.tier_id,
+        ).filter(
+            or_(
+                MembershipTier.code.ilike(normalized_rank),
+                MembershipTier.name.ilike(normalized_rank),
+            )
+        )
+
+    if status == "active":
+        query = query.filter(User.is_active.is_(True))
+    elif status == "blocked":
+        query = query.filter(User.is_active.is_(False))
+
+    if keyword and keyword.strip():
+        kw = f"%{keyword.strip()}%"
+        query = query.filter(
+            or_(
+                User.full_name.ilike(kw),
+                User.email.ilike(kw),
+                User.phone.ilike(kw),
+            )
+        )
+
+    return query
+
+
+def count_users(
+    db: Session,
+    rank: str | None = None,
+    role: str | None = None,
+    status: str | None = None,
+    keyword: str | None = None,
+) -> int:
+    query = _build_users_query(
+        db=db,
+        rank=rank,
+        role=role,
+        status=status,
+        keyword=keyword,
+    )
+    return int(
+        query.with_entities(func.count(func.distinct(User.user_id))).scalar() or 0
+    )
+
+
+def get_users_paged(
+    db: Session,
+    skip: int = 0,
+    limit: int = 20,
+    rank: str | None = None,
+    role: str | None = None,
+    status: str | None = None,
+    keyword: str | None = None,
+    sort: str | None = None,
+):
+    query = _build_users_query(
+        db=db,
+        rank=rank,
+        role=role,
+        status=status,
+        keyword=keyword,
+    )
+
+    if sort == "name_asc":
+        query = query.order_by(User.full_name.asc(), User.user_id.desc())
+    elif sort == "oldest":
+        query = query.order_by(User.user_id.asc())
+    else:
+        query = query.order_by(User.user_id.desc())
+
+    items = (
+        query
+        .offset(max(0, skip))
+        .limit(max(1, limit))
+        .all()
+    )
+    return items
+
 
 def update_user_role(db: Session, user_id: int, role: str):
     user = get_user_by_id(db, user_id)
@@ -150,3 +244,4 @@ def delete_user(db: Session, user_id: int):
 
 def count_admins(db: Session):
     return db.query(User).filter(User.role == "admin").count()
+

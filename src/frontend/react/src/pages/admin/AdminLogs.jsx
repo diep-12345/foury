@@ -9,6 +9,7 @@ import {
   formatNumber,
   formatTargetLabel,
   formatTimeStamp,
+  formatLogDetailsNatural,
 } from '../../utils/adminLogMapper.js'
 
 const ACTION_OPTIONS = [
@@ -27,19 +28,6 @@ const ACTION_OPTIONS = [
   'UPDATE_USER_ROLE',
   'REVIEW_MEMBERSHIP',
 ]
-
-function formatDetails(log) {
-  const details = log?.details ?? log?.metadata ?? log?.payload
-  if (!details) return '—'
-  if (typeof details === 'string') return details || '—'
-  try {
-    const entries = Object.entries(details)
-    if (!entries.length) return '—'
-    return entries.map(([k, v]) => `${k}: ${String(v)}`).join(' · ')
-  } catch {
-    return '—'
-  }
-}
 
 export default function AdminLogs() {
   const [logs, setLogs] = useState([])
@@ -104,7 +92,7 @@ export default function AdminLogs() {
           <p className="admin-eyebrow">HỆ THỐNG</p>
           <h1>Nhật ký <span>hoạt động</span></h1>
           <p className="admin-subtitle">
-            Theo dõi lịch sử thao tác quản trị trên toàn bộ hệ thống Soléa.
+            Theo dõi lịch sử thao tác quản trị trên toàn bộ hệ thống Foury.
           </p>
         </div>
         <div className="admin-heading-actions">
@@ -214,7 +202,7 @@ export default function AdminLogs() {
                   const actor = formatActorDisplay(log)
                   const targetId =
                     log.target_id ?? log.entity_id ?? log.record_id ?? null
-                  const detailText = formatDetails(log)
+                  const detailText = formatLogDetailsNatural(log)
 
                   return (
                     <tr key={log.log_id ?? log.id ?? idx}>

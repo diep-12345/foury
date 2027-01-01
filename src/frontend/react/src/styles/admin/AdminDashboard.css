@@ -194,10 +194,46 @@
   padding: 16px 20px 18px;
 }
 
-.chart-svg-wrap {
-  width: 100%;
-  overflow-x: auto;
+.chart-scroll-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
+
+.chart-svg-wrap {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
+  padding-bottom: 6px;
+  cursor: grab;
+}
+
+.chart-svg-wrap.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.chart-nav-btn {
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid #eadce0;
+  background: #fff;
+  color: #5a3840;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.chart-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 
 .chart-bar-interactive {
   cursor: pointer;
