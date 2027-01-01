@@ -1,8 +1,5 @@
--- ÁNH XẠ CÁC QUERY NGHIỆP VỤ ĐANG ĐƯỢC BACKEND SỬ DỤNG
---
--- Đây là tài liệu SQL để đối chiếu với code backend, không được ứng dụng nạp
--- trực tiếp. Các API dùng SQLAlchemy ORM sẽ phát sinh SQL tương đương; Q5 và Q6
--- là raw SQL chạy trực tiếp trong app/repositories/report_repository.py.
+-- Ánh xạ các query nghiệp vụ đang được chạy trong backend
+
 -- Các tham số keyword/color được chuẩn hóa và escape theo app/utils/search.py.
 
 -- Q1. Danh sách sản phẩm
@@ -10,8 +7,6 @@
 -- Ánh xạ: routers/products.get_product_list
 --         -> services/product_service.get_products
 --         -> repositories/product_repository.get_all_products
--- Backend chạy câu COUNT riêng, câu lấy trang dưới đây, sau đó eager-load
--- variants/images và lấy favorite_ids riêng nếu người dùng đã đăng nhập.
 WITH filtered_products AS (
     SELECT p.*
     FROM products p
