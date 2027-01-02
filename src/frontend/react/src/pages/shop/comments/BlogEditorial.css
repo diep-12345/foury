@@ -1,7 +1,7 @@
 
 .blog-page,
 .blog-detail {
-    font-family: 'Be Vietnam Pro', Arial, sans-serif;
+    font-family: var(--font-body);
 }
 
 .blog-page {
@@ -18,7 +18,7 @@
 
 .blog-hero h1 {
     margin: 12px 0;
-    font: 500 clamp(38px, 6vw, 68px)/1.12 'Roboto Slab', Georgia, serif;
+    font: 500 clamp(38px, 6vw, 68px)/1.12 var(--font-heading), Georgia, serif;
     letter-spacing: normal;
     word-spacing: normal;
     text-wrap: balance;
@@ -60,7 +60,7 @@
 
 .blog-toolbar h2 {
     margin: 7px 0 0;
-    font: 400 clamp(23px, 3vw, 32px) 'Roboto Slab', Georgia, serif;
+    font: 400 clamp(23px, 3vw, 32px) var(--font-heading), Georgia, serif;
 }
 
 /* BLOG EDITOR */
@@ -78,7 +78,7 @@
 
 .blog-editor h2 {
     margin: 0;
-    font: 400 25px 'Roboto Slab', Georgia, serif;
+    font: 400 25px var(--font-heading), Georgia, serif;
 }
 
 .blog-editor label,
@@ -240,7 +240,7 @@
 
 .blog-card-content h2 {
     margin: 18px 0 12px;
-    font: 500 clamp(24px, 3vw, 36px)/1.25 'Roboto Slab', Georgia, serif;
+    font: 500 clamp(24px, 3vw, 36px)/1.25 var(--font-heading), Georgia, serif;
     letter-spacing: normal;
     word-spacing: normal;
     text-wrap: balance;
@@ -378,7 +378,7 @@
 }
 
 .blog-empty h3 {
-    font: 400 25px 'Roboto Slab', Georgia, serif;
+    font: 400 25px var(--font-heading), Georgia, serif;
 }
 
 /* BLOG DETAIL */
@@ -404,7 +404,7 @@
 
 .blog-detail-header h1 {
     margin: 14px 0 18px;
-    font: 500 clamp(36px, 6vw, 62px)/1.12 'Roboto Slab', Georgia, serif;
+    font: 500 clamp(36px, 6vw, 62px)/1.12 var(--font-heading), Georgia, serif;
     letter-spacing: normal;
     word-spacing: normal;
     text-wrap: balance;
@@ -429,7 +429,7 @@
 }
 
 .blog-content {
-    font-family: 'Be Vietnam Pro', Arial, sans-serif;
+    font-family: var(--font-body);
     white-space: pre-wrap;
     font-size: 16px;
     line-height: 1.85;
@@ -525,7 +525,7 @@
 }
 
 .blog-related-copy strong {
-    font: 500 19px/1.4 'Roboto Slab', Georgia, serif;
+    font: 500 19px/1.4 var(--font-heading), Georgia, serif;
     letter-spacing: normal;
     word-spacing: normal;
     overflow-wrap: normal;
