@@ -12,6 +12,44 @@ const homeSections = [
     { id: 'home-faq', label: 'FAQ', title: 'Câu hỏi thường gặp' },
 ]
 
+function HomeScrollProgress() {
+    const barRef = useRef(null)
+
+    useEffect(() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+        let rafId = null
+
+        const update = () => {
+            rafId = null
+            const doc = document.documentElement
+            const max = Math.max(1, doc.scrollHeight - window.innerHeight)
+            const progress = Math.max(0, Math.min(1, window.scrollY / max))
+            if (barRef.current) {
+                barRef.current.style.transform = `scaleX(${progress})`
+            }
+        }
+
+        const onScroll = () => {
+            if (rafId === null) rafId = window.requestAnimationFrame(update)
+        }
+
+        update()
+        window.addEventListener('scroll', onScroll, { passive: true })
+        window.addEventListener('resize', onScroll, { passive: true })
+        return () => {
+            if (rafId !== null) window.cancelAnimationFrame(rafId)
+            window.removeEventListener('scroll', onScroll)
+            window.removeEventListener('resize', onScroll)
+        }
+    }, [])
+
+    return (
+        <div className="home-scroll-progress" aria-hidden="true">
+            <span ref={barRef} className="home-scroll-progress-bar" />
+        </div>
+    )
+}
+
 function HomeSectionNav() {
     const [active, setActive] = useState(0)
     const [position, setPosition] = useState(0.48)
@@ -114,6 +152,10 @@ function normalizeCategoryName(value = '') {
 function FeaturedCategories({ categories, products, loading, onSelectProduct, onNavigate }) {
     const [activeIndex, setActiveIndex] = useState(0)
     const [hovered, setHovered] = useState(false)
+    const tabsRef = useRef(null)
+    const [indicator, setIndicator] = useState({ left: 0, width: 0, ready: false })
+    const imageRef = useRef(null)
+
     const items = categories.map(category => {
         const id = category.category_id ?? category.id
         const name = category.name || 'Danh mục'
@@ -125,14 +167,58 @@ function FeaturedCategories({ categories, products, loading, onSelectProduct, on
         return { category, id, name, product }
     }).filter(item => item.product)
 
+    const currentIndex = items.length ? activeIndex % items.length : 0
+
     useEffect(() => {
         if (!hovered || items.length < 2) return undefined
-        const timer = window.setInterval(() => setActiveIndex(index => (index + 1) % items.length), 3000)
+        const timer = window.setInterval(() => {
+            setActiveIndex(index => (index + 1) % items.length)
+        }, 3000)
         return () => window.clearInterval(timer)
     }, [hovered, items.length])
 
+    useEffect(() => {
+        const container = tabsRef.current
+        if (!container || !items.length) return undefined
+
+        const updateIndicator = () => {
+            const activeTab = container.querySelectorAll('.home-featured-tab')[currentIndex]
+            if (!activeTab) return
+            setIndicator({
+                left: activeTab.offsetLeft,
+                width: activeTab.offsetWidth,
+                ready: true,
+            })
+        }
+
+        updateIndicator()
+        window.addEventListener('resize', updateIndicator)
+        return () => window.removeEventListener('resize', updateIndicator)
+    }, [currentIndex, items.length])
+
+    const handleImageMove = (event) => {
+        const el = imageRef.current
+        if (!el) return
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        const rect = el.getBoundingClientRect()
+        const px = (event.clientX - rect.left) / rect.width
+        const py = (event.clientY - rect.top) / rect.height
+        const rx = (0.5 - py) * 7
+        const ry = (px - 0.5) * 9
+        el.style.setProperty('--tilt-rx', `${rx.toFixed(2)}deg`)
+        el.style.setProperty('--tilt-ry', `${ry.toFixed(2)}deg`)
+        el.style.setProperty('--spot-x', `${(px * 100).toFixed(1)}%`)
+        el.style.setProperty('--spot-y', `${(py * 100).toFixed(1)}%`)
+    }
+
+    const handleImageLeave = () => {
+        const el = imageRef.current
+        if (!el) return
+        el.style.setProperty('--tilt-rx', '0deg')
+        el.style.setProperty('--tilt-ry', '0deg')
+    }
+
     if (!items.length) return <p className="empty-inline">{loading ? 'Đang chuẩn bị bộ sưu tập nổi bật...' : 'Chưa có sản phẩm nổi bật theo danh mục.'}</p>
-    const currentIndex = activeIndex % items.length
     const active = items[currentIndex]
     const product = active.product
     const images = Array.isArray(product.images) ? product.images : []
@@ -141,10 +227,29 @@ function FeaturedCategories({ categories, products, loading, onSelectProduct, on
     const change = index => setActiveIndex((index + items.length) % items.length)
 
     return <div className="home-featured-showcase" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-        <div className="home-featured-tabs" role="tablist" aria-label="Danh mục nổi bật">
-            {items.map((item, index) => <button type="button" role="tab" aria-selected={index === activeIndex} className={`home-featured-tab${index === currentIndex ? ' is-active' : ''}`} key={item.id ?? item.name} onClick={() => change(index)}><span>{item.name}</span><small>{String(index + 1).padStart(2, '0')}</small></button>)}
+        <div ref={tabsRef} className="home-featured-tabs has-sliding-indicator" role="tablist" aria-label="Danh mục nổi bật">
+            <span
+                className={`home-featured-tab-indicator${indicator.ready ? ' is-ready' : ''}`}
+                style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }}
+                aria-hidden="true"
+            />
+            {items.map((item, index) => (
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={index === currentIndex}
+                    className={`home-featured-tab${index === currentIndex ? ' is-active' : ''}`}
+                    key={item.id ?? item.name}
+                    onMouseEnter={() => change(index)}
+                    onFocus={() => change(index)}
+                    onClick={() => change(index)}
+                >
+                    <span>{item.name}</span>
+                    <small>{String(index + 1).padStart(2, '0')}</small>
+                </button>
+            ))}
         </div>
-        <div className="home-featured-panel" key={activeIndex}>
+        <div className="home-featured-panel" key={currentIndex}>
             <div className="home-featured-copy">
                 <p className="home-featured-eyebrow">FOURY SPOTLIGHT · {active.name}</p>
                 <span className="home-featured-number">{String(currentIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}</span>
@@ -153,15 +258,44 @@ function FeaturedCategories({ categories, products, loading, onSelectProduct, on
                 <div className="home-featured-price"><strong>{new Intl.NumberFormat('vi-VN').format(price)}đ</strong>{product.sale_price != null && Number(product.sale_price) < Number(product.base_price) ? <del>{new Intl.NumberFormat('vi-VN').format(product.base_price)}đ</del> : null}</div>
                 <div className="home-featured-actions"><button type="button" className="home-featured-primary" onClick={() => onSelectProduct(product.product_id ?? product.id)}>Xem chi tiết <i className="fa-solid fa-arrow-right" /></button><button type="button" className="home-featured-secondary" onClick={() => onNavigate('store', active.id ? { category_id: active.id } : { keyword: active.name })}>Khám phá danh mục</button></div>
             </div>
-            <button type="button" className="home-featured-image" onClick={() => onSelectProduct(product.product_id ?? product.id)} aria-label={`Xem ${product.name}`}>
+            <button
+                ref={imageRef}
+                type="button"
+                className="home-featured-image is-tiltable"
+                onMouseMove={handleImageMove}
+                onMouseLeave={handleImageLeave}
+                onClick={() => onSelectProduct(product.product_id ?? product.id)}
+                aria-label={`Xem ${product.name}`}
+            >
                 {image ? <img src={resolveMediaUrl(image)} alt={product.name} /> : <span>FOURY</span>}<span className="home-featured-image-tag">Nổi bật · {active.name}</span>
             </button>
-            <button type="button" className="home-featured-arrow home-featured-arrow-prev" onClick={() => change(activeIndex - 1)} aria-label="Danh mục trước"><i className="fa-solid fa-chevron-left" /></button>
-            <button type="button" className="home-featured-arrow home-featured-arrow-next" onClick={() => change(activeIndex + 1)} aria-label="Danh mục tiếp theo"><i className="fa-solid fa-chevron-right" /></button>
+            <button type="button" className="home-featured-arrow home-featured-arrow-prev" onClick={() => change(currentIndex - 1)} aria-label="Danh mục trước"><i className="fa-solid fa-chevron-left" /></button>
+            <button type="button" className="home-featured-arrow home-featured-arrow-next" onClick={() => change(currentIndex + 1)} aria-label="Danh mục tiếp theo"><i className="fa-solid fa-chevron-right" /></button>
         </div>
-        <div className="home-featured-progress">{items.map((item, index) => <button type="button" key={item.id ?? item.name} className={`home-featured-progress-item${index === currentIndex ? ' is-active' : ''}`} onClick={() => change(index)}><span className="home-featured-progress-track">{index === currentIndex && hovered ? <span className="home-featured-progress-fill" /> : null}</span><small>{item.name}</small></button>)}</div>
-        <p className="home-featured-hint"><i className="fa-regular fa-hand-pointer" /> Rê chuột để tự chuyển danh mục sau 3 giây · Rê ra ngoài để tạm dừng</p>
     </div>
+}
+
+function HomeMarquee() {
+    const items = [
+        'FOURY COLLECTION',
+        'LESS DRAMA, MORE FASHION',
+        'DESIGNED FOR YOUR EVERYDAY',
+        'TIMELESS SILHOUETTES',
+        'EFFORTLESS ELEGANCE',
+    ]
+
+    return (
+        <div className="home-marquee" aria-hidden="true">
+            <div className="home-marquee-track">
+                {[...items, ...items].map((text, index) => (
+                    <span key={`${text}-${index}`} className="home-marquee-item">
+                        {text}
+                        <span className="home-marquee-dot" />
+                    </span>
+                ))}
+            </div>
+        </div>
+    )
 }
 
 const faqItems = [
@@ -211,7 +345,9 @@ function HomeFaq() {
                                 <span><small>{String(index + 1).padStart(2, '0')}</small>{item.question}</span>
                                 <i className={`fa-solid ${isOpen ? 'fa-minus' : 'fa-plus'}`} aria-hidden="true" />
                             </button>
-                            {isOpen && <div className="home-faq-answer"><p>{item.answer}</p></div>}
+                            <div className="home-faq-answer-wrap" aria-hidden={!isOpen}>
+                                <div className="home-faq-answer"><p>{item.answer}</p></div>
+                            </div>
                         </article>
                     )
                 })}
@@ -335,6 +471,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
 
     return (
         <main className="home-page">
+            <HomeScrollProgress />
             <HomeSectionNav />
             <section id="home-featured" className="section-block page-container home-featured-section home-reveal">
                 <div className="section-heading home-editorial-heading">
@@ -342,6 +479,8 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 </div>
                 <FeaturedCategories categories={categoryItems} products={products} loading={loading} onSelectProduct={onSelectProduct} onNavigate={onNavigate} />
             </section>
+
+            <HomeMarquee />
 
             <section id="home-newest" className="section-block page-container home-newest-section home-reveal">
                 <div className="section-heading">
