@@ -11,11 +11,11 @@ const dateFormat = (value) => {
 // (614 dòng) cùng với danh sách yêu cầu đã gửi và phần xem chi tiết — còn
 // bản thân file ReturnRequest.jsx (đúng ra là nơi chứa form này) chỉ là một
 // trang trống 3 dòng, chưa từng được gắn vào điều hướng của app.
-export default function ReturnRequest({ onBack, onSubmitted }) {
+export default function ReturnRequest({ initialOrderId, onBack, onSubmitted }) {
     const [orders, setOrders] = useState([])
     const [loading, setLoading] = useState(true)
 
-    const [selectedOrderId, setSelectedOrderId] = useState('')
+    const [selectedOrderId, setSelectedOrderId] = useState(initialOrderId ? String(initialOrderId) : '')
     const [orderItems, setOrderItems] = useState([])
     const [selectedItems, setSelectedItems] = useState({})
     const [itemsLoading, setItemsLoading] = useState(false)
@@ -39,7 +39,13 @@ export default function ReturnRequest({ onBack, onSubmitted }) {
                 const orderData = Array.isArray(response) ? response : response?.items || response?.orders || []
 
                 if (active) {
-                    setOrders(orderData.filter((order) => order.status === 'delivered'))
+                    const deliveredOrders = orderData.filter((order) => order.status === 'delivered')
+                    setOrders(deliveredOrders)
+                    if (initialOrderId && deliveredOrders.some(order => String(order.order_id) === String(initialOrderId))) {
+                        const detailResponse = await getOrderDetail(initialOrderId)
+                        const detail = detailResponse?.order || detailResponse?.data?.order || detailResponse?.data || detailResponse
+                        setOrderItems(Array.isArray(detail?.items) ? detail.items : Array.isArray(detail?.order_items) ? detail.order_items : [])
+                    }
                 }
             } catch (err) {
                 if (active) setError(err.message || 'Không thể tải danh sách đơn hàng.')
@@ -53,7 +59,7 @@ export default function ReturnRequest({ onBack, onSubmitted }) {
         return () => {
             active = false
         }
-    }, [])
+    }, [initialOrderId])
 
     async function handleOrderChange(orderId) {
         setSelectedOrderId(orderId)
