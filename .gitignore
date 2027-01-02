@@ -5,3 +5,9 @@ __pycache__/
 *.pyc
 node_modules/
 src/frontend.zip
+# Python virtual environments
+.venv-ci/
+**/.venv-ci/
+
+# User uploaded files
+src/backend/uploads/
