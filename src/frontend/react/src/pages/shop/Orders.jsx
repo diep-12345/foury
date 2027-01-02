@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import {
-    ArrowLeft,  CalendarDays, Check,
+    ArrowLeft, CalendarDays, Check,
     ChevronRight, Clock3, CreditCard,
-    Heart, PackageCheck,  RotateCcw, Truck,
-    UsersRound, X, LayoutGrid,} from 'lucide-react'
+    Heart, PackageCheck, RotateCcw, Truck,
+    UsersRound, X, LayoutGrid, Star, ShoppingBag,} from 'lucide-react'
 
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import { getMyOrders } from '../../services/orderService.js'
@@ -46,7 +46,7 @@ const getOrderItems = (order) => (
     Array.isArray(order.items) ? order.items : []
 )
 
-export default function Orders({ onBack, onOpenOrder }) {
+export default function Orders({ onBack, onOpenOrder, onOpenProduct, onRequestReturn, onBuyAgain }) {
     const [orders, setOrders] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -212,14 +212,26 @@ export default function Orders({ onBack, onOpenOrder }) {
 
                                     <div className="order-card-bottom">
                                         <strong className="order-total">{formatPrice(order.total_amount)}</strong>
-                                        <button
-                                            className="order-detail-button"
-                                            type="button"
-                                            onClick={() => onOpenOrder?.(order.order_id)}
-                                        >
-                                            Xem chi tiết
-                                            <ChevronRight size={18} strokeWidth={2} />
-                                        </button>
+                                        <div className="order-card-actions">
+                                            <button className="order-detail-button" type="button" onClick={() => onOpenOrder?.(order.order_id)}>
+                                                Xem chi tiết <ChevronRight size={18} strokeWidth={2} />
+                                            </button>
+                                            {order.status === 'delivered' && (
+                                                <>
+                                                    <button className="order-action-button order-buy-again-button" type="button" onClick={() => onBuyAgain?.(items)}>
+                                                        <ShoppingBag size={16} /> Mua lại
+                                                    </button>
+                                                    <button className="order-action-button order-return-button" type="button" onClick={() => onRequestReturn?.(order.order_id)}>
+                                                        <RotateCcw size={16} /> Trả hàng / Hoàn tiền
+                                                    </button>
+                                                    {(items[0]?.product_id || items[0]?.product?.product_id) && (
+                                                        <button className="order-action-button order-review-button" type="button" onClick={() => onOpenProduct?.(items[0].product_id || items[0].product?.product_id, items[0].order_item_id)}>
+                                                            <Star size={16} /> Đánh giá
+                                                        </button>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
                             </article>
