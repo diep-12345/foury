@@ -3,7 +3,7 @@ import { getMyReviews, getPendingReviews } from '../../services/reviewService.js
 import { resolveMediaUrl } from '../../services/apiClient.js'
 import '../../styles/Reviews.css'
 
-export default function Reviews() {
+export default function Reviews({ onOpenProduct }) {
     const [filter, setFilter] = useState('reviewed')
     const [reviewed, setReviewed] = useState([])
     const [pending, setPending] = useState([])
@@ -75,23 +75,39 @@ export default function Reviews() {
             ) : (
                 <div className="my-reviews-list">
                     {items.map(item => (
-                        <article className="my-review-card" key={filter === 'reviewed' ? item.review_id : item.order_item_id}>
+                        <article
+                            className={`my-review-card ${filter === 'reviewed' ? 'is-editable' : ''}`}
+                            key={filter === 'reviewed' ? item.review_id : item.order_item_id}
+                            onClick={filter === 'reviewed' && item.product_id ? () => onOpenProduct?.(item.product_id, item.order_item_id) : undefined}
+                            onKeyDown={filter === 'reviewed' && item.product_id ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpenProduct?.(item.product_id, item.order_item_id) } } : undefined}
+                            role={filter === 'reviewed' && item.product_id ? 'button' : undefined}
+                            tabIndex={filter === 'reviewed' && item.product_id ? 0 : undefined}
+                            aria-label={filter === 'reviewed' ? `Xem sản phẩm và quản lý đánh giá ${item.product_name}` : undefined}
+                        >
                             <img src={resolveMediaUrl(item.image_url)} alt={item.product_name} onError={event => { event.currentTarget.style.visibility = 'hidden' }} />
                             <div className="my-review-card-content">
                                 <h3>{item.product_name}</h3>
                                 <p className="my-review-variant">{item.variant_info} · Số lượng: {item.quantity}</p>
                                 {filter === 'reviewed' ? (
                                     <>
-                                        <div className="my-review-stars" aria-label={`${item.rating} sao`}>{'★'.repeat(item.rating)}<span>{'★'.repeat(5 - item.rating)}</span></div>
+                                        <div className="my-review-stars" aria-label={`${item.rating} sao`}>{'★'.repeat(Number(item.rating) || 0)}<span>{'★'.repeat(5 - (Number(item.rating) || 0))}</span></div>
                                         {item.content && <p className="my-review-comment">{item.content}</p>}
                                         <span className={`my-review-status ${item.status === 'visible' ? 'visible' : 'hidden'}`}>{item.status === 'visible' ? 'Đã đăng' : 'Đang ẩn'}</span>
+                                        <span className="my-review-edit-hint">Nhấn để mở sản phẩm và quản lý đánh giá</span>
                                     </>
                                 ) : <span className="my-review-status pending">Chờ đánh giá</span>}
                             </div>
+                            {filter === 'reviewed' && item.product_id && (
+                                <span className="my-review-open-icon" aria-hidden="true">
+                                    <i className="fa-solid fa-chevron-right" />
+                                </span>
+                            )}
                         </article>
                     ))}
                 </div>
             )}
+
+
         </div>
     )
 }
