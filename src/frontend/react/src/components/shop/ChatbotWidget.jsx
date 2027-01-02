@@ -54,7 +54,7 @@ export default function ChatbotWidget() {
                         <div className="foury-chat-heading">
                             <div className="foury-chat-avatar">F</div>
                             <div>
-                                <strong>Foury Assistant</strong>
+                                <strong>FOURY AI</strong>
                                 <span>Trợ lý tư vấn thời trang</span>
                             </div>
                         </div>
