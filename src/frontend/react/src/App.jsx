@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { useAuth } from './hooks/useAuth.js'
 import useShopNavigation from './hooks/useShopNavigation.js'
@@ -8,6 +9,7 @@ import AdminRoutes from './routes/AdminRoutes.jsx'
 import AuthModal from './components/common/AuthModal.jsx'
 import ChatbotWidget from './components/shop/ChatbotWidget.jsx'
 import Toast from './components/common/Toast.jsx'
+import PageTransition from './components/common/PageTransition.jsx'
 import './pages/shop/comments/BlogEditorial.css'
 import TetIntro from './components/common/TetIntro.jsx'
 import PetalClickEffect from './components/common/PetalClickEffect.jsx'
@@ -69,6 +71,8 @@ export default function App() {
         )
     }
 
+    const transitionKey = `${nav.page}:${nav.productId ?? ''}:${nav.blogId ?? ''}:${nav.orderId ?? ''}`
+
     return (
         <>
             <PetalClickEffect />
@@ -86,13 +90,15 @@ export default function App() {
                     onDismiss={() => setNotice('')}
                 />
 
-                <AppRoutes
-                    {...nav}
-                    onOpenAuth={openAuth}
-                    onOpenCart={handleOpenCart}
-                    onOpenCheckout={() => nav.navigate('checkout')}
-                    onBackToCart={handleOpenCart}
-                />
+                <PageTransition transitionKey={transitionKey}>
+                    <AppRoutes
+                        {...nav}
+                        onOpenAuth={openAuth}
+                        onOpenCart={handleOpenCart}
+                        onOpenCheckout={() => nav.navigate('checkout')}
+                        onBackToCart={handleOpenCart}
+                    />
+                </PageTransition>
             </ShopLayout>
 
             <AuthModal

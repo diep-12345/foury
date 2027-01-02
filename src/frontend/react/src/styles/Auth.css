@@ -11,6 +11,19 @@
     background: rgba(27, 22, 19, .58);
     backdrop-filter: blur(7px);
     -webkit-backdrop-filter: blur(7px);
+    transition: background-color .45s ease, backdrop-filter .45s ease;
+}
+
+.foury-auth-backdrop.is-dimmed {
+    background: rgba(12, 9, 9, .78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.foury-auth-backdrop.is-brightened {
+    background: rgba(38, 30, 26, .42);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
 }
 
 .foury-auth-modal {
@@ -26,6 +39,31 @@
     color: var(--foury-text, #302722);
     box-shadow: 0 25px 90px rgba(0, 0, 0, .2);
     animation: fouryAuthAppear .35s ease;
+    transition: background-color .45s ease, box-shadow .45s ease, border-color .45s ease;
+}
+
+.foury-auth-backdrop.is-dimmed .foury-auth-modal {
+    background: #efe6e3;
+    border-color: rgba(145, 92, 104, .28);
+    box-shadow: 0 28px 95px rgba(0, 0, 0, .42);
+}
+
+.foury-auth-backdrop.is-brightened .foury-auth-modal {
+    background: #fffdfb;
+    border-color: rgba(214, 152, 165, .45);
+    box-shadow: 0 24px 90px rgba(255, 232, 224, .24), 0 18px 60px rgba(86, 59, 50, .18);
+}
+
+.foury-auth-backdrop.is-dimmed .foury-auth-password-bar input {
+    background: #fffaf8;
+    border-color: #b87c89;
+    box-shadow: 0 0 0 3px rgba(173, 86, 104, .12);
+}
+
+.foury-auth-backdrop.is-brightened .foury-auth-password-bar input {
+    background: #ffffff;
+    border-color: #cf8a99;
+    box-shadow: 0 0 18px rgba(235, 180, 192, .35), 0 0 0 3px rgba(207, 138, 153, .14);
 }
 
 @keyframes fouryAuthAppear {
@@ -189,6 +227,7 @@
     position: absolute;
     top: 50%;
     right: 13px;
+    z-index: 5;
     display: grid;
     place-items: center;
     width: 25px;
@@ -288,6 +327,8 @@
 /* SUBMIT */
 
 .foury-auth-submit {
+    position: relative;
+    z-index: 4;
     width: 100%;
     min-height: 49px;
     margin-top: 2px;
@@ -418,5 +459,288 @@
 @media (max-width: 360px) {
     .foury-auth-row {
         grid-template-columns: 1fr;
+    }
+}
+
+/* Chuyển tab mượt như lật trang giấy */
+.foury-auth-stage {
+    animation: fouryAuthStageIn .36s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes fouryAuthStageIn {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0) scale(.99);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+/* Lắc nhẹ khi lỗi nhập liệu */
+.foury-auth-form.has-error-shake {
+    animation: fouryPaperShake .38s cubic-bezier(.36, .07, .19, .97) both;
+}
+
+@keyframes fouryPaperShake {
+    10%, 90% { transform: translate3d(-2px, 0, 0); }
+    20%, 80% { transform: translate3d(4px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+    40%, 60% { transform: translate3d(6px, 0, 0); }
+}
+
+.foury-auth-input-wrap button i {
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1), color .2s ease;
+}
+
+.foury-auth-input-wrap button:active i {
+    transform: scale(.86) rotate(-12deg);
+}
+
+/* Con dấu sáp xác nhận khi đăng nhập thành công */
+.foury-auth-seal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: rgba(255, 250, 248, .92);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    animation: fourySealBackdrop .25s ease both;
+}
+
+@keyframes fourySealBackdrop {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.foury-auth-seal-stamp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    border: 2px dashed rgba(255, 255, 255, .65);
+    outline: 5px solid #ad5668;
+    background: radial-gradient(circle at 35% 30%, #c87687 0%, #a54e61 72%, #8b3c4e 100%);
+    color: #fff;
+    box-shadow: 0 12px 28px rgba(139, 60, 78, .35), inset 0 2px 6px rgba(255, 255, 255, .28);
+    animation: fourySealStamp .48s cubic-bezier(.22, 1.35, .36, 1) both;
+}
+
+.foury-auth-seal-stamp span {
+    font: 600 18px/1 Georgia, serif;
+    letter-spacing: .16em;
+}
+
+.foury-auth-seal-stamp small {
+    margin-top: 6px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .2em;
+    opacity: .9;
+}
+
+@keyframes fourySealStamp {
+    0% {
+        opacity: 0;
+        transform: scale(1.7) rotate(-14deg);
+    }
+    65% {
+        opacity: 1;
+        transform: scale(.94) rotate(2deg);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) rotate(-3deg);
+    }
+}
+
+.foury-auth-seal-overlay p {
+    margin: 0;
+    color: var(--foury-brown, #563b32);
+    font: 500 15px Georgia, serif;
+    letter-spacing: .04em;
+    animation: fouryAuthStageIn .35s ease .15s both;
+}
+
+/* Quên mật khẩu: phong bì nhỏ gấp nắp và bay đi */
+.foury-forgot-action {
+    position: relative;
+    width: 100%;
+}
+
+.foury-forgot-button.is-sent {
+    background: #f5ebe8;
+    border: 1px solid #d5b6b0;
+    color: #6f4a45;
+    opacity: 1;
+}
+
+.foury-forgot-sent-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.foury-mail-fly {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 34px;
+    height: 24px;
+    border: 1.5px solid #ad5668;
+    border-radius: 3px;
+    background: #fffaf8;
+    box-shadow: 0 6px 16px rgba(139, 60, 78, .22);
+    pointer-events: none;
+    overflow: hidden;
+    animation: fouryMailFly .9s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+
+.foury-mail-fly-flap {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 14px;
+    background: #e9c9ce;
+    clip-path: polygon(0 0, 50% 100%, 100% 0);
+    transform-origin: top center;
+    animation: fouryMailFlap .28s ease forwards;
+}
+
+@keyframes fouryMailFlap {
+    from { transform: rotateX(140deg); }
+    to { transform: rotateX(0deg); }
+}
+
+@keyframes fouryMailFly {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(.75) rotate(0deg);
+    }
+    22% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.05) rotate(-6deg);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(110px, -95px) scale(.65) rotate(18deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .foury-auth-stage,
+    .foury-auth-form.has-error-shake,
+    .foury-auth-seal-overlay,
+    .foury-auth-seal-stamp,
+    .foury-auth-seal-overlay p,
+    .foury-mail-fly,
+    .foury-mail-fly-flap {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .foury-mail-fly {
+        display: none;
+    }
+}
+
+/* Mascot mèo Foury bám nhẹ trên mép ô mật khẩu */
+.foury-auth-password-bar {
+    position: relative;
+    margin-top: 12px;
+}
+
+.foury-cat-wrap {
+    position: absolute;
+    right: 27px;
+    bottom: calc(100% - 25px);
+    z-index: 3;
+    width: 78px;
+    height: 78px;
+    pointer-events: none;
+    user-select: none;
+    transform-origin: 50% 100%;
+    animation: fouryCatFloat 3.8s ease-in-out infinite;
+}
+
+.foury-cat-image {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(86, 59, 50, .10));
+    opacity: 0;
+    transition: opacity .18s ease;
+}
+
+.foury-cat-cover {
+    opacity: 1;
+}
+
+.foury-cat-cover.is-hidden {
+    opacity: 0;
+}
+
+.foury-cat-peek.is-visible {
+    opacity: 1;
+}
+
+.foury-cat-wrap.is-watching {
+    transform: rotate(1deg);
+}
+
+.foury-cat-wrap.is-error {
+    animation: fouryCatOops .38s ease-in-out 2;
+}
+
+.foury-cat-wrap.is-happy {
+    animation: fouryCatHappy .55s ease-in-out;
+}
+
+@keyframes fouryCatFloat {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -2px; }
+}
+
+@keyframes fouryCatOops {
+    0%, 100% { rotate: 0deg; }
+    25% { rotate: -4deg; }
+    75% { rotate: 4deg; }
+}
+
+@keyframes fouryCatHappy {
+    0%, 100% { translate: 0 0; }
+    35% { translate: 0 -5px; }
+    70% { translate: 0 1px; }
+}
+
+@media (max-width: 600px) {
+    .foury-cat-wrap {
+        right: 19px;
+        bottom: calc(100% - 21px);
+        width: 64px;
+        height: 64px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .foury-cat-wrap,
+    .foury-cat-image {
+        animation: none !important;
+        transition: none !important;
     }
 }

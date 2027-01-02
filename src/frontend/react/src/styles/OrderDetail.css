@@ -327,7 +327,7 @@
 
 .od-product-row {
     display: grid;
-    grid-template-columns: 68px minmax(0, 1fr) auto minmax(100px, auto);
+    grid-template-columns: 104px minmax(0, 1fr) auto minmax(100px, auto);
     align-items: center;
     gap: 13px;
     padding: 12px 0;
@@ -344,8 +344,8 @@
 }
 
 .od-product-image {
-    width: 68px;
-    height: 78px;
+    width: 104px;
+    height: 124px;
     overflow: hidden;
     border-radius: 11px;
     background: #f2e9e2;
@@ -493,10 +493,15 @@
     background: #fff;
 }
 
-.od-history-entry:first-child .od-history-dot {
-    border-color: #dc7582;
-    background: #dc7582;
-    box-shadow: 0 0 0 5px #fbeaec;
+.od-history-entry.is-complete .od-history-dot {
+    border-color: #d16f80;
+    background: #d16f80;
+}
+
+.od-history-entry.is-latest .od-history-dot {
+    border-color: #4f9564;
+    background: #4f9564;
+    box-shadow: 0 0 0 5px #eaf5ec;
 }
 
 .od-history-entry strong {
@@ -506,8 +511,8 @@
     font-weight: 650;
 }
 
-.od-history-entry:first-child strong {
-    color: #cf5364;
+.od-history-entry.is-latest strong {
+    color: #398a55;
 }
 
 .od-history-entry time {
@@ -768,3 +773,13 @@
     height: 17px;
     stroke-width: 2.2;
 }
+
+.od-item-review-button { grid-column: 2 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1px solid #ce7181; border-radius: 999px; background: #cf687c; color: #fff; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.od-item-review-button:hover { background: #b94f66; }
+.od-order-actions-panel > p { margin: 0 0 14px; color: #88756e; font-size: 13px; line-height: 1.6; }
+.od-return-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 43px; padding: 0 17px; border: 1px solid #d68a94; border-radius: 999px; background: #fff; color: #bd596b; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.od-return-button:hover { background: #fff1f2; }
+
+.od-order-action-buttons { display: flex; flex-wrap: wrap; gap: 9px; }
+.od-buy-again-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 43px; padding: 0 17px; border: 1px solid #d8b8aa; border-radius: 999px; background: #fffaf7; color: #8e6b60; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.od-buy-again-button:hover { background: #f8eee9; border-color: #b99183; }

@@ -62,13 +62,12 @@ class OrderItemResponse(BaseModel):
 
     order_item_id: int
     variant_id: int | None
+    product_id: int | None = Field(default=None, validation_alias=AliasPath('variant', 'product_id'))
     product_name: str
     variant_info: str
     image_url: str | None = None
     quantity: int
     unit_price: Decimal
-    discount_amount: Decimal = Decimal("0")
-
 
 # =========================
 # CHECKOUT RESPONSE

@@ -1,5 +1,6 @@
 
 import { useState } from 'react'
+import { useCart } from '../contexts/CartContext.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import ProtectedRoute from '../components/common/ProtectedRoute.jsx'
 import ResetPasswordForm from '../components/shop/auth/ResetPasswordForm.jsx'
@@ -24,6 +25,7 @@ export default function AppRoutes({
     page,
     resetToken,
     productId,
+    reviewOrderItemId,
     blogId,
     orderId,
     storeFilters,
@@ -38,9 +40,31 @@ export default function AppRoutes({
     onBackToCart,
 }) {
     const { user, isAdmin } = useAuth()
+    const { addToCart } = useCart()
     const [checkoutItems, setCheckoutItems] = useState(null)
     const [checkoutVoucherId, setCheckoutVoucherId] = useState(null)
     const [checkoutSource, setCheckoutSource] = useState('cart')
+    const [returnOrderId, setReturnOrderId] = useState(null)
+
+    async function handleBuyAgain(items = []) {
+        const validItems = items.filter(item => item.variant_id || item.product_variant_id)
+        if (!validItems.length) {
+            window.alert('Đơn hàng không có thông tin phân loại sản phẩm để mua lại.')
+            return
+        }
+        try {
+            for (const item of validItems) {
+                await addToCart(
+                    { product_id: item.product_id || item.product?.product_id },
+                    { variant_id: item.variant_id || item.product_variant_id },
+                    Number(item.quantity) || 1
+                )
+            }
+            onOpenCart?.()
+        } catch (error) {
+            window.alert(error?.message || 'Không thể thêm sản phẩm vào giỏ hàng.')
+        }
+    }
 
     function handleOpenCheckout(selectedItems = null, voucherId = null, source = 'cart') {
         if (Array.isArray(selectedItems)) {
@@ -118,6 +142,7 @@ export default function AppRoutes({
         return (
             <ProductDetail
                 productId={productId}
+                reviewOrderItemId={reviewOrderItemId}
                 onBack={() => navigate('store')}
                 onOpenCart={onOpenCart}
                 onBuyNow={items => handleOpenCheckout(items, null, 'direct')}
@@ -144,7 +169,7 @@ export default function AppRoutes({
                     </main>
                 }
             >
-                <Profile onNavigate={navigate} />
+                <Profile onNavigate={navigate} onOpenProduct={openProduct} />
             </ProtectedRoute>
         )
     }
@@ -163,6 +188,9 @@ export default function AppRoutes({
             <Orders
                 onBack={() => navigate('profile')}
                 onOpenOrder={openOrder}
+                onOpenProduct={openProduct}
+                onRequestReturn={(id) => { setReturnOrderId(id); navigate('return-request') }}
+                onBuyAgain={handleBuyAgain}
             />
         )
     }
@@ -172,6 +200,9 @@ export default function AppRoutes({
             <OrderDetail
                 orderId={orderId}
                 onBack={() => navigate('orders')}
+                onOpenProduct={openProduct}
+                onRequestReturn={() => { setReturnOrderId(orderId); navigate('return-request') }}
+                onBuyAgain={handleBuyAgain}
             />
         )
     }
@@ -188,6 +219,7 @@ export default function AppRoutes({
     if (page === 'return-request') {
         return (
             <ReturnRequest
+                initialOrderId={returnOrderId}
                 onBack={() => navigate('returns')}
                 onSubmitted={() => navigate('returns')}
             />
@@ -221,7 +253,7 @@ export default function AppRoutes({
                     </main>
                 }
             >
-                <Profile onNavigate={navigate} initialTab="reviews" />
+                <Profile onNavigate={navigate} onOpenProduct={openProduct} initialTab="reviews" />
             </ProtectedRoute>
         )
     }

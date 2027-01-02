@@ -20,7 +20,7 @@ function extractItems(response) {
     return Array.isArray(response) ? response : []
 }
 
-export default function ReviewList({ productId }) {
+export default function ReviewList({ productId, productName, productImage }) {
     const { isAuthenticated, user } = useAuth()
 
     const [data, setData] = useState({
@@ -28,7 +28,7 @@ export default function ReviewList({ productId }) {
         total: 0,
         average_rating: 0,
     })
-
+    
     const [deliveredOrders, setDeliveredOrders] = useState([])
     const [rating, setRating] = useState(5)
     const [content, setContent] = useState('')
@@ -40,6 +40,11 @@ export default function ReviewList({ productId }) {
     const [eligibilityLoading, setEligibilityLoading] = useState(false)
 
     const [viewer, setViewer] = useState(null)
+    const [editingReview, setEditingReview] = useState(null)
+    const [editRating, setEditRating] = useState(5)
+    const [editContent, setEditContent] = useState('')
+    const [editFiles, setEditFiles] = useState([])
+    const [removedImageIds, setRemovedImageIds] = useState([])
 
     const closeViewer = useCallback(() => {
         setViewer(null)
@@ -258,45 +263,55 @@ export default function ReviewList({ productId }) {
         }
     }
 
-    async function editReview(item) {
-        const nextContent = window.prompt(
-            'Chỉnh sửa nhận xét',
-            item.content || ''
-        )
+    function editReview(item) {
+        setEditingReview(item)
+        setEditRating(Number(item.rating) || 5)
+        setEditContent(item.content || '')
+        setEditFiles([])
+        setRemovedImageIds([])
+        setError('')
+        setNotice('')
+    }
 
-        if (nextContent === null) return
+    function handleEditFiles(event) {
+        const selected = Array.from(event.target.files || [])
+        const existingCount = (editingReview?.images || []).filter(image => !removedImageIds.includes(image.image_id)).length
+        const remaining = Math.max(0, 5 - existingCount - editFiles.length)
+        const valid = []
+        let message = ''
 
-        const nextRating = window.prompt(
-            'Số sao (1–5)',
-            String(item.rating)
-        )
+        selected.forEach(file => {
+            if (!file.type.startsWith('image/')) message = 'Vui lòng chỉ chọn tệp hình ảnh.'
+            else if (file.size > 5 * 1024 * 1024) message = 'Mỗi ảnh không được vượt quá 5MB.'
+            else if (valid.length < remaining) valid.push(file)
+            else message = `Chỉ có thể thêm tối đa ${remaining} ảnh nữa.`
+        })
 
-        if (nextRating === null) return
+        setError(message)
+        setEditFiles(current => [...current, ...valid])
+        event.target.value = ''
+    }
 
-        const parsedRating = Number(nextRating)
-
-        if (
-            !Number.isInteger(parsedRating) ||
-            parsedRating < 1 ||
-            parsedRating > 5
-        ) {
-            setError('Số sao phải nằm trong khoảng từ 1 đến 5.')
-            return
-        }
-
+    async function saveEditedReview(event) {
+        event.preventDefault()
+        if (!editingReview) return
+        setBusy(true)
+        setError('')
         try {
-            await updateReview(item.review_id, {
-                content: nextContent,
-                rating: parsedRating,
+            await updateReview(editingReview.review_id, {
+                content: editContent,
+                rating: editRating,
             })
-
+            if (editFiles.length) await uploadReviewImages(editingReview.review_id, editFiles)
+            setEditingReview(null)
+            setEditFiles([])
+            setRemovedImageIds([])
+            setNotice(removedImageIds.length ? 'Đã cập nhật nội dung và ảnh mới. Ảnh cũ được đánh dấu bỏ trong cửa sổ chỉnh sửa; cần API backend xóa ảnh để xóa vĩnh viễn.' : 'Đã cập nhật đánh giá.')
             await loadReviews()
         } catch (err) {
-            setError(
-                err.response?.data?.detail ||
-                err.message ||
-                'Không thể sửa đánh giá.'
-            )
+            setError(err.response?.data?.detail || err.message || 'Không thể sửa đánh giá.')
+        } finally {
+            setBusy(false)
         }
     }
 
@@ -305,6 +320,7 @@ export default function ReviewList({ productId }) {
 
         try {
             await deleteReview(id)
+            if (editingReview?.review_id === id) setEditingReview(null)
             await loadReviews()
 
             if (isAuthenticated) {
@@ -423,12 +439,35 @@ export default function ReviewList({ productId }) {
                                 {busy ? 'Đang gửi...' : 'Gửi đánh giá'}
                             </button>
                         </>
+                    ) : purchasedOrderItems.length > 0 ? (
+                        <div className="review-already-submitted">
+                            <div className="review-already-product">
+                                {productImage ? (
+                                    <img src={productImage} alt={productName || 'Ảnh sản phẩm'} />
+                                ) : (
+                                    <div className="review-already-image-fallback"><i className="fa-solid fa-bag-shopping" /></div>
+                                )}
+                                <div className="review-already-product-copy">
+                                    <strong>{productName || 'Sản phẩm đã mua'}</strong>
+                                    <span>Bài đánh giá của bạn</span>
+                                </div>
+                                <span className="review-already-check"><i className="fa-solid fa-check" /> Đã đánh giá</span>
+                            </div>
+                            <div className="review-already-body">
+                                <div>
+                                    <span className="review-already-kicker">CẢM NHẬN CỦA BẠN</span>
+                                    <strong> Cảm ơn bạn đã chia sẻ trải nghiệm!</strong>
+                                    <p>Bạn đã gửi đánh giá cho sản phẩm này. Có thể xem lại, chỉnh sửa hoặc ẩn đánh giá ở danh sách bên dưới.</p>
+                                </div>
+                                <div className="review-already-decoration"><i className="fa-solid fa-star" /><span>FOURY</span></div>
+                            </div>
+                        </div>
                     ) : (
-                        <p className="empty-inline">
-                            {purchasedOrderItems.length > 0
-                                ? 'Bạn đã đánh giá sản phẩm này trong tất cả đơn hàng đã giao.'
-                                : 'Bạn cần mua và nhận sản phẩm này thành công trước khi có thể đánh giá.'}
-                        </p>
+                        <div className="review-not-eligible">
+                            <i className="fa-solid fa-bag-shopping" />
+                            <strong>Chưa thể đánh giá sản phẩm</strong>
+                            <p>Bạn cần mua và nhận sản phẩm này thành công trước khi có thể gửi đánh giá.</p>
+                        </div>
                     )}
                 </form>
             )}
@@ -504,6 +543,54 @@ export default function ReviewList({ productId }) {
                     </p>
                 )}
             </div>
+
+            {editingReview && (
+                <div className="review-edit-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditingReview(null) }}>
+                    <form className="review-edit-modal" onSubmit={saveEditedReview}>
+                        <button className="review-edit-close" type="button" onClick={() => { setEditingReview(null); setRemovedImageIds([]); setEditFiles([]) }} disabled={busy} aria-label="Đóng">×</button>
+                        <p className="review-edit-eyebrow">FOURY · CUSTOMER VOICES</p>
+                        <h3>Chỉnh sửa đánh giá</h3>
+                        <div className="review-edit-product">
+                            {productImage ? <img className="review-edit-product-image" src={productImage} alt={productName || 'Ảnh sản phẩm'} /> : <div className="review-edit-product-icon"><i className="fa-solid fa-bag-shopping" /></div>}
+                            <div><strong>{productName || 'Đánh giá sản phẩm đã mua'}</strong><span>Bài đánh giá của bạn</span></div>
+                        </div>
+                        <label className="review-edit-label">Đánh giá của bạn</label>
+                        <div className="review-edit-rating">
+                            {[1, 2, 3, 4, 5].map(value => (
+                                <button key={value} type="button" className={value <= editRating ? 'active' : ''} onClick={() => setEditRating(value)} aria-label={`${value} sao`}>★</button>
+                            ))}
+                            <span>{['', 'Rất không hài lòng', 'Không hài lòng', 'Bình thường', 'Hài lòng', 'Rất hài lòng'][editRating]}</span>
+                        </div>
+                        <label className="review-edit-label" htmlFor="review-edit-content">Nhận xét</label>
+                        <textarea id="review-edit-content" value={editContent} onChange={event => setEditContent(event.target.value)} maxLength={2000} placeholder="Chia sẻ cảm nhận của bạn về sản phẩm..." />
+                        <div className="review-edit-image-heading"><label className="review-edit-label">Hình ảnh đánh giá</label><small>Tối đa 5 ảnh, mỗi ảnh ≤ 5MB</small></div>
+                        <div className="review-edit-images">
+                            {(editingReview.images || []).map((image, index) => {
+                                const url = resolveMediaUrl(image.image_url)
+                                if (!url || removedImageIds.includes(image.image_id)) return null
+                                return (
+                                    <div className="review-edit-existing-image" key={image.image_id || index}>
+                                        <img src={url} alt={`Ảnh đã đăng ${index + 1}`} />
+                                        <button
+                                            type="button"
+                                            onClick={() => setRemovedImageIds(current => [...current, image.image_id])}
+                                            disabled={busy}
+                                            aria-label="Bỏ ảnh đã đăng"
+                                            title="Bỏ ảnh này khỏi bản chỉnh sửa"
+                                        >×</button>
+                                    </div>
+                                )
+                            })}
+                            {editFiles.map((file, index) => <div className="review-edit-new-image" key={`${file.name}-${index}`}><img src={URL.createObjectURL(file)} alt={file.name} /><button type="button" onClick={() => setEditFiles(current => current.filter((_, i) => i !== index))} aria-label="Bỏ ảnh mới">×</button></div>)}
+                            {(editingReview.images || []).filter(image => !removedImageIds.includes(image.image_id)).length + editFiles.length < 5 && <label className="review-edit-upload"><span>＋</span>Thêm ảnh<input type="file" accept="image/*" multiple onChange={handleEditFiles} disabled={busy} /></label>}
+                        </div>
+                        <div className="review-edit-footer">
+                            <button type="button" className="review-edit-delete" onClick={() => removeReview(editingReview.review_id)} disabled={busy}>Ẩn đánh giá</button>
+                            <div><button type="button" className="review-edit-cancel" onClick={() => { setEditingReview(null); setRemovedImageIds([]); setEditFiles([]) }} disabled={busy}>Hủy</button><button type="submit" className="review-edit-save" disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu thay đổi'}</button></div>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {viewer && (
                 <ReviewImageViewer

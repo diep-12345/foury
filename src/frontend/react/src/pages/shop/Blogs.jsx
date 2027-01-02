@@ -423,74 +423,43 @@ export default function Blogs({ onOpenBlog, onOpenAuth }) {
                 <p className="form-error">{error}</p>
             )}
 
-            <section className="blog-filter-panel">
-                <div className="blog-filter-heading">
-                    <span>BỘ LỌC BÀI VIẾT</span>
-                </div>
-
-                <form
-                    className="filter-row"
-                    onSubmit={applyFilters}
-                >
-                    <label>
-                        Từ khóa
-
+            <section className="blog-filter-panel" aria-label="Tìm kiếm và lọc bài viết">
+                <form className="blog-filter-form" onSubmit={applyFilters}>
+                    <label className="blog-search-field">
+                        <i className="fa-solid fa-magnifying-glass" />
                         <input
+                            type="search"
                             value={keyword}
                             onChange={e => setKeyword(e.target.value)}
-                            placeholder="Nhập tiêu đề hoặc nội dung..."
+                            placeholder="Tìm kiếm bài viết..."
+                            aria-label="Tìm kiếm bài viết"
                         />
                     </label>
 
-                    <label>
-                        Từ ngày
+                    <div className="blog-filter-fields">
+                        <label>
+                            <span><i className="fa-regular fa-calendar" /> Từ ngày</span>
+                            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+                        </label>
 
-                        <input
-                            type="date"
-                            value={dateFrom}
-                            onChange={e => setDateFrom(e.target.value)}
-                        />
-                    </label>
+                        <label>
+                            <span><i className="fa-regular fa-calendar-check" /> Đến ngày</span>
+                            <input type="date" value={dateTo} min={dateFrom || undefined} onChange={e => setDateTo(e.target.value)} />
+                        </label>
 
-                    <label>
-                        Đến ngày
-
-                        <input
-                            type="date"
-                            value={dateTo}
-                            min={dateFrom || undefined}
-                            onChange={e => setDateTo(e.target.value)}
-                        />
-                    </label>
-
-                    <label>
-                        Tên tác giả
-
-                        <input
-                            type="text"
-                            value={authorName}
-                            onChange={e => setAuthorName(e.target.value)}
-                            placeholder="Nhập tên tác giả..."
-                        />
-                    </label>
+                        <label>
+                            <span><i className="fa-regular fa-user" /> Tên tác giả</span>
+                            <input type="text" value={authorName} onChange={e => setAuthorName(e.target.value)} placeholder="Nhập tên tác giả..." />
+                        </label>
+                    </div>
 
                     <div className="blog-filter-actions">
-                        <button
-                            type="submit"
-                            className="primary-button"
-                            disabled={filterBusy}
-                        >
-                            {filterBusy
-                                ? 'Đang lọc...'
-                                : 'Lọc bài viết'}
+                        <button type="submit" className="blog-filter-apply" disabled={filterBusy}>
+                            <i className="fa-solid fa-sliders" />
+                            {filterBusy ? 'Đang lọc...' : 'Lọc bài viết'}
                         </button>
-
-                        <button
-                            type="button"
-                            className="filter-reset"
-                            onClick={resetFilters}
-                            disabled={filterBusy}
-                        >
+                        <button type="button" className="blog-filter-reset" onClick={resetFilters} disabled={filterBusy}>
+                            <i className="fa-solid fa-rotate-left" />
                             Đặt lại
                         </button>
                     </div>

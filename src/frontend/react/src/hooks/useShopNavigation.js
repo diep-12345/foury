@@ -15,6 +15,7 @@ export default function useShopNavigation() {
     const [page, setPage] = useState(getInitialPage)
     const [resetToken, setResetToken] = useState(getResetToken)
     const [productId, setProductId] = useState(null)
+    const [reviewOrderItemId, setReviewOrderItemId] = useState(null)
     const [blogId, setBlogId] = useState(null)
     const [orderId, setOrderId] = useState(null)
     const [storeFilters, setStoreFilters] = useState({})
@@ -46,8 +47,9 @@ export default function useShopNavigation() {
         scrollToTop()
     }
 
-    function openProduct(id) {
+    function openProduct(id, orderItemId = null) {
         setProductId(id)
+        setReviewOrderItemId(orderItemId)
         setPage('detail')
         scrollToTop()
     }
@@ -72,6 +74,7 @@ export default function useShopNavigation() {
         page,
         resetToken,
         productId,
+        reviewOrderItemId,
         blogId,
         orderId,
         storeFilters,

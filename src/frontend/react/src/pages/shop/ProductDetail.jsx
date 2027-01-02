@@ -20,7 +20,7 @@ function extractProduct(response) {
     )
 }
 
-export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow }) {
+export default function ProductDetail({ productId, reviewOrderItemId, onBack, onOpenCart, onBuyNow }) {
     const [product, setProduct] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -452,131 +452,136 @@ export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow 
                     )}
 
                     <div className="detail-buy-row">
-                        <div className="quantity-control">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setQuantity((value) => Math.max(1, value - 1))
-                                }
-                                disabled={quantity <= 1}
-                            >
-                                −
-                            </button>
-
-                            <input
-                                type="number"
-                                min="1"
-                                max={variant?.stock_quantity || undefined}
-                                value={quantity}
-                                aria-label="Số lượng sản phẩm"
-                                onChange={(event) => {
-                                    const rawValue = event.target.value
-
-                                    if (rawValue === '') {
-                                        setQuantity('')
-                                        setNotice('')
-                                        return
+                        <div className="detail-buy-meta">
+                            <div className="quantity-control">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setQuantity((value) => Math.max(1, value - 1))
                                     }
+                                    disabled={quantity <= 1}
+                                >
+                                    −
+                                </button>
 
-                                    const nextValue = Number(rawValue)
-                                    if (!Number.isInteger(nextValue) || nextValue < 1) {
-                                        setQuantity(1)
-                                        setNotice('Số lượng phải là số nguyên lớn hơn 0.')
-                                        return
-                                    }
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max={variant?.stock_quantity || undefined}
+                                    value={quantity}
+                                    aria-label="Số lượng sản phẩm"
+                                    onChange={(event) => {
+                                        const rawValue = event.target.value
 
-                                    const stock = Number(variant?.stock_quantity || 0)
-                                    if (stock > 0 && nextValue > stock) {
+                                        if (rawValue === '') {
+                                            setQuantity('')
+                                            setNotice('')
+                                            return
+                                        }
+
+                                        const nextValue = Number(rawValue)
+                                        if (!Number.isInteger(nextValue) || nextValue < 1) {
+                                            setQuantity(1)
+                                            setNotice('Số lượng phải là số nguyên lớn hơn 0.')
+                                            return
+                                        }
+
+                                        const stock = Number(variant?.stock_quantity || 0)
+                                        if (stock > 0 && nextValue > stock) {
+                                            setQuantity(nextValue)
+                                            setNotice(`Số lượng vượt quá tồn kho. Chỉ còn ${stock} sản phẩm.`)
+                                            return
+                                        }
+
                                         setQuantity(nextValue)
-                                        setNotice(`Số lượng vượt quá tồn kho. Chỉ còn ${stock} sản phẩm.`)
-                                        return
-                                    }
-
-                                    setQuantity(nextValue)
-                                    setNotice('')
-                                }}
-                                onBlur={() => {
-                                    if (quantity === '' || Number(quantity) < 1) {
-                                        setQuantity(1)
                                         setNotice('')
-                                        return
-                                    }
+                                    }}
+                                    onBlur={() => {
+                                        if (quantity === '' || Number(quantity) < 1) {
+                                            setQuantity(1)
+                                            setNotice('')
+                                            return
+                                        }
 
-                                    const stock = Number(variant?.stock_quantity || 0)
-                                    if (stock > 0 && Number(quantity) > stock) {
-                                        setQuantity(stock)
-                                        setNotice(`Đã điều chỉnh số lượng về tồn kho còn lại: ${stock}.`)
+                                        const stock = Number(variant?.stock_quantity || 0)
+                                        if (stock > 0 && Number(quantity) > stock) {
+                                            setQuantity(stock)
+                                            setNotice(`Đã điều chỉnh số lượng về tồn kho còn lại: ${stock}.`)
+                                        }
+                                    }}
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setQuantity((value) =>
+                                            Math.min(variant?.stock_quantity || 99, value + 1)
+                                        )
                                     }
-                                }}
-                            />
+                                    disabled={!variant || Number(quantity) >= variant.stock_quantity}
+                                >
+                                    +
+                                </button>
+                            </div>
 
                             <button
                                 type="button"
-                                onClick={() =>
-                                    setQuantity((value) =>
-                                        Math.min(variant?.stock_quantity || 99, value + 1)
-                                    )
-                                }
-                                disabled={!variant || Number(quantity) >= variant.stock_quantity}
+                                className="secondary-button favorite-toggle"
+                                data-foury-heart="true"
+                                onClick={async (event) => {
+                                    const button = event.currentTarget
+                                    const wasFavorite = isFavorite(product.product_id)
+                                    try {
+                                        await toggleFavorite(product)
+                                        if (!isAuthenticated) return
+                                        triggerHeartEffect(button, wasFavorite ? 'remove' : 'add')
+                                    } catch (error) {
+                                        console.error('Không thể cập nhật sản phẩm yêu thích:', error)
+                                    }
+                                }}
+                                aria-pressed={isFavorite(product.product_id)}
                             >
-                                +
+                                <i
+                                    className={
+                                        isFavorite(product.product_id)
+                                            ? 'fa-solid fa-heart'
+                                            : 'fa-regular fa-heart'
+                                    }
+                                />
+                                {isFavorite(product.product_id)
+                                    ? ' Đã yêu thích'
+                                    : ' Yêu thích'}
                             </button>
                         </div>
 
-                        <button
-                            ref={addCartButtonRef}
-                            className="primary-button add-cart-button"
-                            disabled={
-                                variants.length > 0 &&
-                                (!variant || variant.stock_quantity <= 0)
-                            }
-                            onClick={addToCart}
-                        >
-                            Thêm vào giỏ hàng
-                            <i className="fa-solid fa-bag-shopping" />
-                        </button>
-
-                        <button
-                            type="button"
-                            className="primary-button buy-now-button"
-                            disabled={
-                                variants.length > 0 &&
-                                (!variant || Number(variant.stock_quantity) <= 0)
-                            }
-                            onClick={buyNow}
-                        >
-                            Mua ngay
-                            <i className="fa-solid fa-bolt" />
-                        </button>
-
-                        <button
-                            type="button"
-                            className="secondary-button favorite-toggle"
-                            data-foury-heart="true"
-                            onClick={async (event) => {
-                                const button = event.currentTarget
-                                const wasFavorite = isFavorite(product.product_id)
-                                try {
-                                    await toggleFavorite(product)
-                                    if (!isAuthenticated) return
-                                    triggerHeartEffect(button, wasFavorite ? 'remove' : 'add')
-                                } catch (error) {
-                                    console.error('Không thể cập nhật sản phẩm yêu thích:', error)
+                        <div className="detail-buy-actions">
+                            <button
+                                type="button"
+                                className="primary-button buy-now-button"
+                                disabled={
+                                    variants.length > 0 &&
+                                    (!variant || Number(variant.stock_quantity) <= 0)
                                 }
-                            }}
-                            aria-pressed={isFavorite(product.product_id)}
-                        >
-                            <i
-                                className={
-                                    isFavorite(product.product_id)
-                                        ? 'fa-solid fa-heart'
-                                        : 'fa-regular fa-heart'
+                                onClick={buyNow}
+                            >
+                                Mua ngay
+                                <i className="fa-solid fa-bolt" />
+                            </button>
+
+                            <button
+                                ref={addCartButtonRef}
+                                type="button"
+                                className="secondary-button add-cart-button"
+                                disabled={
+                                    variants.length > 0 &&
+                                    (!variant || variant.stock_quantity <= 0)
                                 }
-                            />
-                            {isFavorite(product.product_id)
-                                ? ' Đã yêu thích'
-                                : ' Yêu thích'}
-                        </button>
+                                onClick={addToCart}
+                            >
+                                Thêm vào giỏ hàng
+                                <i className="fa-solid fa-bag-shopping" />
+                            </button>
+                        </div>
                     </div>
 
                     {notice && (
@@ -602,7 +607,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow 
                 </section>
             </div>
 
-            <ReviewList productId={productId} />
+            <ReviewList productId={productId} productName={product?.name} productImage={primaryImage ? resolveMediaUrl(primaryImage) : ""} initialOrderItemId={reviewOrderItemId} />
         </main>
     )
 }

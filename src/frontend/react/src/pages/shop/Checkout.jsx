@@ -646,34 +646,51 @@ export default function Checkout({ onBack, onOpenAuth, selectedItems, selectedVo
     if (order) {
         return (
             <main className="page-container checkout-page">
-                <section className="order-success">
-                    <h1>Đặt hàng thành công</h1>
+                <div className="foury-receipt-stage">
+                    <div className="foury-receipt-slot" aria-hidden="true" />
+                    <section className="order-success foury-receipt-card">
+                        <div className="foury-receipt-stamp" aria-hidden="true">
+                            ĐÃ XÁC NHẬN
+                        </div>
 
-                    <p>
-                        Mã đơn hàng: #{order.order_id || order.id || 'Đã tạo'}
-                    </p>
-
-                    <p>Phương thức thanh toán: COD</p>
-
-                    {Number(order.discount_amount || 0) > 0 && (
-                        <p>
-                            Voucher đã áp dụng: -
-                            {formatPrice(order.discount_amount)}
+                        <p className="foury-receipt-eyebrow">FOURY ORDER RECEIPT</p>
+                        <h1>Đặt hàng thành công</h1>
+                        <p className="foury-receipt-subtitle">
+                            Cảm ơn bạn đã lựa chọn Foury. Đơn hàng của bạn đang được chuẩn bị cẩn thận.
                         </p>
-                    )}
 
-                    <p>
-                        Tổng thanh toán: {formatPrice(order.total ?? order.total_amount ?? 0)}
-                    </p>
+                        <div className="foury-receipt-divider" />
 
-                    <button
-                        className="primary-button"
-                        type="button"
-                        onClick={onBack}
-                    >
-                        Tiếp tục mua sắm
-                    </button>
-                </section>
+                        <dl className="foury-receipt-details">
+                            <div>
+                                <dt>Mã đơn hàng</dt>
+                                <dd>#{order.order_id || order.id || 'Đã tạo'}</dd>
+                            </div>
+                            <div>
+                                <dt>Phương thức thanh toán</dt>
+                                <dd>COD</dd>
+                            </div>
+                            {Number(order.discount_amount || 0) > 0 && (
+                                <div className="is-discount">
+                                    <dt>Voucher đã áp dụng</dt>
+                                    <dd>-{formatPrice(order.discount_amount)}</dd>
+                                </div>
+                            )}
+                            <div className="is-total">
+                                <dt>Tổng thanh toán</dt>
+                                <dd>{formatPrice(order.total ?? order.total_amount ?? 0)}</dd>
+                            </div>
+                        </dl>
+
+                        <button
+                            className="primary-button"
+                            type="button"
+                            onClick={onBack}
+                        >
+                            Tiếp tục mua sắm
+                        </button>
+                    </section>
+                </div>
             </main>
         )
     }
