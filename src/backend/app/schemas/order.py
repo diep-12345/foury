@@ -19,7 +19,7 @@ class CheckoutRequest(BaseModel):
     address_id: int = Field(gt=0)
     delivery_phone: str = Field(min_length=9, max_length=20)
     items: list[OrderItemCreate] = Field(min_length=1)
-    user_voucher_id: int | None = Field(default=None, gt=0)
+    user_voucher_id: StrictInt | None = Field(default=None, gt=0)
 
 
 class OrderCreate(CheckoutRequest):
