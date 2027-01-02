@@ -10,6 +10,7 @@ import {
 import { useAuth } from './AuthContext.jsx'
 import { get, post, remove } from '../services/apiClient.js'
 import LoginRequiredModal from '../components/common/LoginRequiredModal.jsx'
+import { triggerHeartEffect } from '../utils/heartEffects.js'
 
 const FavoritesContext = createContext(null)
 
@@ -113,7 +114,7 @@ export function FavoritesProvider({ children }) {
         setShowLoginModal(true)
     }, [])
 
-    const addFavorite = useCallback(async product => {
+    const addFavorite = useCallback(async (product, element) => {
         if (!isAuthenticated || !userId) {
             requireLogin()
             return
@@ -124,6 +125,8 @@ export function FavoritesProvider({ children }) {
         if (productId == null || isFavorite(productId)) return
 
         await post(`/api/products/${productId}/favorite`, {})
+
+        triggerHeartEffect(element, 'add')
 
         setItems(current => {
             if (
@@ -138,7 +141,7 @@ export function FavoritesProvider({ children }) {
         })
     }, [isAuthenticated, userId, isFavorite, requireLogin])
 
-    const removeFavorite = useCallback(async productId => {
+    const removeFavorite = useCallback(async (productId, element) => {
         if (!isAuthenticated || !userId) {
             requireLogin()
             return
@@ -148,6 +151,8 @@ export function FavoritesProvider({ children }) {
 
         await remove(`/api/products/${productId}/favorite`)
 
+        triggerHeartEffect(element, 'remove')
+
         setItems(current =>
             current.filter(
                 item => Number(item.product_id) !== Number(productId)
@@ -155,7 +160,7 @@ export function FavoritesProvider({ children }) {
         )
     }, [isAuthenticated, userId, requireLogin])
 
-    const toggleFavorite = useCallback(async product => {
+    const toggleFavorite = useCallback(async (product, element) => {
         if (!isAuthenticated || !userId) {
             requireLogin()
             return
@@ -166,9 +171,9 @@ export function FavoritesProvider({ children }) {
         if (productId == null) return
 
         if (isFavorite(productId)) {
-            await removeFavorite(productId)
+            await removeFavorite(productId, element)
         } else {
-            await addFavorite(product)
+            await addFavorite(product, element)
         }
     }, [
         isAuthenticated,

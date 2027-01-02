@@ -9,6 +9,7 @@ import {
 } from '../../services/blogService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
 import BlogComments from './comments/BlogComments.jsx'
+import { triggerHeartEffect } from '../../utils/heartEffects.js'
 
 const LIKES_KEY = 'Foury-blog-likes'
 
@@ -123,7 +124,8 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
         }
     }, [blogId])
 
-    async function toggleLike() {
+    async function toggleLike(event) {
+        const heartButton = event?.currentTarget
         try {
             const result = liked
                 ? await unlikeBlog(blogId)
@@ -149,6 +151,7 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                 result?.like_count ??
                 Math.max(0, likeCount + (liked ? -1 : 1))
             )
+            triggerHeartEffect(heartButton, liked ? 'remove' : 'add')
         } catch (e) {
             setError(e.message || 'Không thể cập nhật lượt thích.')
         }
@@ -228,6 +231,7 @@ export default function BlogDetail({ blogId, onBack, onOpenBlog }) {
                 <button
                     type="button"
                     className={`blog-detail-like ${liked ? 'is-liked' : ''}`}
+                    data-foury-heart="true"
                     onClick={toggleLike}
                     aria-pressed={liked}
                     aria-label={liked ? 'Bỏ thích bài viết' : 'Thích bài viết'}

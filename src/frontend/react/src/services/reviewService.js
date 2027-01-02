@@ -13,20 +13,34 @@ export function updateReview(reviewId, data) {
     return patch(`/reviews/${reviewId}`, data)
 }
 
-export function uploadReviewImages(reviewId, files) {
-    const formData = new FormData()
+export async function uploadReviewImages(reviewId, files) {
+    const selectedFiles = Array.from(files || [])
 
-    Array.from(files).forEach(file => {
-        formData.append('files', file)
+    if (!selectedFiles.length) return null
+
+    const imageUrls = await Promise.all(
+        selectedFiles.map(async file => {
+            const formData = new FormData()
+            formData.append('file', file)
+
+            const response = await upload(
+                `/api/upload/image?folder=reviews`,
+                formData
+            )
+
+            return response.image_url
+        })
+    )
+
+    return post(`/reviews/${reviewId}/images`, {
+        image_urls: imageUrls,
     })
-
-    return upload(`/reviews/${reviewId}/images`, formData)
 }
 
 export function deleteReview(reviewId) {
     return remove(`/reviews/${reviewId}`)
 }
 
-export function getMyReviews(params = {}) {
-    return get('/reviews/my', params)
+export function getPendingReviews() {
+    return get('/reviews/pending')
 }

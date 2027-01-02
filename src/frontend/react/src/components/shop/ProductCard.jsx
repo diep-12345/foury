@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx'
 import { getMyVouchers } from '../../services/voucherService.js'
 import LoginRequiredModal from '../common/LoginRequiredModal.jsx'
 import '../../styles/ProductCard.css'
+import { triggerHeartEffect } from '../../utils/heartEffects.js'
 
 export function formatPrice(value) {
     return new Intl.NumberFormat('vi-VN').format(Number(value || 0)) + 'đ'
@@ -67,8 +68,37 @@ export default function ProductCard({ product, onClick, onOpenAuth }) {
         return () => { active = false }
     }, [product.product_id])
 
-    const image = product.images?.find(item => item.is_primary)?.image_url
-        || product.images?.[0]?.image_url
+    const productImages = useMemo(() => {
+        const images = Array.isArray(product.images) ? [...product.images] : []
+        images.sort((a, b) => Number(Boolean(b?.is_primary)) - Number(Boolean(a?.is_primary)))
+        const seen = new Set()
+        return images
+            .map(item => item?.image_url)
+            .filter(url => {
+                if (!url || seen.has(url)) return false
+                seen.add(url)
+                return true
+            })
+    }, [product.images])
+
+    const image = productImages[0]
+    const [activeImageIndex, setActiveImageIndex] = useState(0)
+    const [isImageHovered, setIsImageHovered] = useState(false)
+
+    useEffect(() => {
+        setActiveImageIndex(0)
+        setIsImageHovered(false)
+    }, [product.product_id, productImages.length])
+
+    useEffect(() => {
+        if (!isImageHovered || productImages.length < 2) return undefined
+
+        const interval = window.setInterval(() => {
+            setActiveImageIndex(current => (current + 1) % productImages.length)
+        }, 3000)
+
+        return () => window.clearInterval(interval)
+    }, [isImageHovered, productImages.length])
 
     const hasSale = product.sale_price !== null
         && product.sale_price !== undefined
@@ -334,9 +364,43 @@ export default function ProductCard({ product, onClick, onOpenAuth }) {
                     }
                 }}
             >
-                <div className="product-image-wrap">
-                    {image ? (
-                        <img ref={productImageRef} src={resolveMediaUrl(image)} alt={product.name} loading="lazy" />
+                <div
+                    className="product-image-wrap"
+                    ref={productImageRef}
+                    onMouseEnter={() => productImages.length > 1 && setIsImageHovered(true)}
+                    onMouseLeave={() => {
+                        setIsImageHovered(false)
+                        setActiveImageIndex(0)
+                    }}
+                    onFocus={() => productImages.length > 1 && setIsImageHovered(true)}
+                    onBlur={() => {
+                        setIsImageHovered(false)
+                        setActiveImageIndex(0)
+                    }}
+                >
+                    {productImages.length ? (
+                        <div
+                            className="product-image-track"
+                            style={{
+                                width: `${productImages.length * 100}%`,
+                                transform: `translate3d(-${activeImageIndex * (100 / productImages.length)}%, 0, 0)`,
+                            }}
+                        >
+                            {productImages.map((imageUrl, index) => (
+                                <div
+                                    className="product-image-slide"
+                                    key={`${product.product_id}-${imageUrl}`}
+                                    style={{ width: `${100 / productImages.length}%` }}
+                                >
+                                    <img
+                                        src={resolveMediaUrl(imageUrl)}
+                                        alt={`${product.name} - ảnh ${index + 1}`}
+                                        loading={isImageHovered || index === 0 ? 'eager' : 'lazy'}
+                                        draggable="false"
+                                    />
+                                </div>
+                            ))}
+                        </div>
                     ) : (
                         <div className="image-placeholder">
                             <i className="fa-solid fa-shirt" />
@@ -348,9 +412,18 @@ export default function ProductCard({ product, onClick, onOpenAuth }) {
                         className={`product-card-favorite ${
                             isFavorite(product.product_id) ? 'is-favorite' : ''
                         }`}
-                        onClick={(event) => {
+                        data-foury-heart="true"
+                        onClick={async (event) => {
                             event.stopPropagation()
-                            toggleFavorite(product)
+                            const button = event.currentTarget
+                            const wasFavorite = isFavorite(product.product_id)
+                            try {
+                                await toggleFavorite(product)
+                                if (!isAuthenticated) return
+                                triggerHeartEffect(button, wasFavorite ? 'remove' : 'add')
+                            } catch (error) {
+                                console.error('Không thể cập nhật sản phẩm yêu thích:', error)
+                            }
                         }}
                         aria-label={
                             isFavorite(product.product_id)

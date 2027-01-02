@@ -4,10 +4,12 @@ import { getProductDetail } from '../../services/productService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
 import { useCart } from '../../hooks/useCart.js'
 import { useFavorites } from '../../hooks/useFavorites.js'
+import { useAuth } from '../../contexts/AuthContext.jsx'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import ReviewList from '../../components/shop/ReviewList.jsx'
 import SizeRecommender from '../../components/shop/SizeRecommender.jsx'
 import { sortSizes } from '../../utils/sortSizes.js'
+import { triggerHeartEffect } from '../../utils/heartEffects.js'
 
 function extractProduct(response) {
     return (
@@ -35,6 +37,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow 
     const productImageRef = useRef(null)
 
     const { addItem } = useCart()
+    const { isAuthenticated } = useAuth()
     const { isFavorite, toggleFavorite } = useFavorites()
 
     useEffect(() => {
@@ -549,9 +552,14 @@ export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow 
                         <button
                             type="button"
                             className="secondary-button favorite-toggle"
-                            onClick={async () => {
+                            data-foury-heart="true"
+                            onClick={async (event) => {
+                                const button = event.currentTarget
+                                const wasFavorite = isFavorite(product.product_id)
                                 try {
                                     await toggleFavorite(product)
+                                    if (!isAuthenticated) return
+                                    triggerHeartEffect(button, wasFavorite ? 'remove' : 'add')
                                 } catch (error) {
                                     console.error('Không thể cập nhật sản phẩm yêu thích:', error)
                                 }

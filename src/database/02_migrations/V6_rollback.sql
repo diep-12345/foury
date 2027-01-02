@@ -55,27 +55,3 @@ DELETE FROM schema_migrations WHERE version = 'V6';
 
 COMMIT;
 
-select 
-
-SELECT
-    o.order_id,
-    r.return_id,
-    o.user_id,
-    oi.product_name,
-    oi.variant_info,
-    ri.quantity AS so_luong_tra,
-    ri.unit_price AS don_gia_tra,
-    (ri.quantity * ri.unit_price) AS tien_hang_tra,
-    rf.amount AS tien_thuc_hoan,
-    r.status AS trang_thai_duyet,
-    r.processing_status,
-    r.refund_status,
-    r.created_at AS ngay_yeu_cau,
-    rf.refunded_at AS ngay_hoan_tien
-FROM return_requests r
-JOIN orders o ON o.order_id = r.order_id
-JOIN return_items ri ON ri.return_id = r.return_id
-JOIN order_items oi ON oi.order_item_id = ri.order_item_id
-LEFT JOIN refunds rf ON rf.return_id = r.return_id
-ORDER BY r.return_id DESC, ri.return_item_id ASC;
-

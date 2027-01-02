@@ -28,7 +28,7 @@
 }
 
 .address-page .store-title h1 {
-    font-family: Georgia, serif;
+    font-family: var(--font-heading);
     font-size: clamp(30px, 4vw, 46px);
     font-weight: 400;
     margin: 12px 0;
@@ -59,7 +59,7 @@
 
 .address-page .address-form h2,
 .address-page .address-list h2 {
-    font-family: Georgia, serif;
+    font-family: var(--font-heading);
     font-size: clamp(21px, 2vw, 28px);
     font-weight: 500;
     color: #4b2924;

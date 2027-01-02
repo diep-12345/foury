@@ -1,204 +1,366 @@
--- Tìm kiếm, lọc sản phẩm theo danh mục, khoảng giá, từ khóa và phân trang
--- Đầu vào mẫu: category_slug = 'ao-thun', min_price = 100000, max_price = 500000, keyword = 'cotton', limit = 12, offset = 0
-SELECT
-    vpc.product_id,
-    vpc.product_name,
-    vpc.category_name,
-    vpc.base_price,
-    vpc.sale_price,
-    vpc.effective_price,
-    vpc.total_stock,
-    vpc.primary_image_url,
-    vpc.avg_rating,
-    vpc.review_count
-FROM v_product_catalog vpc
-WHERE vpc.status = 'active'
-  AND vpc.total_stock > 0
-  AND (:category_slug IS NULL OR vpc.category_slug = :category_slug)
-  AND (:min_price IS NULL OR vpc.effective_price >= :min_price)
-  AND (:max_price IS NULL OR vpc.effective_price <= :max_price)
-  AND (:keyword IS NULL OR vpc.product_name ILIKE '%' || :keyword || '%')
-ORDER BY vpc.created_at DESC
+-- Ánh xạ các query nghiệp vụ đang được chạy trong backend
+
+-- Các tham số keyword/color được chuẩn hóa và escape theo app/utils/search.py.
+
+-- Q1. Danh sách sản phẩm
+-- API: GET /api/products
+-- Ánh xạ: routers/products.get_product_list
+--         -> services/product_service.get_products
+--         -> repositories/product_repository.get_all_products
+WITH filtered_products AS (
+    SELECT p.*
+    FROM products p
+    WHERE p.status = 'active'
+      AND (
+          CAST(:exclude_ids AS integer[]) IS NULL
+          OR p.product_id <> ALL(CAST(:exclude_ids AS integer[]))
+      )
+      AND (
+          CAST(:category_id AS integer) IS NULL
+          OR p.category_id = CAST(:category_id AS integer)
+      )
+      AND (
+          CAST(:min_price AS numeric) IS NULL
+          OR COALESCE(p.sale_price, p.base_price) >= CAST(:min_price AS numeric)
+      )
+      AND (
+          CAST(:max_price AS numeric) IS NULL
+          OR COALESCE(p.sale_price, p.base_price) <= CAST(:max_price AS numeric)
+      )
+      AND (
+          CAST(:keyword AS text) IS NULL
+          OR regexp_replace(
+              translate(
+                  lower(p.name),
+                  'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ',
+                  'aaaaaaaaaaaaaaaaadeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyy'
+              ),
+              '\s+',
+              '',
+              'g'
+          ) ILIKE '%' || CAST(:keyword AS text) || '%' ESCAPE '\'
+      )
+      AND (
+          (
+              CAST(:size AS text) IS NULL
+              AND CAST(:color AS text) IS NULL
+          )
+          OR EXISTS (
+              SELECT 1
+              FROM product_variants pv
+              WHERE pv.product_id = p.product_id
+                AND (
+                    CAST(:size AS text) IS NULL
+                    OR pv.size = CAST(:size AS text)
+                )
+                AND (
+                    CAST(:color AS text) IS NULL
+                    OR regexp_replace(
+                        translate(
+                            lower(pv.color),
+                            'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ',
+                            'aaaaaaaaaaaaaaaaadeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyy'
+                        ),
+                        '\s+',
+                        '',
+                        'g'
+                    ) ILIKE '%' || CAST(:color AS text) || '%' ESCAPE '\'
+                )
+          )
+      )
+)
+SELECT *
+FROM filtered_products p
+ORDER BY
+    CASE WHEN :sort = 'price_asc'
+        THEN COALESCE(p.sale_price, p.base_price) END ASC,
+    CASE WHEN :sort = 'price_desc'
+        THEN COALESCE(p.sale_price, p.base_price) END DESC,
+    CASE WHEN :sort NOT IN ('price_asc', 'price_desc')
+        THEN p.created_at END DESC,
+    CASE WHEN :sort IN ('price_asc', 'price_desc')
+        THEN p.product_id END ASC,
+    CASE WHEN :sort NOT IN ('price_asc', 'price_desc')
+        THEN p.product_id END DESC
 LIMIT :limit OFFSET :offset;
 
--- Lấy chi tiết giỏ hàng hiện tại của một người dùng kèm cảnh báo tồn kho
--- Đầu vào mẫu: user_id = 1
+-- Q2. Đọc giỏ hàng của người dùng
+-- API: GET /api/cart
+-- Ánh xạ: routers/cart.get_cart -> services/cart_service.get_my_cart
+--         -> repositories/cart_repository.get_cart_items
+-- Backend tìm cart theo user_id trước; nếu chưa có thì tạo cart. Sau đó ORM
+-- eager-load variant/product. Giá dòng, subtotal và total_items được tính ở service.
 SELECT
     ci.cart_item_id,
+    ci.quantity,
     pv.variant_id,
-    p.product_id,
-    p.name AS product_name,
+    pv.product_id,
     pv.size,
     pv.color,
     pv.sku,
-    ci.quantity,
     pv.stock_quantity,
-    COALESCE(p.sale_price, p.base_price) AS unit_price,
-    (ci.quantity * COALESCE(p.sale_price, p.base_price)) AS line_total,
-    (ci.quantity <= pv.stock_quantity AND p.status = 'active') AS is_available,
-    pi.image_url
+    p.name AS product_name,
+    p.base_price,
+    p.sale_price
 FROM carts c
 JOIN cart_items ci ON ci.cart_id = c.cart_id
 JOIN product_variants pv ON pv.variant_id = ci.variant_id
 JOIN products p ON p.product_id = pv.product_id
-LEFT JOIN product_images pi ON pi.product_id = p.product_id AND pi.is_primary = TRUE
-WHERE c.user_id = :user_id
-ORDER BY ci.cart_item_id DESC;
+WHERE c.user_id = :user_id;
 
--- Liệt kê các sản phẩm đã được giao thành công cho user nhưng user CHƯA viết đánh giá
--- Đầu vào mẫu: user_id = 1
+-- Q3. Sản phẩm đã giao nhưng chưa được đánh giá
+-- API: GET /reviews/pending
+-- Ánh xạ: routers/reviews.get_pending_reviews
+--         -> services/review_service.get_pending_reviews
+--         -> repositories/review_repository.get_pending_review_items
 SELECT
     oi.order_item_id,
-    o.order_id,
-    o.created_at AS ordered_at,
+    oi.order_id,
     pv.product_id,
     oi.product_name,
     oi.variant_info,
-    oi.unit_price
-FROM orders o
-JOIN order_items oi ON oi.order_id = o.order_id
+    oi.image_url,
+    oi.quantity
+FROM order_items oi
+JOIN orders o ON o.order_id = oi.order_id
 JOIN product_variants pv ON pv.variant_id = oi.variant_id
+LEFT JOIN reviews r ON r.order_item_id = oi.order_item_id
 WHERE o.user_id = :user_id
   AND o.status = 'delivered'
-  AND NOT EXISTS (
-      SELECT 1
-      FROM reviews r
-      WHERE r.order_item_id = oi.order_item_id
+  AND oi.variant_id IS NOT NULL
+  AND r.review_id IS NULL
+ORDER BY o.updated_at DESC, oi.order_item_id ASC;
+
+-- Q4. Danh sách đơn hàng quản trị
+-- API: GET /api/admin/orders
+-- Ánh xạ: routers/admin.get_orders_api
+--         -> services/order_service.get_admin_orders
+--         -> repositories/order_repository.get_all_orders
+-- Backend chạy COUNT với cùng bộ lọc, sau đó lấy trang đơn; items được eager-load
+-- bằng SELECT riêng và voucher được join để tạo OrderListResponse.
+SELECT COUNT(o.order_id)
+FROM orders o
+WHERE (CAST(:status AS text) IS NULL OR o.status = CAST(:status AS text))
+  AND (
+      CAST(:payment_status AS text) IS NULL
+      OR o.payment_status = CAST(:payment_status AS text)
   )
-ORDER BY o.created_at DESC;
+  AND (
+      CAST(:keyword AS text) IS NULL
+      OR o.shipping_name ILIKE '%' || CAST(:keyword AS text) || '%'
+      OR o.shipping_phone ILIKE '%' || CAST(:keyword AS text) || '%'
+      OR o.shipping_address ILIKE '%' || CAST(:keyword AS text) || '%'
+      OR CAST(o.order_id AS text) ILIKE '%' || CAST(:keyword AS text) || '%'
+  )
+  AND (CAST(:date_from AS timestamptz) IS NULL OR o.created_at >= CAST(:date_from AS timestamptz))
+  AND (CAST(:date_to AS timestamptz) IS NULL OR o.created_at <= CAST(:date_to AS timestamptz));
 
+SELECT o.*, v.code AS voucher_code
+FROM orders o
+LEFT JOIN vouchers v ON v.voucher_id = o.voucher_id
+WHERE (CAST(:status AS text) IS NULL OR o.status = CAST(:status AS text))
+  AND (
+      CAST(:payment_status AS text) IS NULL
+      OR o.payment_status = CAST(:payment_status AS text)
+  )
+  AND (
+      CAST(:keyword AS text) IS NULL
+      OR o.shipping_name ILIKE '%' || CAST(:keyword AS text) || '%'
+      OR o.shipping_phone ILIKE '%' || CAST(:keyword AS text) || '%'
+      OR o.shipping_address ILIKE '%' || CAST(:keyword AS text) || '%'
+      OR CAST(o.order_id AS text) ILIKE '%' || CAST(:keyword AS text) || '%'
+  )
+  AND (CAST(:date_from AS timestamptz) IS NULL OR o.created_at >= CAST(:date_from AS timestamptz))
+  AND (CAST(:date_to AS timestamptz) IS NULL OR o.created_at <= CAST(:date_to AS timestamptz))
+ORDER BY o.created_at DESC, o.order_id DESC
+LIMIT :limit OFFSET :offset;
 
-
--- Mục đích: Tìm nhóm khách hàng thân thiết (VIP) có từ 3 đơn đã thanh toán trở lên và tổng chi tiêu >= 2.000.000đ
--- Đầu vào mẫu: min_orders = 3, min_spent = 2000000
-SELECT
-    u.user_id,
-    u.full_name,
-    u.email,
-    u.phone,
-    COUNT(o.order_id) AS completed_orders,
-    SUM(o.total_amount) AS total_spent,
-    MAX(o.created_at) AS last_order_at
-FROM users u
-JOIN orders o ON o.user_id = u.user_id
-WHERE o.status IN ('delivered', 'shipping', 'confirmed')
-  AND o.payment_status = 'paid'
-GROUP BY u.user_id, u.full_name, u.email, u.phone
-HAVING COUNT(o.order_id) >= :min_orders
-   AND SUM(o.total_amount) >= :min_spent
-ORDER BY total_spent DESC;
-
-
--- Xếp hạng Top 3 sản phẩm bán chạy nhất trong TỪNG danh mục dựa trên số lượng đã bán
-WITH product_sales AS (
+-- Q5. Top sản phẩm bán ròng theo danh mục
+-- API: GET /api/admin/reports/top-products
+-- Ánh xạ trực tiếp: routers/reports.top_products
+--                  -> repositories/report_repository.TOP_PRODUCTS_QUERY
+-- Đây là raw SQL chạy thật, đọc view v_order_item_sales. top là số hạng tối đa
+-- trong mỗi danh mục; DENSE_RANK có thể trả nhiều hơn top khi đồng hạng.
+WITH sales AS (
     SELECT
-        p.category_id,
-        c.name AS category_name,
-        p.product_id,
-        p.name AS product_name,
-        SUM(oi.quantity) AS total_sold,
-        SUM(oi.quantity * oi.unit_price) AS gross_revenue
-    FROM order_items oi
-    JOIN orders o ON o.order_id = oi.order_id
-    JOIN product_variants pv ON pv.variant_id = oi.variant_id
-    JOIN products p ON p.product_id = pv.product_id
-    JOIN categories c ON c.category_id = p.category_id
-    WHERE o.status NOT IN ('cancelled', 'returned')
-    GROUP BY p.category_id, c.name, p.product_id, p.name
+        category_id,
+        category_name,
+        product_id,
+        product_name,
+        thumbnail_url,
+        SUM(net_quantity) AS total_sold,
+        SUM(gross_revenue) AS gross_revenue,
+        SUM(discount_amount) AS total_discount,
+        SUM(net_revenue) AS net_revenue
+    FROM v_order_item_sales
+    WHERE category_id IS NOT NULL
+      AND product_id IS NOT NULL
+      AND net_quantity > 0
+      AND (
+          CAST(:start_date AS date) IS NULL
+          OR delivered_at >= (
+              CAST(:start_date AS date)::timestamp
+              AT TIME ZONE 'Asia/Ho_Chi_Minh'
+          )
+      )
+      AND (
+          CAST(:end_date AS date) IS NULL
+          OR delivered_at < (
+              (CAST(:end_date AS date) + 1)::timestamp
+              AT TIME ZONE 'Asia/Ho_Chi_Minh'
+          )
+      )
+    GROUP BY
+        category_id,
+        category_name,
+        product_id,
+        product_name,
+        thumbnail_url
 ),
-ranked_products AS (
+ranked AS (
     SELECT
-        *,
-        DENSE_RANK() OVER (PARTITION BY category_id ORDER BY total_sold DESC, gross_revenue DESC) AS rank_in_category
-    FROM product_sales
+        sales.*,
+        DENSE_RANK() OVER (
+            PARTITION BY category_id
+            ORDER BY total_sold DESC, net_revenue DESC
+        ) AS rank_in_category
+    FROM sales
 )
 SELECT
+    category_id,
     category_name,
     product_id,
     product_name,
+    thumbnail_url,
     total_sold,
     gross_revenue,
+    total_discount,
+    net_revenue,
     rank_in_category
-FROM ranked_products
-WHERE rank_in_category <= 3
-ORDER BY category_id, rank_in_category;
+FROM ranked
+WHERE rank_in_category <= :top
+ORDER BY category_id, rank_in_category, product_id;
 
--- Theo dõi doanh thu theo ngày và doanh thu lũy kế trong khoảng thời gian chọn
--- Đầu vào mẫu: start_date = '2026-01-01', end_date = '2026-12-31'
-WITH daily_revenue AS (
+-- Q6. Doanh thu thực thu theo ngày giao hàng
+-- API: GET /api/admin/reports/revenue
+-- Ánh xạ trực tiếp: routers/reports.revenue
+--                  -> repositories/report_repository.REVENUE_BY_DAY_QUERY
+-- Đây là raw SQL chạy thật; cumulative_revenue được tính trong khoảng lọc đã chọn.
+WITH delivered AS (
     SELECT
-        DATE(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AS order_date,
+        order_id,
+        MIN(created_at) AS delivered_at
+    FROM order_status_history
+    WHERE new_status = 'delivered'
+    GROUP BY order_id
+),
+refunded AS (
+    SELECT
+        rr.order_id,
+        SUM(rf.amount) AS refunded_amount
+    FROM refunds rf
+    JOIN return_requests rr ON rr.return_id = rf.return_id
+    GROUP BY rr.order_id
+),
+daily AS (
+    SELECT
+        DATE(d.delivered_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AS order_date,
         COUNT(*) AS total_orders,
-        SUM(total_amount) AS daily_amount
-    FROM orders
-    WHERE status NOT IN ('cancelled', 'returned')
-      AND created_at >= :start_date::timestamptz
-      AND created_at < :end_date::timestamptz
-    GROUP BY DATE(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')
+        SUM(GREATEST(o.total_amount - COALESCE(r.refunded_amount, 0), 0)) AS daily_amount
+    FROM orders o
+    JOIN delivered d ON d.order_id = o.order_id
+    LEFT JOIN refunded r ON r.order_id = o.order_id
+    WHERE (
+        CAST(:start_date AS date) IS NULL
+        OR d.delivered_at >= (
+            CAST(:start_date AS date)::timestamp
+            AT TIME ZONE 'Asia/Ho_Chi_Minh'
+        )
+    )
+      AND (
+        CAST(:end_date AS date) IS NULL
+        OR d.delivered_at < (
+            (CAST(:end_date AS date) + 1)::timestamp
+            AT TIME ZONE 'Asia/Ho_Chi_Minh'
+        )
+    )
+    GROUP BY 1
 )
 SELECT
     order_date,
     total_orders,
     daily_amount,
     SUM(daily_amount) OVER (ORDER BY order_date) AS cumulative_revenue
-FROM daily_revenue
-ORDER BY order_date ASC;
+FROM daily
+ORDER BY order_date;
 
--- Lấy danh sách các voucher hợp lệ trong ví của user có thể áp dụng cho giỏ hàng hiện tại (theo hạng thành viên & ràng buộc giá)
--- Đầu vào mẫu: user_id = 1, cart_subtotal = 650000
-SELECT
-    v.voucher_id,
-    v.code,
-    v.title,
-    mt.name AS min_tier_name,
-    v.discount_type,
-    v.discount_value,
-    v.min_order_amount,
-    v.max_discount_amount,
-    CASE
-        WHEN v.discount_type = 'fixed' THEN LEAST(v.discount_value, :cart_subtotal)
-        ELSE LEAST(
-            ROUND(:cart_subtotal * v.discount_value / 100.0),
-            COALESCE(v.max_discount_amount, :cart_subtotal)
-        )
-    END AS estimated_discount
+-- Q7. Danh sách voucher đã cấp cho người dùng
+-- API: GET /api/users/me/vouchers
+-- Ánh xạ: routers/users.get_my_vouchers_api
+--         -> services/voucher_service.get_user_vouchers
+--         -> repositories/voucher_repository.get_user_vouchers
+-- API trả mọi trạng thái voucher của user, không chỉ voucher đủ điều kiện checkout.
+SELECT uv.*, v.*
 FROM user_vouchers uv
-JOIN users u ON u.user_id = uv.user_id
-JOIN membership_tiers u_mt ON u_mt.tier_id = u.tier_id
-JOIN vouchers v ON v.voucher_id = uv.voucher_id
-LEFT JOIN membership_tiers mt ON mt.tier_id = v.min_tier_id
+LEFT JOIN vouchers v ON v.voucher_id = uv.voucher_id
 WHERE uv.user_id = :user_id
-  AND uv.status = 'available'
-  AND v.is_active = TRUE
-  AND CURRENT_TIMESTAMP BETWEEN v.start_at AND v.end_at
-  AND (v.usage_limit IS NULL OR v.used_count < v.usage_limit)
-  AND COALESCE(mt.tier_level, 1) <= u_mt.tier_level
-  AND v.min_order_amount <= :cart_subtotal
-ORDER BY estimated_discount DESC;
+ORDER BY uv.assigned_at DESC;
 
--- Xem danh sách đơn hàng của user kèm trạng thái gần nhất và số lượng sản phẩm
--- Đầu vào mẫu: user_id = 1, status_filter = NULL, limit = 10, offset = 0
-SELECT
-    vos.order_id,
-    vos.order_status,
-    vos.payment_method,
-    vos.payment_status,
-    vos.total_amount,
-    vos.discount_amount,
-    vos.voucher_code,
-    vos.total_items,
-    vos.total_quantity,
-    vos.return_request_status,
-    vos.created_at,
-    (
-        SELECT osh.note
-        FROM order_status_history osh
-        WHERE osh.order_id = vos.order_id
-        ORDER BY osh.created_at DESC
-        LIMIT 1
-    ) AS latest_status_note
-FROM v_order_summary vos
-WHERE vos.user_id = :user_id
-  AND (:status_filter IS NULL OR vos.order_status = :status_filter)
-ORDER BY vos.created_at DESC
+-- Q8. Các truy vấn kiểm tra voucher trong checkout
+-- API: POST /orders/checkout hoặc POST /orders
+-- Ánh xạ: services/order_service.get_checkout_data
+--         -> services/voucher_service.validate_user_voucher
+-- Đây là nhiều ORM query và kiểm tra ở Python, không phải một query lấy danh sách
+-- voucher hợp lệ. FOR UPDATE được dùng trong luồng tạo đơn để tránh dùng đồng thời.
+SELECT *
+FROM user_vouchers
+WHERE user_id = :user_id
+  AND user_voucher_id = :user_voucher_id
+FOR UPDATE;
+
+SELECT *
+FROM vouchers
+WHERE voucher_id = :voucher_id
+FOR UPDATE;
+
+SELECT COUNT(*)
+FROM user_vouchers
+WHERE user_id = :user_id
+  AND voucher_id = :voucher_id
+  AND status = 'used';
+
+-- Chỉ chạy khi voucher có yêu cầu hạng thành viên; mức giảm được tính trong service.
+SELECT tier_id
+FROM users
+WHERE user_id = :user_id;
+
+SELECT tier_level
+FROM membership_tiers
+WHERE tier_id = :min_tier_id;
+
+SELECT tier_level
+FROM membership_tiers
+WHERE tier_id = :current_tier_id;
+
+-- Q9. Lịch sử đơn hàng của người dùng hiện tại
+-- API: GET /orders/my
+-- Ánh xạ: routers/orders.get_my_orders
+--         -> services/order_service.get_my_orders
+--         -> repositories/order_repository.get_orders_by_user
+-- Backend chạy COUNT riêng, sau đó lấy trang; ORM eager-load items và voucher.
+SELECT COUNT(o.order_id)
+FROM orders o
+WHERE o.user_id = :user_id
+  AND (CAST(:status AS text) IS NULL OR o.status = CAST(:status AS text));
+
+SELECT o.*, v.code AS voucher_code
+FROM orders o
+LEFT JOIN vouchers v ON v.voucher_id = o.voucher_id
+WHERE o.user_id = :user_id
+  AND (CAST(:status AS text) IS NULL OR o.status = CAST(:status AS text))
+ORDER BY o.created_at DESC, o.order_id DESC
 LIMIT :limit OFFSET :offset;
+
+SELECT oi.*
+FROM order_items oi
+WHERE oi.order_id = ANY(CAST(:order_ids AS integer[]));

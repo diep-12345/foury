@@ -41,7 +41,7 @@
 .foury-cart-heading h1 {
     margin: 0;
     color: var(--foury-brown, #563b32);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(30px, 4vw, 46px);
     font-weight: 400;
     line-height: 1.2;
@@ -376,7 +376,7 @@
 .foury-cart-summary-heading h2 {
     margin: 0;
     color: var(--foury-brown, #563b32);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: 25px;
     font-weight: 400;
 }
@@ -553,7 +553,7 @@
 .foury-cart-empty h1 {
     margin: 0;
     color: var(--foury-brown, #563b32);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: 30px;
     font-weight: 400;
 }

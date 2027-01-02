@@ -1,45 +1,62 @@
--- Thống kê hiển thị trên Giao diện Admin
+-- Ánh xạ GET /api/admin/dashboard
+-- Nguồn: routers/admin.get_admin_dashboard_api
+--        -> services/admin_service.get_admin_dashboard
+--        -> repositories/admin_dashboard_repository.get_admin_dashboard
 
--- Thống kê doanh thu, số đơn thành công, số đơn hủy,hoàn theo từng tháng
--- Đầu vào mẫu: report_year = 2026
+
+-- total_orders_count
+SELECT COUNT(order_id) FROM orders;
+
+-- pending_orders_count
+SELECT COUNT(order_id) FROM orders WHERE status = 'pending';
+
+-- total_products_count
+SELECT COUNT(product_id) FROM products;
+
+-- active_products_count
+SELECT COUNT(product_id) FROM products WHERE status = 'active';
+
+-- inactive_products_count được service tính: total_products_count - active_products_count.
+
+-- total_users_count
+SELECT COUNT(user_id) FROM users;
+
+-- customer_count
+SELECT COUNT(user_id) FROM users WHERE role = 'user';
+
+-- admin_count
+SELECT COUNT(user_id) FROM users WHERE role = 'admin';
+
+-- vip_users_count
+SELECT COUNT(u.user_id)
+FROM users u
+JOIN membership_tiers mt ON mt.tier_id = u.tier_id
+WHERE mt.tier_level >= 3;
+
+-- pending_returns_count
+SELECT COUNT(return_id) FROM return_requests WHERE status = 'pending';
+
+-- pending_blogs_count (blog ẩn cần xử lý)
+SELECT COUNT(blog_id) FROM blogs WHERE status = 'hidden';
+
+-- low_stock_count
+SELECT COUNT(variant_id)
+FROM product_variants
+WHERE stock_quantity <= 5;
+
+-- low_stock_products (tối đa 10 dòng)
 SELECT
-    EXTRACT(MONTH FROM o.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::INT AS month_num,
-    COUNT(*) AS total_orders,
-    COUNT(*) FILTER (WHERE o.status = 'delivered') AS delivered_orders,
-    COUNT(*) FILTER (WHERE o.status IN ('cancelled', 'returned')) AS failed_orders,
-    COALESCE(SUM(o.total_amount) FILTER (WHERE o.status NOT IN ('cancelled', 'returned')), 0) AS net_revenue,
-    COALESCE(SUM(o.discount_amount) FILTER (WHERE o.status NOT IN ('cancelled', 'returned')), 0) AS total_discount_given
-FROM orders o
-WHERE EXTRACT(YEAR FROM o.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh') = :report_year
-GROUP BY month_num
-ORDER BY month_num ASC;
+    p.name AS product_name,
+    pv.size || ' - ' || pv.color AS variant_info,
+    pv.stock_quantity
+FROM product_variants pv
+JOIN products p ON p.product_id = pv.product_id
+WHERE pv.stock_quantity <= 5
+ORDER BY pv.stock_quantity ASC
+LIMIT 10;
 
-
--- Cơ cấu doanh thu và tỷ lệ tồn kho theo từng danh mục sản phẩm
-SELECT
-    c.category_id,
-    c.name AS category_name,
-    COUNT(DISTINCT p.product_id) AS total_products,
-    COALESCE(SUM(pv_stock.total_stock), 0) AS remaining_stock,
-    COALESCE(SUM(sales.sold_qty), 0) AS total_units_sold,
-    COALESCE(SUM(sales.revenue), 0) AS category_revenue
-FROM categories c
-LEFT JOIN products p ON p.category_id = c.category_id AND p.status = 'active'
-LEFT JOIN (
-    SELECT product_id, SUM(stock_quantity) AS total_stock
-    FROM product_variants
-    GROUP BY product_id
-) pv_stock ON pv_stock.product_id = p.product_id
-LEFT JOIN (
-    SELECT
-        pv.product_id,
-        SUM(oi.quantity) AS sold_qty,
-        SUM(oi.quantity * oi.unit_price) AS revenue
-    FROM order_items oi
-    JOIN orders o ON o.order_id = oi.order_id
-    JOIN product_variants pv ON pv.variant_id = oi.variant_id
-    WHERE o.status NOT IN ('cancelled', 'returned')
-    GROUP BY pv.product_id
-) sales ON sales.product_id = p.product_id
-GROUP BY c.category_id, c.name
-ORDER BY category_revenue DESC;
+-- orders_by_status
+SELECT status, COUNT(order_id) AS count
+FROM orders
+GROUP BY status
+ORDER BY status;

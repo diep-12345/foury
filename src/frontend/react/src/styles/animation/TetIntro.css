@@ -336,7 +336,7 @@
     top: clamp(-38px, -3.2vw, -16px); /* Đẩy dải lụa lên cao hơn */
     left: 0;
     width: 100%;
-    height: auto; /* Để khung tự cao đúng theo tỉ lệ ảnh, không cắt ảnh */
+    height: auto; 
     filter: drop-shadow(0 8px 14px rgba(116, 47, 58, .12));
     animation: tet-ribbon-flow 8s ease forwards;
     will-change: transform, opacity;
@@ -344,7 +344,7 @@
 
 .tet-ribbon-img {
     width: 100%;
-    height: auto; /* Hiện trọn vẹn dải lụa, không bị xén ngang */
+    height: auto;
     object-fit: contain;
     display: block;
     opacity: 0.9;

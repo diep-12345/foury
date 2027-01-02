@@ -74,7 +74,7 @@
 .footer-tagline {
     margin: 15px 0 0;
     color: var(--footer-muted);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: clamp(14px, 1.15vw, 19px);
     font-style: italic;
 }
@@ -90,13 +90,13 @@
     max-width: 360px;
     margin: 0;
     color: var(--footer-muted);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: clamp(13px, 1vw, 16px);
     line-height: 1.85;
 }
 
 .footer-brand .footer-note {
-    font-family: 'Be Vietnam Pro', Arial, sans-serif;
+    font-family: var(--font-heading);
     font-style: normal;
     line-height: 1.7;
 }
@@ -121,7 +121,7 @@
     border: 0;
     background: none;
     color: var(--footer-muted);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: clamp(14px, 1.1vw, 17px);
     line-height: 1.5;
     text-align: left;
@@ -148,7 +148,7 @@
     margin-bottom: clamp(11px, 1.15vw, 17px);
     min-height: 38px;
     color: var(--footer-muted);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: clamp(13px, 0.95vw, 15px);
     line-height: 1.6;
     overflow-wrap: normal;
@@ -381,7 +381,7 @@
     width: max-content;
     max-width: 100%;
     margin: 0;
-    font-family: 'Manrope', Arial, sans-serif;
+    font-family: var(--font-body);
     color: #967b72;
     font-size: clamp(8px, 0.7vw, 11px);
     letter-spacing: 1.5px;
@@ -651,7 +651,7 @@
 .foury-letter-heading h2 {
     margin: 0;
     color: #563b32;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(30px, 3.5vw, 42px);
     font-style: italic;
     font-weight: 500;
@@ -660,7 +660,7 @@
 .foury-letter-heading > p {
     margin: 10px 0 0;
     color: #98786c;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(14px, 1.2vw, 17px);
     font-style: italic;
 }
@@ -721,7 +721,7 @@
 .foury-letter-section h3 {
     margin: 0 0 5px;
     color: #64483e;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(16px, 1.4vw, 19px);
     font-weight: 600;
 }
@@ -729,7 +729,7 @@
 .foury-letter-section p {
     margin: 0;
     color: #806a60;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: clamp(14px, 1.15vw, 16px);
     line-height: 1.8;
 }
@@ -744,7 +744,7 @@
 .foury-letter-closing p {
     margin: 0 0 9px;
     color: #8e665b;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: 15px;
     font-style: italic;
 }
@@ -860,7 +860,7 @@
     bottom: -48px;
     left: 0;
     color: #f8e8df;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: 15px;
     font-style: italic;
     text-align: center;
@@ -893,7 +893,7 @@
     border-radius: 30px;
     background: linear-gradient(135deg, #bd8c85, #90665d);
     color: #fffaf8;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: 15px;
     cursor: pointer;
     transition: transform 0.25s, box-shadow 0.25s;
@@ -1009,7 +1009,7 @@
     background: none;
     border: none;
     color: #6c554c;
-    font-family: Georgia, serif;
+    font-family: var(--font-body);
     font-size: clamp(16px, 1.3vw, 19px);
     font-weight: 400;
     margin-bottom: 26px;
@@ -1035,7 +1035,7 @@
     border: none;
 
     color: #806d65;
-    font-family: Georgia, serif;
+    font-family: var(--font-body);
     font-size: clamp(16px, 1.3vw, 20px);
     font-weight: 400 !important;
     text-align: left;
@@ -1067,12 +1067,12 @@
 .site-footer .footer-policies button,
 .site-footer .footer-contact-item,
 .site-footer .footer-bottom p {
-    font-family: 'Playfair Display', Georgia, serif;
+    font-family: var(--font-body);
 }
 
 .foury-letter-paper,
 .foury-letter-paper * {
-    font-family: 'Playfair Display', Georgia, serif !important;
+    font-family: var(--font-body) !important;
 }
 .footer-policies button {
     display: flex;
@@ -1090,7 +1090,7 @@
     border: none;
 
     color: #806d65;
-    font-family: Georgia, serif;
+    font-family: var(--font-body);
     font-size: clamp(15px, 1.15vw, 19px);
     font-weight: 400 !important;
     text-align: left;

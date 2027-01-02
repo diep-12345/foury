@@ -12,6 +12,7 @@ import {
 import BlogCard from '../../components/shop/BlogCard.jsx'
 import LoginRequiredModal from '../../components/common/LoginRequiredModal.jsx'
 import '../../styles/Blog.css'
+import { triggerHeartEffect } from '../../utils/heartEffects.js'
 
 const LIKES_KEY = 'Foury-blog-likes'
 const LIMIT = 12
@@ -187,7 +188,8 @@ export default function Blogs({ onOpenBlog, onOpenAuth }) {
         }
     }
 
-    async function toggleLike(blog) {
+    async function toggleLike(blog, event) {
+        const heartButton = event?.currentTarget
         if (!isAuthenticated) {
             setShowLoginModal(true)
             return
@@ -231,6 +233,7 @@ export default function Blogs({ onOpenBlog, onOpenAuth }) {
                     }
                     : item
             ))
+            triggerHeartEffect(heartButton, liked ? 'remove' : 'add')
         } catch (e) {
             setError(e.message || 'Không thể cập nhật lượt thích.')
         }
@@ -510,7 +513,7 @@ export default function Blogs({ onOpenBlog, onOpenAuth }) {
                         onClick={() =>
                             onOpenBlog?.(blog.blog_id)
                         }
-                        onLike={() => toggleLike(blog)}
+                        onLike={(event) => toggleLike(blog, event)}
                         onComment={() => openComments(blog)}
                         onEdit={() => edit(blog)}
                         onDelete={() => remove(blog)}
