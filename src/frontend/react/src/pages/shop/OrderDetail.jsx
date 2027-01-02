@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, Home,  UserRound, Phone, MapPin, FileText,
-    CreditCard, Package, Receipt, Clock3, X,} from 'lucide-react'
+import { ArrowLeft, Check, Home, UserRound, Phone, MapPin, FileText,
+    CreditCard, Package, Receipt, Clock3, X, RotateCcw, Star, ShoppingBag,} from 'lucide-react'
 import { formatPrice } from '../../components/shop/ProductCard.jsx'
 import {
     getOrderDetail,
@@ -41,7 +41,7 @@ const paymentStatusLabels = {
     refunded: 'Đã hoàn tiền',
 }
 
-export default function OrderDetail({ orderId, onBack }) {
+export default function OrderDetail({ orderId, onBack, onOpenProduct, onRequestReturn, onBuyAgain }) {
     const [order, setOrder] = useState(null)
     const [history, setHistory] = useState([])
     const [loading, setLoading] = useState(true)
@@ -63,11 +63,20 @@ export default function OrderDetail({ orderId, onBack }) {
                 ? historyResponse
                 : historyResponse?.items || historyResponse?.data?.items || []
 
-            setHistory(
-                historyData.length > 0
-                    ? historyData
-                    : data.status_history || []
-            )
+            const normalizedHistory = historyData.length > 0
+                ? historyData
+                : data.status_history || []
+            const latestStatus = normalizedHistory[normalizedHistory.length - 1]?.new_status
+                || normalizedHistory[normalizedHistory.length - 1]?.status
+            if (data.status && latestStatus !== data.status) {
+                normalizedHistory.push({
+                    history_id: `current-${data.status}`,
+                    new_status: data.status,
+                    created_at: data.updated_at || data.created_at,
+                    note: 'Trạng thái đơn hàng hiện tại',
+                })
+            }
+            setHistory(normalizedHistory)
         } catch {
             setHistory(data.status_history || [])
         }
@@ -93,6 +102,17 @@ export default function OrderDetail({ orderId, onBack }) {
                         : historyResponse?.items || historyResponse?.data?.items || historyData
                 } catch {
                     historyData = data.status_history || []
+                }
+
+                const latestStatus = historyData[historyData.length - 1]?.new_status
+                    || historyData[historyData.length - 1]?.status
+                if (data.status && latestStatus !== data.status) {
+                    historyData = [...historyData, {
+                        history_id: `current-${data.status}`,
+                        new_status: data.status,
+                        created_at: data.updated_at || data.created_at,
+                        note: 'Trạng thái đơn hàng hiện tại',
+                    }]
                 }
 
                 if (active) {
@@ -288,6 +308,11 @@ export default function OrderDetail({ orderId, onBack }) {
                                             </div>
                                             <span className="od-product-quantity">× {item.quantity}</span>
                                             <strong className="od-product-price">{formatPrice(lineTotal)}</strong>
+                                            {order.status === 'delivered' && (item.product_id || item.product?.product_id) && (
+                                                <button className="od-item-review-button" type="button" onClick={() => onOpenProduct?.(item.product_id || item.product?.product_id, item.order_item_id)}>
+                                                    <Star size={15} /> Đánh giá sản phẩm
+                                                </button>
+                                            )}
                                         </article>
                                     )
                                 })}
@@ -323,11 +348,12 @@ export default function OrderDetail({ orderId, onBack }) {
                             <div className="od-history-list">
                                 {history.map((entry, index) => {
                                     const status = entry.new_status || entry.status
+                                    const isLatest = index === history.length - 1
                                     return (
-                                        <div className="od-history-entry" key={entry.history_id || index}>
+                                        <div className={`od-history-entry ${isLatest ? 'is-latest' : 'is-complete'}`} key={entry.history_id || index}>
                                             <span className="od-history-dot" />
                                             <div>
-                                                <strong>{labels[status] || status}</strong>
+                                                <strong>{labels[status] || status || 'Chưa cập nhật'}</strong>
                                                 <time>{dateFormat(entry.created_at)}</time>
                                                 {entry.note && <p>{entry.note}</p>}
                                             </div>
@@ -337,6 +363,21 @@ export default function OrderDetail({ orderId, onBack }) {
                             </div>
                         )}
                     </section>
+
+                    {order.status === 'delivered' && (
+                        <section className="od-panel od-order-actions-panel">
+                            <h2><span className="od-section-icon"><ShoppingBag size={17} /></span>Hỗ trợ đơn hàng</h2>
+                            <p>Bạn có thể gửi yêu cầu trả hàng hoặc hoàn tiền nếu đơn hàng đáp ứng điều kiện.</p>
+                            <div className="od-order-action-buttons">
+                                <button className="od-buy-again-button" type="button" onClick={() => onBuyAgain?.(items)}>
+                                    <ShoppingBag size={17} /> Mua lại
+                                </button>
+                                <button className="od-return-button" type="button" onClick={() => onRequestReturn?.(order.order_id)}>
+                                    <RotateCcw size={17} /> Trả hàng / Hoàn tiền
+                                </button>
+                            </div>
+                        </section>
+                    )}
 
                     {order.status === 'pending' && (
                         <section className="od-panel od-cancel-panel">
