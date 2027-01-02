@@ -67,6 +67,7 @@ class OrderItemResponse(BaseModel):
     image_url: str | None = None
     quantity: int
     unit_price: Decimal
+    discount_amount: Decimal = Decimal("0")
 
 
 # =========================
