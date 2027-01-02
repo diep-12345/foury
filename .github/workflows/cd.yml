@@ -1,0 +1,93 @@
+﻿name: FOURY CD
+
+on:
+  workflow_run:
+    workflows: ["FOURY CI"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foury-frontend-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-frontend:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.repository.full_name == github.repository &&
+      github.event.workflow_run.name == 'FOURY CI'
+
+    runs-on: ubuntu-latest
+
+    env:
+      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+      DEPLOYMENT_ID: ${{ github.run_id }}
+
+    steps:
+      - name: Checkout exact CI commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Verify commit
+        run: |
+          test "${{ github.event.workflow_run.head_sha }}" = "$(git rev-parse HEAD)"
+          test "${{ github.event.workflow_run.head_branch }}" = "main"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/frontend/react/package-lock.json
+
+      - name: Build frontend
+        run: |
+          cd src/frontend/react
+          npm ci
+          VITE_API_BASE_URL="" npm run build
+          tar -czf "${GITHUB_WORKSPACE}/foury-front-${IMAGE_TAG}.tar.gz" -C dist .
+          cd "${GITHUB_WORKSPACE}"
+          sha256sum "foury-front-${IMAGE_TAG}.tar.gz" \
+            > "foury-front-${IMAGE_TAG}.tar.gz.sha256"
+
+      - name: Upload frontend artifact
+        uses: appleboy/scp-action@v1.0.1
+        with:
+          host: ${{ secrets.VM1_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: |
+            foury-front-${{ env.IMAGE_TAG }}.tar.gz
+            foury-front-${{ env.IMAGE_TAG }}.tar.gz.sha256
+          target: ${{ secrets.VM1_DEPLOY_DIR }}
+
+      - name: Deploy frontend to VM1
+        uses: appleboy/ssh-action@v1.2.2
+        env:
+          DEPLOY_DIR: ${{ secrets.VM1_DEPLOY_DIR }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          DEPLOYMENT_ID: ${{ env.DEPLOYMENT_ID }}
+        with:
+          host: ${{ secrets.VM1_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: DEPLOY_DIR,IMAGE_TAG,DEPLOYMENT_ID
+          script: |
+            set -eu
+            cd "$DEPLOY_DIR"
+            git fetch --prune origin main
+            REMOTE_MAIN=$(git rev-parse FETCH_HEAD)
+            if [ "$REMOTE_MAIN" != "$IMAGE_TAG" ]; then
+              echo "Refusing stale deployment: main has moved to $REMOTE_MAIN" >&2
+              exit 1
+            fi
+            git checkout --detach "$IMAGE_TAG"
+            sudo install -o root -g root -m 0755 \
+              deploy/foury-web-helper.py \
+              /usr/local/bin/foury-web-helper
+            bash deploy/deploy-vm1.sh
