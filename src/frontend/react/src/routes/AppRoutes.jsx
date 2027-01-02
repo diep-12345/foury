@@ -169,7 +169,7 @@ export default function AppRoutes({
                     </main>
                 }
             >
-                <Profile onNavigate={navigate} />
+                <Profile onNavigate={navigate} onOpenProduct={openProduct} />
             </ProtectedRoute>
         )
     }
@@ -253,7 +253,7 @@ export default function AppRoutes({
                     </main>
                 }
             >
-                <Profile onNavigate={navigate} initialTab="reviews" />
+                <Profile onNavigate={navigate} onOpenProduct={openProduct} initialTab="reviews" />
             </ProtectedRoute>
         )
     }
