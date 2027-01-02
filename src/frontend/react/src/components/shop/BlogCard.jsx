@@ -44,7 +44,7 @@ export default function BlogCard({ blog, onClick, onLike, onComment, onEdit, onD
 
                 <div className="blog-card-footer">
                     <div className="blog-card-stats">
-                        <button type="button" className={`blog-card-stat-button blog-card-stat-like ${liked ? 'is-liked' : ''}`} onClick={onLike} aria-label={liked ? 'Bỏ thích bài viết' : 'Thích bài viết'} aria-pressed={liked}>
+                        <button type="button" className={`blog-card-stat-button blog-card-stat-like ${liked ? 'is-liked' : ''}`} data-foury-heart="true" onClick={onLike} aria-label={liked ? 'Bỏ thích bài viết' : 'Thích bài viết'} aria-pressed={liked}>
                             <HeartIcon filled={liked} />
                             <span>{blog.like_count ?? 0}</span>
                         </button>
