@@ -3,7 +3,7 @@ from typing import Literal
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, AliasPath
+from pydantic import BaseModel, ConfigDict, Field, AliasPath, StrictInt
 
 
 # =========================
@@ -68,7 +68,6 @@ class OrderItemResponse(BaseModel):
     image_url: str | None = None
     quantity: int
     unit_price: Decimal
-
 
 # =========================
 # CHECKOUT RESPONSE
