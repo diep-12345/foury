@@ -44,3 +44,7 @@ export function deleteReview(reviewId) {
 export function getPendingReviews() {
     return get('/reviews/pending')
 }
+
+export function getMyReviews() {
+    return get('/reviews/my')
+}
