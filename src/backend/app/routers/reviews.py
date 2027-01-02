@@ -4,7 +4,6 @@ from typing import Literal
 from fastapi import (
     APIRouter,
     Depends,
-    Path,
     Query,
     Response,
     status
@@ -19,7 +18,8 @@ from app.schemas.review import (
     ReviewResponse,
     ReviewListResponse,
     ReviewImageUpload,
-    PendingReviewListResponse
+    PendingReviewListResponse,
+    MyReviewListResponse
 )
 from app.services import review_service
 
@@ -42,19 +42,36 @@ def get_pending_reviews(
     )
 
 
+
+
+@router.get(
+    "/reviews/my",
+    response_model=MyReviewListResponse,
+    summary="Danh sách đánh giá của tôi"
+)
+def get_my_reviews(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    return review_service.get_my_reviews(
+        db=db,
+        user_id=current_user.user_id
+    )
+
+
 @router.get(
     "/products/{product_id}/reviews",
     response_model=ReviewListResponse,
     summary="Xem đánh giá công khai của sản phẩm"
 )
 def get_product_reviews(
+    product_id: int,
     rating: int | None = Query(default=None, ge=1, le=5),
     has_images: bool | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
     sort: Literal["newest", "oldest", "highest", "lowest"] = "newest",
-    db: Session = Depends(get_db),
-    product_id: int = Path(ge=1, le=2147483647),
+    db: Session = Depends(get_db)
 ):
     return review_service.get_product_reviews(
         db=db,
@@ -74,8 +91,8 @@ def get_product_reviews(
     summary="Tạo đánh giá sản phẩm"
 )
 def create_review(
+    product_id: int,
     data: ReviewCreate,
-    product_id: int = Path(ge=1, le=2147483647),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
