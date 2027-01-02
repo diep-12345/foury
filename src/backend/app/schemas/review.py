@@ -1,8 +1,6 @@
 
-from datetime import datetime
-
 from pydantic import BaseModel, Field, ConfigDict
-from datetime import datetime
+
 
 class ReviewCreate(BaseModel):
     order_item_id: int = Field(gt=0)
@@ -28,7 +26,6 @@ class ReviewImageResponse(BaseModel):
 
 
 class ReviewResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
     review_id: int
     user_id: int
     user_name: str
@@ -37,7 +34,6 @@ class ReviewResponse(BaseModel):
     rating: int
     content: str | None
     status: str
-    created_at: datetime | None = None
     images: list[ReviewImageResponse]
 
 
@@ -61,4 +57,22 @@ class PendingReviewItemResponse(BaseModel):
 
 class PendingReviewListResponse(BaseModel):
     items: list[PendingReviewItemResponse]
+    total: int
+
+class MyReviewItemResponse(BaseModel):
+    review_id: int
+    product_id: int
+    order_item_id: int
+    product_name: str
+    variant_info: str
+    image_url: str | None
+    quantity: int
+    rating: int
+    content: str | None
+    status: str
+    images: list[ReviewImageResponse]
+
+
+class MyReviewListResponse(BaseModel):
+    items: list[MyReviewItemResponse]
     total: int
