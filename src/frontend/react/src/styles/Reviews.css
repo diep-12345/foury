@@ -151,3 +151,20 @@
         font-size: 12px;
     }
 }
+
+
+.my-reviews-list { display: grid; gap: 14px; }
+.my-review-card { display: flex; align-items: flex-start; gap: 18px; padding: 17px; border: 1px solid #eee5e3; border-radius: 14px; background: #fff; }
+.my-review-card > img { width: 104px; height: 124px; flex: 0 0 104px; object-fit: cover; border-radius: 10px; background: #f8f1f0; }
+.my-review-card-content { min-width: 0; flex: 1; }
+.my-review-card-content h3 { margin: 2px 0 7px; color: #49383a; font-family: var(--font-heading); font-size: 19px; }
+.my-review-variant { margin: 0 0 10px; color: #998d89; font-size: 13px; }
+.my-review-stars { color: #f5ad32; font-size: 20px; letter-spacing: 2px; }
+.my-review-stars span { color: #e7dfdc; }
+.my-review-comment { margin: 8px 0; color: #665b59; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.my-review-status { display: inline-flex; margin-top: 7px; padding: 5px 11px; border-radius: 20px; background: #f8eeee; color: #a96e7d; font-size: 12px; }
+.my-review-status.visible { background: #edf6ee; color: #54875b; }
+.my-review-status.hidden { background: #f3eeee; color: #887b78; }
+.my-review-status.pending { background: #fff5e6; color: #ad792e; }
+.my-reviews-error button { margin-top: 14px; padding: 9px 18px; border: 1px solid #b77f8c; border-radius: 22px; background: #b77f8c; color: white; cursor: pointer; }
+@media (max-width: 560px) { .my-review-card { gap: 12px; padding: 12px; } .my-review-card > img { width: 78px; height: 96px; flex-basis: 78px; } .my-review-card-content h3 { font-size: 16px; } }
