@@ -306,10 +306,10 @@ export default function Profile({ onNavigate, initialTab = 'profile' }) {
 
                         <button
                             type="button"
-                            className="profile-view-tier-button"
+                            className={`profile-view-tier-button${showMembershipDetails ? ' active' : ''}`}
                             onClick={() => {
                                 setTab('profile')
-                                setShowMembershipDetails(value => !value)
+                                setShowMembershipDetails(current => !current)
                                 setShowTierBenefits(false)
                                 clearNotice()
                             }}
@@ -322,14 +322,17 @@ export default function Profile({ onNavigate, initialTab = 'profile' }) {
                     <nav className="profile-nav">
                         <button
                             type="button"
-                            className={tab === 'profile' ? 'active' : ''}
+                            className={tab === 'profile' && !showMembershipDetails ? 'active' : ''}
                             onClick={() => {
                                 setTab('profile')
+                                setShowMembershipDetails(false)
+                                setShowTierBenefits(false)
                                 clearNotice()
                             }}
                         >
                             Thông tin cá nhân
                         </button>
+
 
                         <button
                             type="button"
