@@ -10,6 +10,7 @@ import Toast from './components/common/Toast.jsx'
 import './pages/shop/comments/BlogEditorial.css'
 import TetIntro from './components/common/TetIntro.jsx'
 import PetalClickEffect from './components/common/PetalClickEffect.jsx'
+import HeartFireworksEffect from './components/common/HeartFireworksEffect.jsx'
 
 export default function App() {
     const nav = useShopNavigation()
@@ -46,6 +47,7 @@ export default function App() {
     return (
         <>
             <PetalClickEffect />
+            <HeartFireworksEffect />
             <TetIntro />
 
             <ShopLayout
