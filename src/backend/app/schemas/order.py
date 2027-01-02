@@ -3,7 +3,7 @@ from typing import Literal
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, AliasPath, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, AliasPath
 
 
 # =========================
@@ -19,7 +19,7 @@ class CheckoutRequest(BaseModel):
     address_id: int = Field(gt=0)
     delivery_phone: str = Field(min_length=9, max_length=20)
     items: list[OrderItemCreate] = Field(min_length=1)
-    user_voucher_id: StrictInt | None = Field(default=None, gt=0)
+    user_voucher_id: int | None = Field(default=None, gt=0)
 
 
 class OrderCreate(CheckoutRequest):
@@ -62,12 +62,12 @@ class OrderItemResponse(BaseModel):
 
     order_item_id: int
     variant_id: int | None
+    product_id: int | None = Field(default=None, validation_alias=AliasPath('variant', 'product_id'))
     product_name: str
     variant_info: str
     image_url: str | None = None
     quantity: int
     unit_price: Decimal
-    discount_amount: Decimal = Decimal("0")
 
 
 # =========================
