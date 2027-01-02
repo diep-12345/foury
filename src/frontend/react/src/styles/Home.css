@@ -227,9 +227,9 @@
     width: 43px;
     min-height: 54px;
     padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, .72);
+    border: 1px solid rgba(183, 127, 140, .38);
     border-radius: 30px;
-    background: rgba(255, 250, 249, .34);
+    background: rgba(255, 250, 249, .92);
     box-shadow: 0 4px 18px rgba(86, 59, 50, .07);
     backdrop-filter: blur(13px);
     -webkit-backdrop-filter: blur(13px);
@@ -249,7 +249,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: rgba(151, 105, 111, .55);
+    background: rgba(151, 105, 111, .82);
     cursor: pointer;
     transition: background .2s ease, transform .2s ease;
 }
@@ -361,8 +361,8 @@
 .home-featured-tab small { color: #b18d92; font-family: 'Playfair Display', Georgia, serif; }
 .home-featured-tab:hover, .home-featured-tab.is-active { border-color: #c99fa4; background: #9e6b73; color: #fff; }
 .home-featured-tab.is-active small { color: rgba(255,255,255,.72); }
-.home-featured-panel { position: relative; display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); min-height: 430px; overflow: hidden; border-radius: 19px; background: linear-gradient(120deg, #f8eeee, #f1dfdf); animation: home-featured-enter .55s cubic-bezier(.22,1,.36,1) both; }
-@keyframes home-featured-enter { from { opacity: .45; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.home-featured-panel { position: relative; display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); min-height: 430px; overflow: hidden; border-radius: 19px; background: linear-gradient(120deg, #f8eeee, #f1dfdf); animation: home-featured-enter .38s cubic-bezier(.22,1,.36,1) both; }
+@keyframes home-featured-enter { from { opacity: .2; transform: translate3d(0, 10px, 0) scale(.99); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
 .home-featured-copy { position: relative; z-index: 2; align-self: center; padding: clamp(26px, 4vw, 58px); }
 .home-featured-eyebrow { color: #a16d76; font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
 .home-featured-number { display: inline-block; margin-top: 24px; color: #b58d91; font-family: 'Playfair Display', Georgia, serif; font-size: 13px; }
@@ -659,9 +659,9 @@
     width: 43px;
     min-height: 54px;
     padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, .72);
+    border: 1px solid rgba(183, 127, 140, .38);
     border-radius: 30px;
-    background: rgba(255, 250, 249, .34);
+    background: rgba(255, 250, 249, .92);
     box-shadow: 0 4px 18px rgba(86, 59, 50, .07);
     backdrop-filter: blur(13px);
     -webkit-backdrop-filter: blur(13px);
@@ -681,7 +681,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: rgba(151, 105, 111, .55);
+    background: rgba(151, 105, 111, .82);
     cursor: pointer;
     transition: background .2s ease, transform .2s ease;
 }
@@ -991,9 +991,9 @@
     width: 43px;
     min-height: 54px;
     padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, .72);
+    border: 1px solid rgba(183, 127, 140, .38);
     border-radius: 30px;
-    background: rgba(255, 250, 249, .34);
+    background: rgba(255, 250, 249, .92);
     box-shadow: 0 4px 18px rgba(86, 59, 50, .07);
     backdrop-filter: blur(13px);
     -webkit-backdrop-filter: blur(13px);
@@ -1013,7 +1013,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: rgba(151, 105, 111, .55);
+    background: rgba(151, 105, 111, .82);
     cursor: pointer;
     transition: background .2s ease, transform .2s ease;
 }
@@ -1353,9 +1353,9 @@
     width: 43px;
     min-height: 54px;
     padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, .72);
+    border: 1px solid rgba(183, 127, 140, .38);
     border-radius: 30px;
-    background: rgba(255, 250, 249, .34);
+    background: rgba(255, 250, 249, .92);
     box-shadow: 0 4px 18px rgba(86, 59, 50, .07);
     backdrop-filter: blur(13px);
     -webkit-backdrop-filter: blur(13px);
@@ -1375,7 +1375,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: rgba(151, 105, 111, .55);
+    background: rgba(151, 105, 111, .82);
     cursor: pointer;
     transition: background .2s ease, transform .2s ease;
 }
@@ -1458,12 +1458,12 @@
 }
 
 
-/* Scroll reveal: từng section xuất hiện nhẹ nhàng khi đi vào viewport */
+/* Scroll reveal: từng section xuất hiện mượt mà khi đi vào viewport */
 .home-page .home-reveal {
     opacity: 0;
     visibility: hidden;
     transform: translate3d(0, 42px, 0);
-    filter: blur(4px);
+    filter: blur(2px);
     transition:
         opacity .85s cubic-bezier(.2, .65, .25, 1),
         transform .85s cubic-bezier(.2, .65, .25, 1),
@@ -1478,14 +1478,387 @@
     filter: blur(0);
 }
 
+/* 1. Thanh tiến trình cuộn siêu mảnh kiểu Apple */
+.home-scroll-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 120;
+    height: 2.5px;
+    pointer-events: none;
+    background: transparent;
+}
+
+.home-scroll-progress-bar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: linear-gradient(90deg, #d8aeb4 0%, #9e6b73 60%, #7d4a54 100%);
+    will-change: transform;
+}
+
+/* 2. Editorial Mask Reveal cho tiêu đề các section */
+.home-page .home-reveal h2 {
+    clip-path: inset(0 0 100% 0);
+    transform: translate3d(0, 18px, 0);
+    transition:
+        clip-path .72s cubic-bezier(.22, 1, .36, 1) .06s,
+        transform .72s cubic-bezier(.22, 1, .36, 1) .06s;
+}
+
+.home-page .home-reveal.is-revealed h2 {
+    clip-path: inset(0 0 0 0);
+    transform: translate3d(0, 0, 0);
+}
+
+/* 3. Staggered Product Cards khi cuộn tới "Sản phẩm mới nhất" */
+.home-page .home-newest-section .product-grid > * {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(.985);
+    transition:
+        opacity .55s cubic-bezier(.22, 1, .36, 1),
+        transform .55s cubic-bezier(.22, 1, .36, 1);
+}
+
+.home-page .home-newest-section.is-revealed .product-grid > * {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(1) { transition-delay: 40ms; }
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(2) { transition-delay: 90ms; }
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(3) { transition-delay: 140ms; }
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(4) { transition-delay: 190ms; }
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(5) { transition-delay: 240ms; }
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(6) { transition-delay: 290ms; }
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(7) { transition-delay: 340ms; }
+.home-page .home-newest-section.is-revealed .product-grid > *:nth-child(8) { transition-delay: 390ms; }
+
+/* 4. Light Sweep / Sheen chéo tinh tế khi hover ảnh Spotlight */
+.home-featured-image::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+        115deg,
+        transparent 25%,
+        rgba(255, 255, 255, .34) 48%,
+        transparent 68%
+    );
+    transform: translateX(-120%);
+    transition: transform .85s cubic-bezier(.22, 1, .36, 1);
+}
+
+.home-featured-image:hover::after {
+    transform: translateX(120%);
+}
+
+/* 5. Vòng oval & chữ FOURY chuyển động nhẹ nhàng */
+.home-about-art::before {
+    animation: home-orbit-one 18s ease-in-out infinite alternate;
+}
+
+.home-about-art::after {
+    animation: home-orbit-two 14s ease-in-out infinite alternate;
+}
+
+@keyframes home-orbit-one {
+    from { transform: rotate(-28deg) scaleX(1.35) scale(1); }
+    to   { transform: rotate(-16deg) scaleX(1.38) scale(1.04); }
+}
+
+@keyframes home-orbit-two {
+    from { transform: rotate(25deg) scaleX(1.4) scale(1); }
+    to   { transform: rotate(12deg) scaleX(1.42) scale(1.05); }
+}
+
+/* 6. Scroll-linked Parallax / Scale (CSS thuần, GPU 60fps trên trình duyệt hỗ trợ) */
+@supports (animation-timeline: view()) {
+    .home-featured-showcase {
+        animation: home-scroll-scale linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 35%;
+    }
+
+    .home-about-art-word {
+        animation: home-word-parallax linear both;
+        animation-timeline: view();
+        animation-range: entry 0% exit 100%;
+    }
+
+    .home-about-art-note {
+        animation: home-note-parallax linear both;
+        animation-timeline: view();
+        animation-range: entry 0% exit 100%;
+    }
+}
+
+@keyframes home-scroll-scale {
+    from { transform: translate3d(0, 18px, 0) scale(.975); }
+    to   { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes home-word-parallax {
+    from { transform: translate3d(0, 22px, 0) scale(.96); }
+    to   { transform: translate3d(0, -18px, 0) scale(1.03); }
+}
+
+@keyframes home-note-parallax {
+    from { transform: translate3d(0, 12px, 0); opacity: .75; }
+    to   { transform: translate3d(0, -10px, 0); opacity: 1; }
+}
+
+/* 7. Accordion FAQ mượt mà bằng CSS grid-template-rows */
+.home-faq-answer-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+        grid-template-rows .36s cubic-bezier(.22, 1, .36, 1),
+        opacity .28s ease;
+}
+
+.home-faq-item.is-open .home-faq-answer-wrap {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.home-faq-answer-wrap > .home-faq-answer {
+    overflow: hidden;
+    padding: 0 34px 0 31px;
+    animation: none;
+    transition: padding-bottom .36s cubic-bezier(.22, 1, .36, 1);
+}
+
+.home-faq-item.is-open .home-faq-answer-wrap > .home-faq-answer {
+    padding-bottom: 19px;
+}
+
+.home-faq-question > i {
+    transition: transform .28s cubic-bezier(.22, 1, .36, 1), color .2s ease;
+}
+
+.home-faq-item.is-open .home-faq-question > i {
+    transform: rotate(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .home-page .home-reveal,
-    .home-page .home-reveal.is-revealed {
+    .home-page .home-reveal.is-revealed,
+    .home-page .home-reveal h2,
+    .home-page .home-reveal.is-revealed h2,
+    .home-page .home-newest-section .product-grid > *,
+    .home-page .home-newest-section.is-revealed .product-grid > *,
+    .home-featured-image::after,
+    .home-about-art::before,
+    .home-about-art::after,
+    .home-featured-showcase,
+    .home-about-art-word,
+    .home-about-art-note,
+    .home-faq-answer-wrap,
+    .home-faq-question > i {
         opacity: 1;
         visibility: visible;
+        clip-path: none;
         transform: none;
         filter: none;
-        transition: none;
+        animation: none !important;
+        transition: none !important;
         will-change: auto;
+    }
+
+    .home-scroll-progress {
+        display: none;
+    }
+
+    .home-faq-answer-wrap {
+        grid-template-rows: 0fr;
+    }
+
+    .home-faq-item.is-open .home-faq-answer-wrap {
+        grid-template-rows: 1fr;
+    }
+}
+
+/* 8. Sliding pill indicator trên tab danh mục nổi bật */
+.home-featured-tabs.has-sliding-indicator {
+    position: relative;
+    isolation: isolate;
+}
+
+.home-featured-tab-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 42px;
+    border-radius: 12px;
+    background: #9e6b73;
+    box-shadow: 0 6px 18px rgba(158, 107, 115, .28);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transition:
+        transform .34s cubic-bezier(.22, 1, .36, 1),
+        width .34s cubic-bezier(.22, 1, .36, 1),
+        opacity .2s ease;
+}
+
+.home-featured-tab-indicator.is-ready {
+    opacity: 1;
+}
+
+.home-featured-tabs.has-sliding-indicator .home-featured-tab {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+    border-color: rgba(201, 159, 164, .35);
+    transition: color .26s ease, border-color .26s ease, transform .18s cubic-bezier(.22, 1, .36, 1);
+}
+
+.home-featured-tabs.has-sliding-indicator .home-featured-tab:hover {
+    background: transparent;
+    color: #fff;
+}
+
+.home-featured-tabs.has-sliding-indicator .home-featured-tab.is-active {
+    background: transparent;
+    border-color: transparent;
+    color: #fff;
+}
+
+.home-featured-tabs.has-sliding-indicator .home-featured-tab:active {
+    transform: scale(0.97);
+}
+
+/* 9. 3D Tilt + Glossy Spotlight trên ảnh sản phẩm nổi bật */
+.home-featured-image.is-tiltable {
+    --tilt-rx: 0deg;
+    --tilt-ry: 0deg;
+    --spot-x: 50%;
+    --spot-y: 50%;
+    transform: perspective(1000px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry));
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1), box-shadow .3s ease;
+    will-change: transform;
+}
+
+.home-featured-image.is-tiltable:hover {
+    box-shadow: 0 18px 36px rgba(86, 59, 50, .14);
+}
+
+.home-featured-image.is-tiltable::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+        circle 220px at var(--spot-x) var(--spot-y),
+        rgba(255, 255, 255, .26),
+        transparent 68%
+    );
+    transition: opacity .3s ease;
+}
+
+.home-featured-image.is-tiltable:hover::before {
+    opacity: 1;
+}
+
+/* 10. Editorial Marquee Ribbon */
+.home-marquee {
+    margin: 54px 0 18px;
+    padding: 15px 0;
+    overflow: hidden;
+    border-top: 1px solid #eadcda;
+    border-bottom: 1px solid #eadcda;
+    background: rgba(255, 250, 248, .75);
+}
+
+.home-marquee-track {
+    display: flex;
+    width: max-content;
+    align-items: center;
+    gap: 44px;
+    animation: home-marquee-scroll 30s linear infinite;
+}
+
+.home-marquee:hover .home-marquee-track {
+    animation-play-state: paused;
+}
+
+.home-marquee-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 44px;
+    color: #9a7076;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .24em;
+    white-space: nowrap;
+}
+
+.home-marquee-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #c99fa4;
+    flex-shrink: 0;
+}
+
+@keyframes home-marquee-scroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+}
+
+/* Hover lift & click scale cho các nút trên trang chủ */
+.home-featured-primary:active:not(:disabled),
+.home-featured-secondary:active:not(:disabled),
+.home-featured-arrow:active:not(:disabled),
+.home-about-link:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.home-featured-secondary {
+    transition: transform .18s cubic-bezier(.22, 1, .36, 1), background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+
+.home-featured-secondary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    background: #f5e6e6;
+    border-color: #b98f95;
+    color: #5c3a40;
+}
+
+.home-featured-arrow {
+    transition: transform .18s cubic-bezier(.22, 1, .36, 1), background-color .2s ease, box-shadow .2s ease;
+}
+
+.home-featured-arrow:hover:not(:disabled) {
+    transform: translateY(calc(-50% - 2px));
+    background: #fff;
+    box-shadow: 0 8px 20px rgba(60, 40, 40, .14);
+}
+
+.home-featured-arrow:active:not(:disabled) {
+    transform: translateY(-50%) scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-featured-tab-indicator,
+    .home-featured-image.is-tiltable,
+    .home-featured-image.is-tiltable::before,
+    .home-marquee-track,
+    .home-featured-primary,
+    .home-featured-secondary,
+    .home-featured-arrow {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
     }
 }
