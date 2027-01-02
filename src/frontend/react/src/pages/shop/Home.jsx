@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
 import { getProducts } from '../../services/productService.js'
 import { resolveMediaUrl } from '../../services/apiClient.js'
@@ -27,6 +27,96 @@ function CategoryIcon({ name = '' }) {
     if (n.includes('áo')) return <i className="fa-solid fa-shirt" />
 
     return <i className="fa-regular fa-gem" />
+}
+
+
+const homeSections = [
+    { id: 'home-intro', label: 'INTRO', title: 'Giới thiệu Foury' },
+    { id: 'home-benefits', label: 'BENEFITS', title: 'Đặc quyền Foury' },
+    { id: 'home-categories', label: 'CATEGORIES', title: 'Khám phá danh mục' },
+    { id: 'home-newest', label: 'JUST IN', title: 'Sản phẩm mới nhất' },
+]
+
+function HomeSectionNav() {
+    const [active, setActive] = useState(0)
+    const [position, setPosition] = useState(0.48)
+    const navRef = useRef(null)
+    const dragRef = useRef(null)
+
+    useEffect(() => {
+        const elements = homeSections.map(({ id }) => document.getElementById(id)).filter(Boolean)
+        if (!elements.length) return
+
+        const observer = new IntersectionObserver((entries) => {
+            const visible = entries
+                .filter((entry) => entry.isIntersecting)
+                .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+            if (visible) {
+                const index = homeSections.findIndex(({ id }) => id === visible.target.id)
+                if (index >= 0) setActive(index)
+            }
+        }, { rootMargin: '-18% 0px -55% 0px', threshold: [0, 0.1, 0.25, 0.5] })
+
+        elements.forEach((element) => observer.observe(element))
+        return () => observer.disconnect()
+    }, [])
+
+    useEffect(() => {
+        const handleMove = (event) => {
+            if (!dragRef.current || !navRef.current) return
+            const { startY, startPosition, height } = dragRef.current
+            const delta = (event.clientY - startY) / Math.max(1, height)
+            setPosition(Math.max(0.04, Math.min(0.96, startPosition + delta)))
+        }
+        const handleUp = () => { dragRef.current = null }
+        window.addEventListener('pointermove', handleMove)
+        window.addEventListener('pointerup', handleUp)
+        window.addEventListener('pointercancel', handleUp)
+        return () => {
+            window.removeEventListener('pointermove', handleMove)
+            window.removeEventListener('pointerup', handleUp)
+            window.removeEventListener('pointercancel', handleUp)
+        }
+    }, [])
+
+    const goTo = (index) => {
+        setActive(index)
+        document.getElementById(homeSections[index].id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+
+    const startDrag = (event) => {
+        if (event.target.closest('button')) return
+        const rect = navRef.current?.getBoundingClientRect()
+        if (!rect) return
+        dragRef.current = { startY: event.clientY, startPosition: position, height: window.innerHeight }
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+    }
+
+    return (
+        <div
+            ref={navRef}
+            className="home-section-nav"
+            style={{ top: `${position * 100}%` }}
+            onPointerDown={startDrag}
+            aria-label="Điều hướng các khu vực trang chủ"
+        >
+            <div className="home-section-nav-pill">
+                <div className="home-section-nav-dots">
+                    {homeSections.map((section, index) => (
+                        <button
+                            key={section.id}
+                            type="button"
+                            className={`home-section-nav-dot${active === index ? ' is-active' : ''}`}
+                            onClick={() => goTo(index)}
+                            aria-label={`Đi tới ${section.title}`}
+                            aria-current={active === index ? 'location' : undefined}
+                        />
+                    ))}
+                </div>
+                <span className="home-section-nav-label">{homeSections[active].label}</span>
+            </div>
+        </div>
+    )
 }
 
 function extractList(response, keys = []) {
@@ -133,7 +223,8 @@ export default function Home({ onSelectProduct, onNavigate }) {
 
     return (
         <main className="home-page">
-            <section className="hero-shell page-container">
+            <HomeSectionNav />
+            <section id="home-intro" className="hero-shell page-container">
                 <div className="hero-copy">
                     <p className="section-eyebrow">FOUR SEASONS, FOUR STORIES</p>
                     <h1>
@@ -168,7 +259,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 </div>
             </section>
 
-            <section className="home-benefits page-container" aria-label="Dịch vụ Foury">
+            <section id="home-benefits" className="home-benefits page-container" aria-label="Dịch vụ Foury">
                 {benefits.map((benefit) => (
                     <div className="home-benefit" key={benefit.title}>
                         <span className="home-benefit-icon">
@@ -182,7 +273,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 ))}
             </section>
 
-            <section className="section-block page-container home-category-section">
+            <section id="home-categories" className="section-block page-container home-category-section">
                 <div className="section-heading">
                     <div>
                         <p className="section-eyebrow">FIND YOUR STYLE</p>
@@ -213,7 +304,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                     })}
                 </div>
             </section>
-            <section className="section-block page-container home-newest-section">
+            <section id="home-newest" className="section-block page-container home-newest-section">
                 <div className="section-heading">
                     <div>
                         <p className="section-eyebrow">JUST ARRIVED</p>
