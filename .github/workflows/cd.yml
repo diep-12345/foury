@@ -7,10 +7,7 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: foury-frontend-production
-  cancel-in-progress: false
+  packages: write
 
 jobs:
   deploy-frontend:
@@ -22,6 +19,10 @@ jobs:
       github.event.workflow_run.name == 'FOURY CI'
 
     runs-on: ubuntu-latest
+
+    concurrency:
+      group: foury-frontend-production
+      cancel-in-progress: false
 
     env:
       IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
@@ -56,12 +57,14 @@ jobs:
             > "foury-front-${IMAGE_TAG}.tar.gz.sha256"
 
       - name: Upload frontend artifact
-        uses: appleboy/scp-action@v1.0.0
+        uses: appleboy/scp-action@v1.0.1
         with:
           host: ${{ secrets.VM1_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          source: "foury-front-${{ env.IMAGE_TAG }}.tar.gz,foury-front-${{ env.IMAGE_TAG }}.tar.gz.sha256"
+          source: |
+            foury-front-${{ env.IMAGE_TAG }}.tar.gz
+            foury-front-${{ env.IMAGE_TAG }}.tar.gz.sha256
           target: ${{ secrets.VM1_DEPLOY_DIR }}
 
       - name: Deploy frontend to VM1
@@ -89,3 +92,86 @@ jobs:
               deploy/foury-web-helper.py \
               /usr/local/bin/foury-web-helper
             bash deploy/deploy-vm1.sh
+
+  deploy-backend:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.repository.full_name == github.repository &&
+      github.event.workflow_run.name == 'FOURY CI'
+
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: foury-backend-production
+      cancel-in-progress: false
+
+    env:
+      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+      DEPLOYMENT_ID: ${{ github.run_id }}
+
+    steps:
+      - name: Checkout exact CI commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Verify commit
+        run: |
+          test "${{ github.event.workflow_run.head_sha }}" = "$(git rev-parse HEAD)"
+          test "${{ github.event.workflow_run.head_branch }}" = "main"
+
+      - name: Set image namespace
+        run: |
+          IMAGE_PREFIX=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_PREFIX=$IMAGE_PREFIX" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/backend/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/backend:${{ github.event.workflow_run.head_sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy backend to VM2
+        uses: appleboy/ssh-action@v1.2.2
+        env:
+          DEPLOY_DIR: ${{ secrets.VM2_DEPLOY_DIR }}
+          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          DEPLOYMENT_ID: ${{ env.DEPLOYMENT_ID }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        with:
+          host: ${{ secrets.VM2_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: DEPLOY_DIR,IMAGE_PREFIX,IMAGE_TAG,DEPLOYMENT_ID,GHCR_USERNAME,GHCR_TOKEN
+          script: |
+            set -eu
+            cd "$DEPLOY_DIR"
+
+            git fetch --prune origin main
+            REMOTE_MAIN=$(git rev-parse FETCH_HEAD)
+
+            if [ "$REMOTE_MAIN" != "$IMAGE_TAG" ]; then
+              echo "Refusing stale deployment: main has moved to $REMOTE_MAIN" >&2
+              exit 1
+            fi
+
+            git checkout --detach "$IMAGE_TAG"
+            sh deploy/deploy-vm2.sh
