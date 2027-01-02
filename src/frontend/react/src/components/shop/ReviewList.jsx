@@ -20,7 +20,7 @@ function extractItems(response) {
     return Array.isArray(response) ? response : []
 }
 
-export default function ReviewList({ productId }) {
+export default function ReviewList({ productId, initialOrderItemId = null }) {
     const { isAuthenticated, user } = useAuth()
 
     const [data, setData] = useState({
@@ -32,7 +32,6 @@ export default function ReviewList({ productId }) {
     const [deliveredOrders, setDeliveredOrders] = useState([])
     const [rating, setRating] = useState(5)
     const [content, setContent] = useState('')
-    const [orderItemId, setOrderItemId] = useState('')
     const [files, setFiles] = useState([])
     const [error, setError] = useState('')
     const [notice, setNotice] = useState('')
@@ -215,10 +214,24 @@ export default function ReviewList({ productId }) {
         )
     }, [purchasedOrderItems, data.items])
 
+    const selectedOrderItem = eligibleOrderItems.find(
+        item => Number(item.order_item_id) === Number(initialOrderItemId)
+    ) || eligibleOrderItems[0]
+
+    const effectiveOrderItemId = selectedOrderItem?.order_item_id || ''
+
+    const ratingLabels = {
+        1: 'Rất không hài lòng',
+        2: 'Không hài lòng',
+        3: 'Bình thường',
+        4: 'Hài lòng',
+        5: 'Rất hài lòng',
+    }
+
     async function submit(event) {
         event.preventDefault()
 
-        if (!orderItemId) {
+        if (!effectiveOrderItemId) {
             setError('Vui lòng chọn sản phẩm trong đơn hàng đã giao.')
             return
         }
@@ -229,7 +242,7 @@ export default function ReviewList({ productId }) {
 
         try {
             const review = await createReview(productId, {
-                order_item_id: Number(orderItemId),
+                order_item_id: Number(effectiveOrderItemId),
                 rating,
                 content,
                 image_urls: [],
@@ -240,10 +253,10 @@ export default function ReviewList({ productId }) {
             }
 
             setContent('')
-            setOrderItemId('')
             setFiles([])
             setRating(5)
             setNotice('Đã gửi đánh giá.')
+            window.dispatchEvent(new Event('foury:review-updated'))
 
             await loadReviews()
             await loadDeliveredOrders()
@@ -340,48 +353,38 @@ export default function ReviewList({ productId }) {
                         <p>Đang kiểm tra đơn hàng đã giao...</p>
                     ) : eligibleOrderItems.length > 0 ? (
                         <>
-                            <label>
-                                Chọn sản phẩm trong đơn hàng đã giao
-                                <select
-                                    value={orderItemId}
-                                    onChange={event =>
-                                        setOrderItemId(event.target.value)
-                                    }
-                                    required
-                                >
-                                    <option value="">
-                                        Chọn đơn hàng / sản phẩm
-                                    </option>
+                            {selectedOrderItem && (
+                                <div className="review-selected-product">
+                                    {selectedOrderItem.image || selectedOrderItem.product_image || selectedOrderItem.image_url ? (
+                                        <img src={resolveMediaUrl(selectedOrderItem.image || selectedOrderItem.product_image || selectedOrderItem.image_url)} alt={selectedOrderItem.product_name || 'Sản phẩm'} />
+                                    ) : <span className="review-selected-product-placeholder">F</span>}
+                                    <div>
+                                        <strong>{selectedOrderItem.product_name || 'Sản phẩm'}</strong>
+                                        <p>
+                                            {selectedOrderItem.variant_info || 'Phân loại mặc định'}
+                                            {selectedOrderItem.quantity ? ` | Số lượng: ${selectedOrderItem.quantity}` : ''}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
-                                    {eligibleOrderItems.map(item => (
-                                        <option
-                                            key={item.order_item_id}
-                                            value={item.order_item_id}
-                                        >
-                                            Đơn #{item.order_id} · {item.product_name}
-                                            {item.variant_info
-                                                ? ` · ${item.variant_info}`
-                                                : ''}
-                                        </option>
+                            <div className="review-star-field">
+                                <span className="review-field-label">Số sao <b>*</b></span>
+                                <div className="review-star-picker" role="radiogroup" aria-label="Chọn số sao">
+                                    {[1, 2, 3, 4, 5].map(number => (
+                                        <button
+                                            key={number}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={rating === number}
+                                            aria-label={`${number} sao`}
+                                            className={number <= rating ? 'active' : ''}
+                                            onClick={() => setRating(number)}
+                                        >★</button>
                                     ))}
-                                </select>
-                            </label>
-
-                            <label>
-                                Số sao
-                                <select
-                                    value={rating}
-                                    onChange={event =>
-                                        setRating(Number(event.target.value))
-                                    }
-                                >
-                                    {[5, 4, 3, 2, 1].map(number => (
-                                        <option key={number} value={number}>
-                                            {number} sao
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
+                                    <span className="review-rating-caption">{ratingLabels[rating]}</span>
+                                </div>
+                            </div>
 
                             <label>
                                 Nhận xét
