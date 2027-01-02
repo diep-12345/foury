@@ -321,7 +321,7 @@ export default function Footer({ onNavigate }) {
 
                         <div className="footer-social">
                             <a
-                                href="https://www.instagram.com/_._iamph/"
+                                href="https://www.instagram.com/foury.me/"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="Instagram"
@@ -339,7 +339,7 @@ export default function Footer({ onNavigate }) {
                             </a>
 
                             <a
-                                href="https://www.threads.com/@_._iamph"
+                                href="https://www.threads.com/@foury.me"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="Threads"
