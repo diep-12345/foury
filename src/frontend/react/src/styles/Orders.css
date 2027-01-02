@@ -159,7 +159,7 @@
 
 .order-card {
     display: grid;
-    grid-template-columns: 205px minmax(0, 1fr);
+    grid-template-columns: 245px minmax(0, 1fr);
     align-items: center;
     gap: 24px;
     padding: 22px 24px;
@@ -184,9 +184,9 @@
 
 .order-product-image {
     position: relative;
-    width: 94px;
-    height: 112px;
-    flex: 0 0 94px;
+    width: 142px;
+    height: 170px;
+    flex: 0 0 142px;
     overflow: hidden;
     border-radius: 12px;
     background: #f3e9e2;
@@ -632,3 +632,15 @@
     outline-offset: 5px;
     border-radius: 4px;
 }
+
+.order-card-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
+.order-action-button { min-height: 43px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 15px; border: 1px solid #d98a94; border-radius: 999px; background: #fff; color: #bd596b; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: .2s ease; }
+.order-action-button:hover { background: #fff1f2; border-color: #c95f73; transform: translateY(-1px); }
+.order-review-button { border-color: #cc6578; background: linear-gradient(135deg,#d97888,#c95770); color: #fff; }
+.order-review-button:hover { background: #bd4e68; color: #fff; }
+@media (max-width: 760px) { .order-card-actions { justify-content: flex-start; width: 100%; } .order-action-button, .order-detail-button { flex: 1 1 auto; } }
+
+.order-buy-again-button { border-color: #d8b8aa; color: #8e6b60; background: #fffaf7; }
+.order-buy-again-button:hover { background: #f8eee9; border-color: #b99183; }
+@media (max-width: 900px) { .order-card { grid-template-columns: 170px minmax(0, 1fr); } .order-product-image { width: 112px; height: 136px; flex-basis: 112px; } }
+@media (max-width: 600px) { .order-card { grid-template-columns: 1fr; } .order-product-image { width: 104px; height: 126px; flex-basis: 104px; } }
