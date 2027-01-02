@@ -63,7 +63,7 @@
     z-index: 1;
     margin: 0;
     color: #422b20;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(42px, 5vw, 62px);
     font-weight: 400;
     line-height: 1.12;
@@ -205,7 +205,7 @@
     height: 100%;
     place-items: center;
     color: #a27a6d;
-    font-family: Georgia, serif;
+    font-family: var(--font-body);
     font-size: 42px;
 }
 
@@ -407,7 +407,7 @@
 .order-empty h2 {
     margin: 0 0 8px;
     color: #432c22;
-    font-family: Georgia, serif;
+    font-family: var(--font-heading);
     font-size: 25px;
     font-weight: 400;
 }
