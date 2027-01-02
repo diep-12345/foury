@@ -1,0 +1,552 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Ban,
+  CheckCircle2,
+  Crown,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react'
+import {
+  deleteAdminUser,
+  fetchAdminDashboard,
+  fetchAdminUsersManage,
+  invalidateAdminUsersCache,
+  updateAdminUserRole,
+  updateAdminUserStatus,
+} from '../../services/admin/adminService.js'
+import { resolveMediaUrl } from '../../services/apiClient.js'
+import { useAuth } from '../../contexts/AuthContext.jsx'
+import {
+  formatCurrency,
+  formatDateOnly,
+  formatNumber,
+  formatTimeStamp,
+  getRankMeta,
+} from '../../utils/adminLogMapper.js'
+import AdminPagination from '../../components/admin/AdminPagination.jsx'
+
+function UserAvatar({ user, size = '' }) {
+  const url = user?.avatar_url ? resolveMediaUrl(user.avatar_url) : ''
+  return (
+    <div className={`admin-avatar ${size}`}>
+      {url ? (
+        <img src={url} alt={user.full_name} />
+      ) : (
+        (user?.full_name || 'U').charAt(0).toUpperCase()
+      )}
+    </div>
+  )
+}
+
+export default function AdminUsers() {
+  const { user: currentAdmin } = useAuth()
+
+  const [admins, setAdmins] = useState([])
+  const [loadingAdmins, setLoadingAdmins] = useState(true)
+
+  const [customers, setCustomers] = useState([])
+  const [totalCustomers, setTotalCustomers] = useState(0)
+  const [summary, setSummary] = useState({
+    total_users: 0,
+    customer_count: 0,
+    admin_count: 0,
+    blocked_count: 0,
+  })
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(20)
+  const [searchInput, setSearchInput] = useState('')
+  const [keyword, setKeyword] = useState('')
+  const [rankFilter, setRankFilter] = useState('all')
+
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [sort, setSort] = useState('newest')
+  const [loadingCustomers, setLoadingCustomers] = useState(true)
+
+  const [busyId, setBusyId] = useState(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [lastUpdated, setLastUpdated] = useState('')
+
+  const loadAdmins = useCallback(async () => {
+    setLoadingAdmins(true)
+    try {
+      const res = await fetchAdminUsersManage({ role: 'admin', page: 1, limit: 100, sort: 'name_asc' })
+      setAdmins(res?.items || [])
+      if (res?.summary) setSummary(res.summary)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoadingAdmins(false)
+    }
+  }, [])
+
+  const loadCustomers = useCallback(async () => {
+    setLoadingCustomers(true)
+    setError('')
+    try {
+      const [res, dash] = await Promise.all([
+        fetchAdminUsersManage({
+          role: 'user',
+          page,
+          limit,
+          rank: rankFilter !== 'all' ? rankFilter : undefined,
+          status: statusFilter,
+          sort,
+          keyword: keyword || undefined,
+        }),
+        fetchAdminDashboard().catch(() => null),
+      ])
+
+      const items = res?.items || []
+      setCustomers(items)
+      setTotalCustomers(res?.total ?? items.length)
+
+      const dashUsers = dash?.users ?? dash?.summary ?? dash
+      setSummary((prev) => ({
+        ...prev,
+        ...(res?.summary || {}),
+        total_users: Number(
+          dashUsers?.total_users ?? res?.summary?.total_users ?? prev.total_users
+        ),
+        customer_count: Number(
+          dashUsers?.customer_count ?? res?.summary?.customer_count ?? prev.customer_count
+        ),
+        admin_count: Number(
+          dashUsers?.admin_count ?? res?.summary?.admin_count ?? prev.admin_count
+        ),
+      }))
+
+      setLastUpdated(formatTimeStamp())
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoadingCustomers(false)
+    }
+  }, [page, limit, rankFilter, statusFilter, sort, keyword])
+
+
+
+  useEffect(() => {
+    loadAdmins()
+  }, [loadAdmins])
+
+  useEffect(() => {
+    loadCustomers()
+  }, [loadCustomers])
+
+  function handleRefresh() {
+    invalidateAdminUsersCache()
+    loadAdmins()
+    loadCustomers()
+  }
+
+  function handleSearchSubmit(e) {
+    e.preventDefault()
+    setPage(1)
+    setKeyword(searchInput.trim())
+  }
+
+  async function handleRoleChange(target, nextRole) {
+    if (target.role === nextRole) return
+    const label = nextRole === 'admin' ? 'Quản trị viên' : 'Khách hàng'
+    if (!window.confirm(`Thay đổi vai trò của "${target.full_name}" thành ${label}?`)) return
+    setBusyId(target.user_id)
+    setError('')
+    setNotice('')
+    try {
+      await updateAdminUserRole(target.user_id, nextRole)
+      setNotice(`Đã chuyển "${target.full_name}" sang vai trò ${label}.`)
+      handleRefresh()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleToggleBlock(target) {
+    const willBlock = target.is_active !== false
+    const confirmText = willBlock
+      ? `Khóa tài khoản "${target.full_name}" (Block)?\nNgười dùng vẫn xem được sản phẩm trên web nhưng KHÔNG THỂ thêm vào giỏ hoặc đặt hàng.`
+      : `Mở khóa tài khoản "${target.full_name}" để cho phép đặt hàng trở lại?`
+    if (!window.confirm(confirmText)) return
+
+    setBusyId(target.user_id)
+    setError('')
+    setNotice('')
+    try {
+      await updateAdminUserStatus(target.user_id, !willBlock)
+      setNotice(
+        willBlock
+          ? `Đã khóa tính năng đặt hàng của "${target.full_name}".`
+          : `Đã mở khóa tài khoản "${target.full_name}".`
+      )
+      handleRefresh()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleDelete(target) {
+    if (
+      !window.confirm(
+        `CẢNH BÁO: Bạn chắc chắn muốn XÓA VĨNH VIỄN tài khoản "${target.full_name}" (${target.email})?\nToàn bộ đơn hàng, đánh giá và bài viết liên quan cũng sẽ bị xóa.\n\nNếu chỉ muốn chặn đặt hàng, hãy chọn nút "Khóa" thay vì "Xóa".`
+      )
+    ) {
+      return
+    }
+    setBusyId(target.user_id)
+    setError('')
+    setNotice('')
+    try {
+      await deleteAdminUser(target.user_id)
+      setNotice(`Đã xóa vĩnh viễn tài khoản "${target.full_name}".`)
+      handleRefresh()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <div className="admin-page-heading">
+        <div>
+          <p className="admin-eyebrow">QUẢN LÝ CỬA HÀNG</p>
+          <h1>Người dùng</h1>
+          <p className="admin-subtitle">
+            Tách biệt tài khoản Quản trị viên và Khách hàng · Hiển thị đầy đủ {formatNumber(summary.total_users)} tài khoản.
+          </p>
+        </div>
+        <div className="admin-heading-actions">
+          {lastUpdated && <span className="admin-updated-at">Cập nhật lúc {lastUpdated}</span>}
+          <button
+            type="button"
+            className="admin-outline-button"
+            onClick={handleRefresh}
+            disabled={loadingAdmins || loadingCustomers}
+          >
+            <RefreshCw size={14} className={loadingAdmins || loadingCustomers ? 'admin-spin' : ''} /> Làm mới
+          </button>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="admin-alert success">
+          <span>{notice}</span>
+          <button onClick={() => setNotice('')}>×</button>
+        </div>
+      )}
+      {error && (
+        <div className="admin-alert error">
+          <span>{error}</span>
+          <button onClick={() => setError('')}>×</button>
+        </div>
+      )}
+
+      <div className="admin-stat-grid">
+        <article className="admin-stat-card">
+          <div className="stat-card-top">
+            <span>Tổng tài khoản</span>
+            <i className="stat-icon lavender"><Users size={17} /></i>
+          </div>
+          <strong>{formatNumber(summary.total_users)}</strong>
+          <small>Toàn bộ tài khoản trong hệ thống</small>
+        </article>
+        <article className="admin-stat-card">
+          <div className="stat-card-top">
+            <span>Quản trị viên (Admin)</span>
+            <i className="stat-icon pink"><ShieldCheck size={17} /></i>
+          </div>
+          <strong>{formatNumber(summary.admin_count)}</strong>
+          <small>Quyền truy cập cổng quản trị</small>
+        </article>
+        <article className="admin-stat-card">
+          <div className="stat-card-top">
+            <span>Đang bị khóa (Block)</span>
+            <i className="stat-icon danger"><Ban size={17} /></i>
+          </div>
+          <strong>{formatNumber(summary.blocked_count)}</strong>
+          <small>Chỉ xem sản phẩm, không thể đặt hàng</small>
+        </article>
+      </div>
+
+      <section className="admin-panel">
+        <div className="admin-panel-heading">
+          <div>
+            <h2><ShieldCheck size={17} style={{ verticalAlign: 'text-bottom', marginRight: 6, color: '#a85668' }} />Đội ngũ Quản trị viên ({admins.length})</h2>
+            <p>Các tài khoản có quyền truy cập và quản lý hệ thống nội bộ Foury</p>
+          </div>
+        </div>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>QUẢN TRỊ VIÊN</th>
+                <th>SỐ ĐIỆN THOẠI</th>
+                <th>NGÀY TẠO</th>
+                <th>TRẠNG THÁI</th>
+                <th>VAI TRÒ</th>
+                <th>THAO TÁC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loadingAdmins ? (
+                <tr><td colSpan="6" className="table-message">Đang tải danh sách quản trị viên...</td></tr>
+              ) : admins.length === 0 ? (
+                <tr><td colSpan="6" className="table-message">Chưa có quản trị viên.</td></tr>
+              ) : (
+                admins.map((admin) => {
+                  const isSelf = Number(admin.user_id) === Number(currentAdmin?.user_id)
+                  const active = admin.is_active !== false
+                  return (
+                    <tr key={admin.user_id}>
+                      <td>
+                        <div className="user-cell">
+                          <UserAvatar user={admin} />
+                          <div>
+                            <b>{admin.full_name} {isSelf && <span className="admin-badge pink">Bạn</span>}</b>
+                            <small>{admin.email}</small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{admin.phone || '—'}</td>
+                      <td>{formatDateOnly(admin.created_at)}</td>
+                      <td>
+                        <span className={`admin-badge ${active ? 'success' : 'danger'}`}>
+                          {active ? 'Hoạt động' : 'Đã khóa'}
+                        </span>
+                      </td>
+                      <td>
+                        <select
+                          className="role-select"
+                          disabled={isSelf || busyId === admin.user_id}
+                          value={admin.role}
+                          onChange={(e) => handleRoleChange(admin, e.target.value)}
+                        >
+                          <option value="admin">Quản trị viên</option>
+                          <option value="user">Hạ về Khách hàng</option>
+                        </select>
+                      </td>
+                      <td>
+                        <div className="table-actions">
+                          {!isSelf && (
+                            <button
+                              type="button"
+                              className="danger-link"
+                              disabled={busyId === admin.user_id}
+                              onClick={() => handleToggleBlock(admin)}
+                            >
+                              {active ? 'Khóa' : 'Mở khóa'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-panel-heading">
+          <div>
+            <h2><Users size={17} style={{ verticalAlign: 'text-bottom', marginRight: 6, color: '#6b5b95' }} />Khách hàng ({formatNumber(summary.customer_count)})</h2>
+            <p>Quản lý trạng thái hoạt động, phân hạng và khóa/xóa tài khoản</p>
+          </div>
+        </div>
+
+
+
+        <form className="admin-toolbar" onSubmit={handleSearchSubmit}>
+          <label className="admin-search">
+            <Search size={15} />
+            <input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Tìm tên, email, số điện thoại hoặc mã KH..."
+            />
+            {searchInput && (
+              <button
+                type="button"
+                className="admin-search-clear"
+                onClick={() => {
+                  setSearchInput('')
+                  setKeyword('')
+                  setPage(1)
+                }}
+              >
+                <X size={12} />
+              </button>
+            )}
+          </label>
+
+          <select
+            value={rankFilter}
+            onChange={(e) => {
+              setRankFilter(e.target.value)
+              setPage(1)
+            }}
+            aria-label="Lọc hạng khách hàng"
+          >
+            <option value="all">Mọi hạng khách hàng</option>
+            <option value="diamond">Hạng Kim cương</option>
+            <option value="gold">Hạng Vàng</option>
+            <option value="silver">Hạng Bạc</option>
+            <option value="bronze">Hạng Đồng</option>
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value)
+              setPage(1)
+            }}
+            aria-label="Lọc trạng thái"
+          >
+            <option value="all">Mọi trạng thái</option>
+            <option value="active">Đang hoạt động</option>
+            <option value="blocked">Đã khóa (Block)</option>
+          </select>
+
+          <select
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value)
+              setPage(1)
+            }}
+            aria-label="Sắp xếp"
+          >
+            <option value="newest">Mới đăng ký nhất</option>
+            <option value="spent_desc">Chi tiêu cao nhất</option>
+            <option value="orders_desc">Nhiều đơn giao nhất</option>
+            <option value="name_asc">Tên A → Z</option>
+          </select>
+
+          <button type="submit" className="admin-primary-button">Tìm kiếm</button>
+        </form>
+
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>KHÁCH HÀNG</th>
+                <th>SỐ ĐIỆN THOẠI</th>
+                <th>PHÂN HẠNG</th>
+                <th>CHI TIÊU &amp; ĐƠN</th>
+                <th>TRẠNG THÁI</th>
+                <th>THAO TÁC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loadingCustomers ? (
+                <tr><td colSpan="7" className="table-message">Đang tải danh sách khách hàng...</td></tr>
+              ) : customers.length === 0 ? (
+                <tr><td colSpan="7" className="table-message">Không tìm thấy khách hàng phù hợp.</td></tr>
+              ) : (
+                customers.map((user) => {
+                  const active = user.is_active !== false
+                  const rankMeta = getRankMeta(user)
+                  const RankIcon = rankMeta.Icon
+                  return (
+                    <tr key={user.user_id}>
+                      <td><b>#{user.user_id}</b></td>
+                      <td>
+                        <div className="user-cell">
+                          <UserAvatar user={user} />
+                          <div>
+                            <b>
+                              {user.full_name}{' '}
+              
+                            </b>
+                            <small>{user.email} · ND-{String(user.user_id).padStart(4, '0')}</small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{user.phone || '—'}</td>
+                      <td>
+                        <span className={`admin-badge rank-${rankMeta.key}`}>
+                          <RankIcon size={12} /> {rankMeta.label}
+                        </span>
+                      </td>
+                      <td>
+                        <b>{formatCurrency(user.total_spent)}</b>
+                        <small>{user.completed_orders_count} đã giao / {user.order_count} tổng đơn</small>
+                      </td>
+                      <td>
+                        {active ? (
+                          <span className="admin-badge success">
+                            <CheckCircle2 size={11} /> Hoạt động
+                          </span>
+                        ) : (
+                          <span className="admin-badge danger" title="Chỉ xem sản phẩm, không đặt được đơn">
+                            <Ban size={11} /> Đã khóa đặt hàng
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className={active ? 'danger-link' : 'success-link'}
+                            disabled={busyId === user.user_id}
+                            onClick={() => handleToggleBlock(user)}
+                          >
+                            <Ban size={13} style={{ verticalAlign: 'text-bottom' }} /> {active ? 'Khóa' : 'Mở khóa'}
+                          </button>
+                          <button
+                            type="button"
+                            className="danger-link"
+                            disabled={busyId === user.user_id}
+                            onClick={() => handleDelete(user)}
+                          >
+                            <Trash2 size={13} style={{ verticalAlign: 'text-bottom' }} /> Xóa
+                          </button>
+                          <select
+                            className="role-select"
+                            disabled={busyId === user.user_id}
+                            value={user.role}
+                            onChange={(e) => handleRoleChange(user, e.target.value)}
+                            aria-label={`Vai trò của ${user.full_name}`}
+                          >
+                            <option value="user">Khách hàng</option>
+                            <option value="admin">Lên Admin</option>
+                          </select>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <AdminPagination
+          page={page}
+          limit={limit}
+          total={totalCustomers}
+          label="khách hàng"
+          pageSizeOptions={[20, 50, 100, 200]}
+          onPageChange={setPage}
+          onLimitChange={(next) => {
+            setLimit(next)
+            setPage(1)
+          }}
+        />
+      </section>
+    </div>
+  )
+}
+

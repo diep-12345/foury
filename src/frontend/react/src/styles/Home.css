@@ -1,0 +1,205 @@
+/* Foury homepage additions - approved benefits and Tet banner layout */
+
+.home-page {
+    padding-bottom: 64px;
+    background:
+        radial-gradient(ellipse at 50% 35%, rgba(246, 226, 222, .22), transparent 45%),
+        #fffaf9;
+}
+
+.home-page .hero-shell.page-container {
+    margin-top: 28px;
+    border-radius: 28px;
+    overflow: hidden;
+}
+
+.home-page .hero-copy h1 .hero-less {
+    display: inline-block;
+    font-size: .8em;
+    line-height: 1.2;
+    font-weight: 400;
+}
+
+.home-page .hero-copy h1 .hero-fashion {
+    display: inline-block;
+    font-size: 1.5em;
+    line-height: 1.1;
+}
+
+.home-benefits {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    margin-top: 18px;
+    padding: 15px 10px;
+    border: 1px solid #eadedb;
+    border-radius: 23px;
+    background: linear-gradient(110deg, #fffaf9, #fff6f4 50%, #fffaf9);
+    box-shadow: 0 7px 22px rgba(86, 59, 50, .035);
+}
+
+.home-benefit {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 3px 13px;
+}
+
+.home-benefit + .home-benefit {
+    border-left: 1px solid #ddc9c4;
+}
+
+.home-benefit-icon {
+    display: grid;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 50%;
+    background: #f5e8e6;
+    color: #a35e68;
+    font-size: 19px;
+}
+
+.home-benefit-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.home-benefit-copy strong {
+    color: #50372f;
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.35;
+}
+
+.home-benefit-copy small {
+    color: #806e68;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.home-page .home-category-section {
+    padding-top: 38px;
+}
+
+.home-page .home-category-section .section-heading {
+    margin-bottom: 20px;
+}
+
+.home-page .home-category-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.home-page .home-category-grid .category-chip {
+    min-height: 135px;
+    border-color: #eadfdd;
+    border-radius: 23px;
+    background: rgba(255, 255, 255, .9);
+    box-shadow: 0 5px 16px rgba(86, 59, 50, .025);
+}
+
+.home-page .home-category-grid .category-chip:hover {
+    border-color: #d6b7b2;
+    background: #fff7f5;
+    box-shadow: 0 10px 24px rgba(86, 59, 50, .065);
+}
+
+.home-page .home-category-grid .category-icon {
+    width: 52px;
+    height: 52px;
+    background: #f5e9e7;
+    color: #a56870;
+}
+
+.home-page .home-newest-section {
+    padding-top: 34px;
+}
+
+.home-page .home-newest-section .section-heading {
+    margin-bottom: 22px;
+}
+
+.home-page .home-newest-section .section-heading h2 {
+    color: #50372f;
+}
+
+@media (max-width: 980px) {
+    .home-benefits {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 0;
+    }
+
+    .home-benefit:nth-child(3) {
+        border-left: 0;
+    }
+
+    .home-benefit:nth-child(3),
+    .home-benefit:nth-child(4) {
+        border-top: 1px solid #eadbd7;
+        padding-top: 12px;
+    }
+}
+
+@media (max-width: 760px) {
+    .home-page .hero-shell.page-container {
+        margin-top: 14px;
+        border-radius: 19px;
+    }
+
+    .home-page .home-category-section {
+        padding-top: 32px;
+    }
+
+    .home-page .home-category-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px;
+    }
+
+    .home-page .home-category-grid .category-chip {
+        min-height: 120px;
+        border-radius: 17px;
+    }
+
+    .home-tet-art {
+        width: calc(100% - 32px);
+        margin-top: 23px;
+        border-radius: 15px;
+    }
+
+    .home-tet-art img {
+        height: clamp(105px, 27vw, 155px);
+    }
+
+    .home-page .home-newest-section {
+        padding-top: 28px;
+    }
+}
+
+@media (max-width: 480px) {
+    .home-benefit {
+        justify-content: flex-start;
+        gap: 8px;
+        padding-inline: 7px;
+    }
+
+    .home-benefit-icon {
+        flex-basis: 34px;
+        width: 34px;
+        height: 34px;
+        font-size: 15px;
+    }
+
+    .home-benefit-copy strong {
+        font-size: 10px;
+    }
+
+    .home-benefit-copy small {
+        font-size: 9px;
+    }
+}

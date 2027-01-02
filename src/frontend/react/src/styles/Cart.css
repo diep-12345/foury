@@ -1,0 +1,1053 @@
+/* ================================
+   FOURY CART PAGE
+================================ */
+
+.foury-cart-page {
+    padding-top: 28px;
+    padding-bottom: 76px;
+}
+
+.foury-cart-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 0;
+    border: 0;
+    background: transparent;
+    color: var(--foury-muted, #8f8580);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: color .2s ease;
+}
+
+.foury-cart-back:hover {
+    color: var(--foury-rose, #ad7b89);
+}
+
+.foury-cart-heading {
+    margin: 20px 0 34px;
+    text-align: center;
+}
+
+.foury-cart-heading .section-eyebrow {
+    margin: 0 0 10px;
+    color: var(--foury-rose, #ad7b89);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .24em;
+}
+
+.foury-cart-heading h1 {
+    margin: 0;
+    color: var(--foury-brown, #563b32);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(30px, 4vw, 46px);
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.foury-cart-heading h1 span {
+    color: var(--foury-rose, #ad7b89);
+}
+
+.foury-cart-heading-line {
+    width: 54px;
+    height: 1px;
+    margin: 17px auto 12px;
+    background: var(--foury-300, #bd7887);
+}
+
+.foury-cart-heading > p:last-child {
+    margin: 0;
+    color: var(--foury-muted, #8f8580);
+    font-size: 13px;
+}
+
+.foury-cart-error {
+    margin-bottom: 18px;
+}
+
+.foury-cart-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(310px, .85fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.foury-cart-products,
+.foury-cart-summary {
+    min-width: 0;
+    border: 1px solid var(--foury-200, #eadfdb);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgba(70, 48, 42, .035);
+}
+
+.foury-cart-products {
+    padding: 22px 25px 15px;
+}
+
+.foury-cart-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding-bottom: 17px;
+    border-bottom: 1px solid var(--foury-100, #f0e8e4);
+}
+
+.foury-cart-check {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    color: var(--foury-brown, #563b32);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.foury-cart-check small {
+    color: var(--foury-muted, #8f8580);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.foury-cart-check input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.foury-cart-checkmark {
+    position: relative;
+    display: inline-grid;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    place-items: center;
+    border: 1px solid #cfc2bd;
+    border-radius: 5px;
+    background: #fff;
+    transition: background .2s ease, border-color .2s ease;
+}
+
+.foury-cart-check input:checked + .foury-cart-checkmark {
+    border-color: var(--foury-rose, #ad7b89);
+    background: var(--foury-rose, #ad7b89);
+}
+
+.foury-cart-check input:checked + .foury-cart-checkmark::after {
+    width: 8px;
+    height: 4px;
+    border-bottom: 2px solid #fff;
+    border-left: 2px solid #fff;
+    content: '';
+    transform: translateY(-1px) rotate(-45deg);
+}
+
+.foury-cart-check input:focus-visible + .foury-cart-checkmark {
+    outline: 2px solid var(--foury-300, #bd7887);
+    outline-offset: 3px;
+}
+
+.foury-cart-remove-selected {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 0;
+    border: 0;
+    background: transparent;
+    color: #a66f7d;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.foury-cart-remove-selected:disabled {
+    color: #c9bfbb;
+    cursor: not-allowed;
+}
+
+.foury-cart-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.foury-cart-item {
+    display: grid;
+    grid-template-columns: 20px 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 21px 0;
+    border-bottom: 1px solid var(--foury-100, #f0e8e4);
+}
+
+.foury-cart-item-check {
+    justify-content: center;
+}
+
+.foury-cart-image {
+    width: 112px;
+    height: 132px;
+    overflow: hidden;
+    border-radius: 9px;
+    background: var(--foury-50, #f8f2ef);
+}
+
+.foury-cart-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .35s ease;
+}
+
+.foury-cart-item:hover .foury-cart-image img {
+    transform: scale(1.035);
+}
+
+.foury-cart-image-placeholder {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    color: var(--foury-300, #bd7887);
+    font-size: 26px;
+}
+
+.foury-cart-item-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    align-self: stretch;
+    gap: 16px;
+}
+
+.foury-cart-item-main,
+.foury-cart-item-bottom {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.foury-cart-item-copy {
+    min-width: 0;
+}
+
+.foury-cart-item-copy h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 1px 0 7px;
+    color: var(--foury-brown, #563b32);
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.foury-cart-item-copy p {
+    margin: 0;
+    color: var(--foury-muted, #8f8580);
+    font-size: 12px;
+}
+
+.foury-cart-remove {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    place-items: center;
+    border: 1px solid var(--foury-100, #f0e8e4);
+    border-radius: 7px;
+    background: #fff;
+    color: #a77b80;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+}
+
+.foury-cart-remove:hover {
+    background: #fbf1f1;
+    color: #9d5262;
+}
+
+.foury-cart-item-bottom {
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.foury-cart-price {
+    color: var(--foury-rose, #ad7b89);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.foury-cart-quantity {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    overflow: hidden;
+    border: 1px solid var(--foury-200, #eadfdb);
+    border-radius: 7px;
+    background: #fff;
+}
+
+.foury-cart-quantity button {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--foury-brown, #563b32);
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.foury-cart-quantity button:hover:not(:disabled) {
+    background: var(--foury-50, #f8f2ef);
+}
+
+.foury-cart-quantity button:disabled {
+    color: #d6ceca;
+    cursor: not-allowed;
+}
+
+.foury-cart-quantity span {
+    min-width: 27px;
+    color: var(--foury-brown, #563b32);
+    font-size: 12px;
+    text-align: center;
+}
+
+.foury-cart-line-total {
+    color: var(--foury-brown, #563b32);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.foury-cart-list-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 16px;
+    color: var(--foury-muted, #8f8580);
+    font-size: 11px;
+}
+
+.foury-cart-list-footer button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--foury-rose, #ad7b89);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.foury-cart-summary {
+    position: sticky;
+    top: 24px;
+    padding: 25px;
+}
+
+.foury-cart-summary-heading {
+    padding-bottom: 19px;
+    border-bottom: 1px solid var(--foury-100, #f0e8e4);
+}
+
+.foury-cart-summary-heading .section-eyebrow {
+    margin: 0 0 7px;
+    color: var(--foury-rose, #ad7b89);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .2em;
+}
+
+.foury-cart-summary-heading h2 {
+    margin: 0;
+    color: var(--foury-brown, #563b32);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 25px;
+    font-weight: 400;
+}
+
+.foury-cart-summary-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 14px 0 0;
+    color: var(--foury-muted, #8f8580);
+    font-size: 12px;
+}
+
+.foury-cart-summary-row strong {
+    color: var(--foury-brown, #563b32);
+    font-weight: 650;
+}
+
+.foury-cart-voucher {
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px dashed #dfc9c8;
+    border-radius: 10px;
+    background: #fdf9f8;
+}
+
+.foury-cart-voucher label {
+    display: block;
+    margin-bottom: 9px;
+    color: var(--foury-brown, #563b32);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.foury-cart-voucher-input {
+    display: flex;
+    height: 40px;
+    align-items: center;
+    gap: 9px;
+    padding: 0 11px;
+    border: 1px solid var(--foury-200, #eadfdb);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--foury-300, #bd7887);
+}
+
+.foury-cart-voucher-input input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--foury-muted, #8f8580);
+    font: inherit;
+    font-size: 11px;
+}
+
+.foury-cart-voucher-input input::placeholder {
+    color: #b8adaa;
+}
+
+.foury-cart-voucher-input input:disabled {
+    cursor: not-allowed;
+}
+
+.foury-cart-voucher > p {
+    margin: 8px 0 0;
+    color: var(--foury-muted, #8f8580);
+    font-size: 10px;
+}
+
+.foury-cart-summary-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--foury-100, #f0e8e4);
+    color: var(--foury-brown, #563b32);
+    font-size: 13px;
+}
+
+.foury-cart-summary-total strong {
+    color: var(--foury-rose, #ad7b89);
+    font-size: 21px;
+    font-weight: 750;
+    text-align: right;
+}
+
+.foury-cart-shipping-note {
+    margin: 8px 0 17px;
+    color: var(--foury-muted, #8f8580);
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.foury-cart-primary {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 0 20px;
+    border: 1px solid var(--foury-rose, #ad7b89);
+    border-radius: 8px;
+    background: var(--foury-rose, #ad7b89);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.foury-cart-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background: #986977;
+    box-shadow: 0 7px 16px rgba(151, 101, 116, .18);
+}
+
+.foury-cart-primary:disabled {
+    border-color: #d8c9c9;
+    background: #d8c9c9;
+    cursor: not-allowed;
+}
+
+.foury-cart-checkout {
+    width: 100%;
+}
+
+.foury-cart-secure-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 15px;
+    color: var(--foury-muted, #8f8580);
+    font-size: 10px;
+}
+
+.foury-cart-secure-note i {
+    color: var(--foury-rose, #ad7b89);
+}
+
+.foury-cart-empty {
+    display: grid;
+    justify-items: center;
+    padding: 75px 20px;
+    text-align: center;
+}
+
+.foury-cart-empty-icon {
+    display: grid;
+    width: 76px;
+    height: 76px;
+    margin-bottom: 20px;
+    place-items: center;
+    border: 1px solid var(--foury-200, #eadfdb);
+    border-radius: 50%;
+    background: #fff;
+    color: var(--foury-rose, #ad7b89);
+    font-size: 25px;
+}
+
+.foury-cart-empty .section-eyebrow {
+    margin: 0 0 9px;
+    color: var(--foury-rose, #ad7b89);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .2em;
+}
+
+.foury-cart-empty h1 {
+    margin: 0;
+    color: var(--foury-brown, #563b32);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 30px;
+    font-weight: 400;
+}
+
+.foury-cart-empty > p:not(.section-eyebrow) {
+    margin: 10px 0 22px;
+    color: var(--foury-muted, #8f8580);
+    font-size: 13px;
+}
+
+.foury-cart-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+@media (max-width: 900px) {
+    .foury-cart-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .foury-cart-summary {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+    .foury-cart-page {
+        padding-top: 17px;
+        padding-bottom: 45px;
+    }
+
+    .foury-cart-heading {
+        margin: 17px 0 23px;
+    }
+
+    .foury-cart-heading h1 {
+        font-size: 31px;
+    }
+
+    .foury-cart-products {
+        padding: 15px 13px 13px;
+        border-radius: 13px;
+    }
+
+    .foury-cart-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+        padding-bottom: 12px;
+    }
+
+    .foury-cart-item {
+        grid-template-columns: 18px 82px minmax(0, 1fr);
+        gap: 10px;
+        padding: 15px 0;
+    }
+
+    .foury-cart-image {
+        width: 82px;
+        height: 104px;
+    }
+
+    .foury-cart-item-content {
+        gap: 12px;
+    }
+
+    .foury-cart-item-copy h2 {
+        font-size: 12px;
+        line-height: 1.45;
+    }
+
+    .foury-cart-item-copy p {
+        font-size: 10px;
+    }
+
+    .foury-cart-remove {
+        width: 27px;
+        height: 27px;
+        flex-basis: 27px;
+    }
+
+    .foury-cart-item-bottom {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .foury-cart-price {
+        font-size: 12px;
+    }
+
+    .foury-cart-line-total {
+        display: none;
+    }
+
+    .foury-cart-list-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .foury-cart-summary {
+        padding: 19px;
+        border-radius: 13px;
+    }
+
+    .foury-cart-summary-heading h2 {
+        font-size: 23px;
+    }
+
+    .foury-cart-summary-total strong {
+        font-size: 18px;
+    }
+}
+
+
+.foury-voucher-list { display: grid; gap: 9px; }
+.foury-voucher-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--foury-border, #e5dcd7); border-radius: 8px; background: var(--foury-card, #fff); cursor: pointer; }
+.foury-voucher-option.selected { border-color: var(--foury-400, #9d6c6b); background: var(--foury-soft, #f8f1ef); }
+.foury-voucher-option.disabled { opacity: .55; cursor: not-allowed; }
+.foury-voucher-option input { margin-top: 3px; accent-color: var(--foury-brown, #563b32); }
+.foury-voucher-option-content { display: grid; gap: 4px; }
+.foury-voucher-option-content strong { color: var(--foury-text, #563b32); font-size: 13px; }
+.foury-voucher-option-content small { color: var(--foury-muted, #8f8580); font-size: 11px; }
+.foury-voucher-remove, .foury-voucher-login button { border: 0; background: transparent; color: var(--foury-brown, #563b32); text-decoration: underline; cursor: pointer; font: inherit; font-size: 12px; }
+.foury-voucher-show-more { align-self: center; min-height: 36px; border: 1px solid var(--foury-border, #e5dcd7); border-radius: 8px; background: var(--foury-card, #fff); color: var(--foury-brown, #563b32); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.foury-voucher-login p { margin: 0 0 8px; font-size: 12px; color: var(--foury-muted, #8f8580); }
+
+.checkout-voucher-note { margin: 14px 0; padding: 10px 12px; border-radius: 8px; background: var(--foury-soft, #f8f1ef); color: var(--foury-text, #563b32); font-size: 12px; line-height: 1.5; }
+.checkout-voucher-note i { margin-right: 7px; }
+
+
+/* FOURY CART - REFINED DESIGN */
+
+.foury-cart-layout {
+    grid-template-columns: minmax(0, 1.8fr) minmax(330px, .95fr);
+    gap: 26px;
+}
+
+.foury-cart-products,
+.foury-cart-summary {
+    border: 1px solid #e8dedb;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgba(70, 48, 42, .035);
+}
+
+.foury-cart-products {
+    padding: 24px 26px 17px;
+}
+
+.foury-cart-item {
+    grid-template-columns: 22px 124px minmax(0, 1fr);
+    gap: 17px;
+    padding: 23px 0;
+}
+
+.foury-cart-image {
+    width: 124px;
+    height: 142px;
+    border-radius: 11px;
+}
+
+.foury-cart-item-copy h2 {
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.foury-cart-item-copy p {
+    font-size: 13px;
+}
+
+.foury-cart-remove {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    border: 1px solid #eadfdb;
+    border-radius: 9px;
+    color: #a77b80;
+}
+
+.foury-cart-remove:hover {
+    background: #fbf0f2;
+    border-color: #d7b5ba;
+    color: #965665;
+}
+
+.foury-cart-quantity {
+    min-height: 40px;
+    border-radius: 9px;
+}
+
+.foury-cart-quantity button {
+    width: 37px;
+    height: 38px;
+}
+
+.foury-cart-price {
+    font-size: 16px;
+}
+
+.foury-cart-line-total {
+    font-size: 15px;
+}
+
+/* ORDER SUMMARY */
+
+.foury-cart-summary {
+    padding: 27px;
+}
+
+.foury-cart-summary-heading {
+    padding-bottom: 20px;
+}
+
+.foury-cart-summary-heading h2 {
+    font-size: clamp(25px, 2.3vw, 32px);
+}
+
+.foury-cart-summary-row {
+    padding-top: 16px;
+    font-size: 14px;
+}
+
+/* VOUCHER */
+
+.foury-cart-voucher {
+    margin-top: 22px;
+    padding: 17px;
+    border: 1px dashed #ddc9c7;
+    border-radius: 13px;
+    background: #fdfaf9;
+}
+
+.foury-cart-voucher > label {
+    margin-bottom: 13px;
+    font-size: 13px;
+}
+
+.foury-voucher-list {
+    display: grid;
+    gap: 12px;
+}
+
+.foury-voucher-option {
+    min-height: 88px;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 14px 15px;
+    border: 1px solid #e7dedb;
+    border-radius: 12px;
+    background: #fff;
+    transition: .2s ease;
+}
+
+.foury-voucher-option:hover:not(.disabled) {
+    border-color: #cba5aa;
+    box-shadow: 0 4px 12px rgba(120, 70, 80, .06);
+}
+
+.foury-voucher-option.selected {
+    border-color: #ad7b89;
+    background: #f8f1ef;
+}
+
+.foury-voucher-option input {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+    margin-top: 3px;
+    accent-color: #98707a;
+}
+
+.foury-voucher-option-content {
+    min-width: 0;
+    gap: 5px;
+}
+
+.foury-voucher-option-content strong {
+    color: #5b4741;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.foury-voucher-option-content small {
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.foury-voucher-option.disabled {
+    opacity: .58;
+}
+
+.foury-voucher-show-more {
+    width: 100%;
+    min-height: 43px;
+    border: 1px solid #e5d9d6;
+    border-radius: 10px;
+    background: #fff;
+    color: #604b45;
+    font-size: 13px;
+    font-weight: 600;
+    transition: .2s ease;
+}
+
+.foury-voucher-show-more:hover {
+    border-color: #c69aa3;
+    background: #fbf3f4;
+    color: #925666;
+}
+
+.foury-voucher-remove {
+    justify-self: center;
+    padding: 5px;
+    color: #806b65;
+    font-size: 13px;
+}
+
+.foury-voucher-remove:hover {
+    color: #9c5363;
+}
+
+/* TOTAL & CHECKOUT */
+
+.foury-cart-summary-total {
+    margin-top: 23px;
+    padding-top: 20px;
+    font-size: 14px;
+}
+
+.foury-cart-summary-total strong {
+    font-size: clamp(21px, 2vw, 27px);
+}
+
+.foury-cart-shipping-note {
+    margin: 9px 0 19px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.foury-cart-checkout {
+    min-height: 54px;
+    border-radius: 10px;
+    font-size: 15px;
+    box-shadow: 0 5px 14px rgba(151, 101, 116, .12);
+}
+
+.foury-cart-secure-note {
+    margin-top: 17px;
+    font-size: 12px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1050px) {
+    .foury-cart-layout {
+        grid-template-columns: minmax(0, 1.4fr) minmax(290px, .9fr);
+        gap: 18px;
+    }
+
+    .foury-cart-item {
+        grid-template-columns: 20px 100px minmax(0, 1fr);
+        gap: 13px;
+    }
+
+    .foury-cart-image {
+        width: 100px;
+        height: 122px;
+    }
+
+    .foury-cart-summary {
+        padding: 21px;
+    }
+}
+
+@media (max-width: 900px) {
+    .foury-cart-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .foury-cart-summary {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+    .foury-cart-products {
+        padding: 15px 13px;
+    }
+
+    .foury-cart-item {
+        grid-template-columns: 18px 82px minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .foury-cart-image {
+        width: 82px;
+        height: 104px;
+    }
+
+    .foury-cart-item-copy h2 {
+        font-size: 12px;
+    }
+
+    .foury-cart-summary {
+        padding: 19px;
+    }
+
+    .foury-cart-voucher {
+        padding: 13px;
+    }
+
+    .foury-voucher-option {
+        min-height: 0;
+        padding: 12px;
+    }
+
+    .foury-voucher-option-content strong {
+        font-size: 13px;
+    }
+
+    .foury-voucher-option-content small {
+        font-size: 11px;
+    }
+}
+
+
+/* CART PAGINATION */
+.foury-cart-pagination {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 auto;
+}
+
+.foury-cart-page-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid #eadde0;
+    border-radius: 50%;
+    background: #fff;
+    color: #775b54;
+    font-size: 12px;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.foury-cart-page-arrow:hover:not(:disabled) {
+    border-color: #b77f90;
+    background: #fff7f8;
+    color: #a66d7d;
+}
+
+.foury-cart-page-arrow:disabled {
+    opacity: .38;
+    cursor: not-allowed;
+}
+
+.foury-cart-page-current {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid #b77f90;
+    border-radius: 10px;
+    background: #fff8f9;
+    color: #a66d7d;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+    .foury-cart-list-footer {
+        align-items: center;
+    }
+
+    .foury-cart-pagination {
+        order: 2;
+        margin: 4px auto;
+    }
+
+    .foury-cart-list-footer > button {
+        order: 3;
+    }
+}

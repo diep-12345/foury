@@ -1,0 +1,6 @@
+/* Giao diện Quản trị Soléa - Gom các module CSS trong ./admin/ */
+@import './admin/AdminBase.css';
+@import './admin/AdminLayout.css';
+@import './admin/AdminDashboard.css';
+@import './admin/AdminTables.css';
+@import './admin/AdminSettings.css';
