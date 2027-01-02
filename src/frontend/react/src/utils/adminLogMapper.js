@@ -296,4 +296,4 @@ export function formatLogDetailsNatural(log = {}) {
   if (!fallback) return '—'
   if (typeof fallback === 'string') return fallback || '—'
   return '—'
-
+}
