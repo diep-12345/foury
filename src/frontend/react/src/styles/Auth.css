@@ -655,7 +655,7 @@
     }
 }
 
-/* Chú mèo be bé bám trên thanh mật khẩu */
+/* Mascot mèo Foury bám nhẹ trên mép ô mật khẩu */
 .foury-auth-password-bar {
     position: relative;
     margin-top: 12px;
@@ -663,171 +663,83 @@
 
 .foury-cat-wrap {
     position: absolute;
-    right: 12px;
-    bottom: calc(100% - 7px);
+    right: 27px;
+    bottom: calc(100% - 25px);
     z-index: 3;
-    display: flex;
-    justify-content: center;
+    width: 78px;
+    height: 78px;
     pointer-events: none;
     user-select: none;
+    transform-origin: 50% 100%;
+    animation: fouryCatFloat 3.8s ease-in-out infinite;
 }
 
-.foury-cat-svg {
-    width: 62px;
-    height: 43px;
-    overflow: visible;
+.foury-cat-image {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
     pointer-events: none;
-    filter: drop-shadow(0 3px 6px rgba(86, 59, 50, .1));
+    filter: drop-shadow(0 2px 4px rgba(86, 59, 50, .10));
+    opacity: 0;
+    transition: opacity .18s ease;
 }
 
-.foury-cat-grip {
+.foury-cat-cover {
     opacity: 1;
-    transition: opacity .22s ease;
 }
 
-.foury-cat-wrap.is-cover .foury-cat-grip,
-.foury-cat-wrap.is-peek .foury-cat-grip {
+.foury-cat-cover.is-hidden {
     opacity: 0;
 }
 
-.foury-cat-ear {
-    transform-origin: center 44px;
-    transition: transform .32s cubic-bezier(.22, 1, .36, 1);
-}
-
-.foury-cat-wrap.is-watching .foury-cat-ear-left {
-    transform: rotate(-4deg) translateY(-1.5px);
-}
-
-.foury-cat-wrap.is-watching .foury-cat-ear-right {
-    transform: rotate(4deg) translateY(-1.5px);
-}
-
-.foury-cat-wrap.is-error .foury-cat-ear-left {
-    transform: rotate(-16deg) translateY(3px);
-}
-
-.foury-cat-wrap.is-error .foury-cat-ear-right {
-    transform: rotate(16deg) translateY(3px);
-}
-
-.foury-cat-pupil {
-    transition: transform .16s ease-out;
-}
-
-/* Paws mặc định hạ xuống dưới khung */
-.foury-cat-paw {
-    transform: translateY(46px);
-    opacity: 0;
-    transition:
-        transform .38s cubic-bezier(.22, 1.15, .36, 1),
-        opacity .24s ease;
-}
-
-/* Khi ẩn mật khẩu: 2 tay đưa lên che kín mắt */
-.foury-cat-wrap.is-cover .foury-cat-paw-left,
-.foury-cat-wrap.is-cover .foury-cat-paw-right {
-    transform: translateY(0);
+.foury-cat-peek.is-visible {
     opacity: 1;
 }
 
-/* Khi hiện mật khẩu: tay trái vẫn che (nhắm 1 mắt), tay phải hé xuống ti hí */
-.foury-cat-wrap.is-peek .foury-cat-paw-left {
-    transform: translateY(0);
-    opacity: 1;
+.foury-cat-wrap.is-watching {
+    transform: rotate(1deg);
 }
 
-.foury-cat-wrap.is-peek .foury-cat-paw-right {
-    transform: translateY(20px) rotate(6deg);
-    opacity: 1;
+.foury-cat-wrap.is-error {
+    animation: fouryCatOops .38s ease-in-out 2;
 }
 
-/* Trạng thái mắt */
-.foury-cat-eye-open {
-    opacity: 1;
-    transition: opacity .2s ease;
+.foury-cat-wrap.is-happy {
+    animation: fouryCatHappy .55s ease-in-out;
 }
 
-.foury-cat-eye-closed,
-.foury-cat-eye-happy {
-    opacity: 0;
-    transition: opacity .2s ease;
+@keyframes fouryCatFloat {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -2px; }
 }
 
-/* Che mắt / nhắm mắt */
-.foury-cat-wrap.is-cover .foury-cat-eye-open {
-    opacity: 0;
+@keyframes fouryCatOops {
+    0%, 100% { rotate: 0deg; }
+    25% { rotate: -4deg; }
+    75% { rotate: 4deg; }
 }
 
-.foury-cat-wrap.is-cover .foury-cat-eye-closed {
-    opacity: 1;
-}
-
-/* Ti hí: mắt trái nhắm, mắt phải mở he hé */
-.foury-cat-wrap.is-peek .foury-cat-eye-left {
-    opacity: 0;
-}
-
-.foury-cat-wrap.is-peek .foury-cat-closed-left {
-    opacity: 1;
-}
-
-/* Vui vẻ khi thành công */
-.foury-cat-wrap.is-happy .foury-cat-eye-open,
-.foury-cat-wrap.is-happy .foury-cat-eye-closed {
-    opacity: 0;
-}
-
-.foury-cat-wrap.is-happy .foury-cat-eye-happy {
-    opacity: 1;
-}
-
-/* Miệng */
-.foury-cat-mouth-smile {
-    opacity: 1;
-    transition: opacity .2s ease;
-}
-
-.foury-cat-mouth-oops {
-    opacity: 0;
-    transition: opacity .2s ease;
-}
-
-.foury-cat-wrap.is-error .foury-cat-mouth-smile {
-    opacity: 0;
-}
-
-.foury-cat-wrap.is-error .foury-cat-mouth-oops {
-    opacity: 1;
-}
-
-/* Chớp mắt tự nhiên khi idle */
-.foury-cat-wrap.is-idle .foury-cat-eye-open {
-    transform-origin: center 56px;
-    animation: fouryCatBlink 4.6s ease-in-out infinite;
-}
-
-@keyframes fouryCatBlink {
-    0%, 92%, 100% { transform: scaleY(1); }
-    95%, 97% { transform: scaleY(0.12); }
+@keyframes fouryCatHappy {
+    0%, 100% { translate: 0 0; }
+    35% { translate: 0 -5px; }
+    70% { translate: 0 1px; }
 }
 
 @media (max-width: 600px) {
-    .foury-cat-svg {
-        width: 56px;
-        height: 39px;
+    .foury-cat-wrap {
+        right: 19px;
+        bottom: calc(100% - 21px);
+        width: 64px;
+        height: 64px;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .foury-cat-ear,
-    .foury-cat-pupil,
-    .foury-cat-paw,
-    .foury-cat-eye-open,
-    .foury-cat-eye-closed,
-    .foury-cat-eye-happy,
-    .foury-cat-mouth-smile,
-    .foury-cat-mouth-oops {
+    .foury-cat-wrap,
+    .foury-cat-image {
         animation: none !important;
         transition: none !important;
     }

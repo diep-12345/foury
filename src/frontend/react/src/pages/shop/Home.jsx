@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import { getCategories } from '../../services/categoryService.js'
 import { getProducts } from '../../services/productService.js'
@@ -6,10 +7,10 @@ import ProductCard from '../../components/shop/ProductCard.jsx'
 import '../../styles/Home.css'
 
 const homeSections = [
-    { id: 'home-featured', label: 'SPOTLIGHT', title: 'Sản phẩm nổi bật' },
-    { id: 'home-newest', label: 'JUST IN', title: 'Sản phẩm mới nhất' },
-    { id: 'home-about', label: 'ABOUT', title: 'Về Foury' },
-    { id: 'home-faq', label: 'FAQ', title: 'Câu hỏi thường gặp' },
+    { id: 'home-featured', title: 'Sản phẩm nổi bật' },
+    { id: 'home-newest', title: 'Sản phẩm mới nhất' },
+    { id: 'home-about', title: 'Về Foury' },
+    { id: 'home-faq', title: 'Câu hỏi thường gặp' },
 ]
 
 function HomeScrollProgress() {
@@ -52,64 +53,112 @@ function HomeScrollProgress() {
 
 function HomeSectionNav() {
     const [active, setActive] = useState(0)
-    const [position, setPosition] = useState(0.48)
+    const [position, setPosition] = useState(() => window.innerHeight * 0.48)
     const navRef = useRef(null)
     const dragRef = useRef(null)
 
     useEffect(() => {
-        const elements = homeSections.map(({ id }) => document.getElementById(id)).filter(Boolean)
+        const elements = homeSections
+            .map(({ id }) => document.getElementById(id))
+            .filter(Boolean)
+
         if (!elements.length) return
 
         const observer = new IntersectionObserver((entries) => {
             const visible = entries
-                .filter((entry) => entry.isIntersecting)
+                .filter(entry => entry.isIntersecting)
                 .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+
             if (visible) {
-                const index = homeSections.findIndex(({ id }) => id === visible.target.id)
+                const index = homeSections.findIndex(
+                    section => section.id === visible.target.id
+                )
                 if (index >= 0) setActive(index)
             }
-        }, { rootMargin: '-18% 0px -55% 0px', threshold: [0, 0.1, 0.25, 0.5] })
+        }, {
+            rootMargin: '-18% 0px -55% 0px',
+            threshold: [0, 0.1, 0.25, 0.5]
+        })
 
-        elements.forEach((element) => observer.observe(element))
+        elements.forEach(element => observer.observe(element))
         return () => observer.disconnect()
     }, [])
 
     useEffect(() => {
         const handleMove = (event) => {
             if (!dragRef.current || !navRef.current) return
-            const { startY, startPosition, height } = dragRef.current
-            const delta = (event.clientY - startY) / Math.max(1, height)
-            setPosition(Math.max(0.04, Math.min(0.96, startPosition + delta)))
+
+            const { startY, startTop, pointerId } = dragRef.current
+            if (event.pointerId !== pointerId) return
+
+            const navHeight = navRef.current.offsetHeight
+            const minTop = navHeight / 2 + 8
+            const maxTop = window.innerHeight - navHeight / 2 - 8
+            const nextTop = startTop + event.clientY - startY
+
+            setPosition(Math.max(minTop, Math.min(maxTop, nextTop)))
         }
-        const handleUp = () => { dragRef.current = null }
+
+        const handleUp = (event) => {
+            if (
+                dragRef.current &&
+                event.pointerId === dragRef.current.pointerId
+            ) {
+                dragRef.current = null
+            }
+        }
+
+        const handleResize = () => {
+            const navHeight = navRef.current?.offsetHeight || 54
+            setPosition(current =>
+                Math.max(
+                    navHeight / 2 + 8,
+                    Math.min(window.innerHeight - navHeight / 2 - 8, current)
+                )
+            )
+        }
+
         window.addEventListener('pointermove', handleMove)
         window.addEventListener('pointerup', handleUp)
         window.addEventListener('pointercancel', handleUp)
+        window.addEventListener('resize', handleResize)
+
         return () => {
             window.removeEventListener('pointermove', handleMove)
             window.removeEventListener('pointerup', handleUp)
             window.removeEventListener('pointercancel', handleUp)
+            window.removeEventListener('resize', handleResize)
         }
     }, [])
 
     const goTo = (index) => {
         setActive(index)
-        document.getElementById(homeSections[index].id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        document.getElementById(homeSections[index].id)?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start'
+        })
     }
 
     const startDrag = (event) => {
         if (event.target.closest('button')) return
+
         const rect = navRef.current?.getBoundingClientRect()
         if (!rect) return
-        dragRef.current = { startY: event.clientY, startPosition: position, height: window.innerHeight }
-        event.currentTarget.setPointerCapture?.(event.pointerId)
+
+        dragRef.current = {
+            startY: event.clientY,
+            startTop: rect.top + rect.height / 2,
+            pointerId: event.pointerId
+        }
+
+        navRef.current.setPointerCapture(event.pointerId)
     }
 
     return (
         <div
             ref={navRef}
             className="home-section-nav"
-            style={{ top: `${position * 100}%` }}
+            style={{ top: `${position}px` }}
             onPointerDown={startDrag}
             aria-label="Điều hướng các khu vực trang chủ"
         >
@@ -126,7 +175,10 @@ function HomeSectionNav() {
                         />
                     ))}
                 </div>
-                <span className="home-section-nav-label">{homeSections[active].label}</span>
+
+                <span className="home-section-nav-label">
+                    {homeSections[active].title}
+                </span>
             </div>
         </div>
     )
@@ -144,9 +196,13 @@ function extractList(response, keys = []) {
     return []
 }
 
-
 function normalizeCategoryName(value = '') {
-    return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').trim()
+    return String(value)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/đ/g, 'd')
+        .trim()
 }
 
 function FeaturedCategories({ categories, products, loading, onSelectProduct, onNavigate }) {
@@ -219,6 +275,7 @@ function FeaturedCategories({ categories, products, loading, onSelectProduct, on
     }
 
     if (!items.length) return <p className="empty-inline">{loading ? 'Đang chuẩn bị bộ sưu tập nổi bật...' : 'Chưa có sản phẩm nổi bật theo danh mục.'}</p>
+
     const active = items[currentIndex]
     const product = active.product
     const images = Array.isArray(product.images) ? product.images : []
@@ -226,53 +283,101 @@ function FeaturedCategories({ categories, products, loading, onSelectProduct, on
     const price = Number(product.sale_price ?? product.base_price ?? 0)
     const change = index => setActiveIndex((index + items.length) % items.length)
 
-    return <div className="home-featured-showcase" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-        <div ref={tabsRef} className="home-featured-tabs has-sliding-indicator" role="tablist" aria-label="Danh mục nổi bật">
-            <span
-                className={`home-featured-tab-indicator${indicator.ready ? ' is-ready' : ''}`}
-                style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }}
-                aria-hidden="true"
-            />
-            {items.map((item, index) => (
+    return (
+        <div
+            className="home-featured-showcase"
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+        >
+            <div ref={tabsRef} className="home-featured-tabs has-sliding-indicator" role="tablist" aria-label="Danh mục nổi bật">
+                <span
+                    className={`home-featured-tab-indicator${indicator.ready ? ' is-ready' : ''}`}
+                    style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }}
+                    aria-hidden="true"
+                />
+                {items.map((item, index) => (
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={index === currentIndex}
+                        className={`home-featured-tab${index === currentIndex ? ' is-active' : ''}`}
+                        key={item.id ?? item.name}
+                        onMouseEnter={() => change(index)}
+                        onFocus={() => change(index)}
+                        onClick={() => change(index)}
+                    >
+                        <span>{item.name}</span>
+                        <small>{String(index + 1).padStart(2, '0')}</small>
+                    </button>
+                ))}
+            </div>
+
+            <div className="home-featured-panel" key={currentIndex}>
+                <div className="home-featured-copy">
+                    <p className="home-featured-eyebrow">{active.name}</p>
+                    <span className="home-featured-number">
+                        {String(currentIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
+                    </span>
+                    <h3>{product.name}</h3>
+                    <p className="home-featured-description">
+                        Một thiết kế được chọn lọc từ danh mục {active.name}, mang tinh thần thanh lịch và dễ ứng dụng mỗi ngày.
+                    </p>
+                    <div className="home-featured-price">
+                        <strong>{new Intl.NumberFormat('vi-VN').format(price)}đ</strong>
+                        {product.sale_price != null && Number(product.sale_price) < Number(product.base_price) ? (
+                            <del>{new Intl.NumberFormat('vi-VN').format(product.base_price)}đ</del>
+                        ) : null}
+                    </div>
+                    <div className="home-featured-actions">
+                        <button
+                            type="button"
+                            className="home-featured-primary"
+                            onClick={() => onSelectProduct(product.product_id ?? product.id)}
+                        >
+                            Xem chi tiết <i className="fa-solid fa-arrow-right" />
+                        </button>
+                        <button
+                            type="button"
+                            className="home-featured-secondary"
+                            onClick={() => onNavigate('store', active.id ? { category_id: active.id } : { keyword: active.name })}
+                        >
+                            Khám phá danh mục
+                        </button>
+                    </div>
+                </div>
+
+                <button
+                    ref={imageRef}
+                    type="button"
+                    className="home-featured-image is-tiltable"
+                    onMouseMove={handleImageMove}
+                    onMouseLeave={handleImageLeave}
+                    onClick={() => onSelectProduct(product.product_id ?? product.id)}
+                    aria-label={`Xem ${product.name}`}
+                >
+                    {image ? <img src={resolveMediaUrl(image)} alt={product.name} /> : <span>FOURY</span>}
+                    <span className="home-featured-image-tag">Nổi bật · {active.name}</span>
+                </button>
+
                 <button
                     type="button"
-                    role="tab"
-                    aria-selected={index === currentIndex}
-                    className={`home-featured-tab${index === currentIndex ? ' is-active' : ''}`}
-                    key={item.id ?? item.name}
-                    onMouseEnter={() => change(index)}
-                    onFocus={() => change(index)}
-                    onClick={() => change(index)}
+                    className="home-featured-arrow home-featured-arrow-prev"
+                    onClick={() => change(currentIndex - 1)}
+                    aria-label="Danh mục trước"
                 >
-                    <span>{item.name}</span>
-                    <small>{String(index + 1).padStart(2, '0')}</small>
+                    <i className="fa-solid fa-chevron-left" />
                 </button>
-            ))}
-        </div>
-        <div className="home-featured-panel" key={currentIndex}>
-            <div className="home-featured-copy">
-                <p className="home-featured-eyebrow">FOURY SPOTLIGHT · {active.name}</p>
-                <span className="home-featured-number">{String(currentIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}</span>
-                <h3>{product.name}</h3>
-                <p className="home-featured-description">Một thiết kế được chọn lọc từ danh mục {active.name}, mang tinh thần thanh lịch và dễ ứng dụng mỗi ngày.</p>
-                <div className="home-featured-price"><strong>{new Intl.NumberFormat('vi-VN').format(price)}đ</strong>{product.sale_price != null && Number(product.sale_price) < Number(product.base_price) ? <del>{new Intl.NumberFormat('vi-VN').format(product.base_price)}đ</del> : null}</div>
-                <div className="home-featured-actions"><button type="button" className="home-featured-primary" onClick={() => onSelectProduct(product.product_id ?? product.id)}>Xem chi tiết <i className="fa-solid fa-arrow-right" /></button><button type="button" className="home-featured-secondary" onClick={() => onNavigate('store', active.id ? { category_id: active.id } : { keyword: active.name })}>Khám phá danh mục</button></div>
+                <button
+                    type="button"
+                    className="home-featured-arrow home-featured-arrow-next"
+                    onClick={() => change(currentIndex + 1)}
+                    aria-label="Danh mục tiếp theo"
+                >
+                    <i className="fa-solid fa-chevron-right" />
+                </button>
             </div>
-            <button
-                ref={imageRef}
-                type="button"
-                className="home-featured-image is-tiltable"
-                onMouseMove={handleImageMove}
-                onMouseLeave={handleImageLeave}
-                onClick={() => onSelectProduct(product.product_id ?? product.id)}
-                aria-label={`Xem ${product.name}`}
-            >
-                {image ? <img src={resolveMediaUrl(image)} alt={product.name} /> : <span>FOURY</span>}<span className="home-featured-image-tag">Nổi bật · {active.name}</span>
-            </button>
-            <button type="button" className="home-featured-arrow home-featured-arrow-prev" onClick={() => change(currentIndex - 1)} aria-label="Danh mục trước"><i className="fa-solid fa-chevron-left" /></button>
-            <button type="button" className="home-featured-arrow home-featured-arrow-next" onClick={() => change(currentIndex + 1)} aria-label="Danh mục tiếp theo"><i className="fa-solid fa-chevron-right" /></button>
         </div>
-    </div>
+    )
 }
 
 function HomeMarquee() {
@@ -327,7 +432,6 @@ function HomeFaq() {
     return (
         <section id="home-faq" className="home-faq-section page-container">
             <div className="home-faq-intro">
-                <p className="section-eyebrow">HERE TO HELP · 05</p>
                 <h2>Có thể bạn đang <em>thắc mắc.</em></h2>
                 <p>Một vài câu trả lời nhanh để trải nghiệm mua sắm tại Foury dễ dàng hơn.</p>
             </div>
@@ -342,7 +446,10 @@ function HomeFaq() {
                                 aria-expanded={isOpen}
                                 onClick={() => setOpenIndex(isOpen ? -1 : index)}
                             >
-                                <span><small>{String(index + 1).padStart(2, '0')}</small>{item.question}</span>
+                                <span>
+                                    <small>{String(index + 1).padStart(2, '0')}</small>
+                                    {item.question}
+                                </span>
                                 <i className={`fa-solid ${isOpen ? 'fa-minus' : 'fa-plus'}`} aria-hidden="true" />
                             </button>
                             <div className="home-faq-answer-wrap" aria-hidden={!isOpen}>
@@ -460,6 +567,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
             return !name.includes('phu kien') && !name.includes('accessor')
         })
         .slice(0, 4)
+
     const fallbackCategories = [
         { name: 'Áo' },
         { name: 'Quần' },
@@ -473,19 +581,36 @@ export default function Home({ onSelectProduct, onNavigate }) {
         <main className="home-page">
             <HomeScrollProgress />
             <HomeSectionNav />
-            <section id="home-featured" className="section-block page-container home-featured-section home-reveal">
+
+            <section
+                id="home-featured"
+                className="section-block page-container home-featured-section home-reveal"
+            >
                 <div className="section-heading home-editorial-heading">
-                    <div><p className="section-eyebrow">FOURY SPOTLIGHT · 02</p><h2>Sản phẩm <em>nổi bật.</em></h2><p className="home-section-description">Một thiết kế được chọn lọc từ mỗi danh mục, dành cho cảm hứng phong cách mỗi ngày.</p></div>
+                    <div>
+                        <h2>Sản phẩm <em>nổi bật.</em></h2>
+                        <p className="home-section-description">
+                            Một thiết kế được chọn lọc từ mỗi danh mục, dành cho cảm hứng phong cách mỗi ngày.
+                        </p>
+                    </div>
                 </div>
-                <FeaturedCategories categories={categoryItems} products={products} loading={loading} onSelectProduct={onSelectProduct} onNavigate={onNavigate} />
+                <FeaturedCategories
+                    categories={categoryItems}
+                    products={products}
+                    loading={loading}
+                    onSelectProduct={onSelectProduct}
+                    onNavigate={onNavigate}
+                />
             </section>
 
             <HomeMarquee />
 
-            <section id="home-newest" className="section-block page-container home-newest-section home-reveal">
+            <section
+                id="home-newest"
+                className="section-block page-container home-newest-section home-reveal"
+            >
                 <div className="section-heading">
                     <div>
-                        <p className="section-eyebrow">JUST ARRIVED</p>
                         <h2>Sản phẩm mới nhất</h2>
                     </div>
                     <button className="text-link" onClick={() => onNavigate('store')}>
@@ -499,7 +624,7 @@ export default function Home({ onSelectProduct, onNavigate }) {
                     <p className="form-error">{error}</p>
                 ) : products.length ? (
                     <div className="product-grid">
-                        {products.slice(0, 8).map((product) => (
+                        {products.slice(0, 8).map(product => (
                             <ProductCard
                                 key={product.product_id ?? product.id}
                                 product={product}
@@ -512,12 +637,29 @@ export default function Home({ onSelectProduct, onNavigate }) {
                 )}
             </section>
 
-            <section id="home-about" className="home-about-section page-container home-reveal">
-                <div className="home-about-copy"><p className="section-eyebrow">A NOTE FROM FOURY · 04</p><h2>Less drama,<br /><em>More fashion.</em></h2><p>Foury tin rằng phong cách đẹp bắt đầu từ những lựa chọn vừa vặn với chính bạn. Tinh giản trong thiết kế, chỉn chu trong từng chi tiết và tự tin trong mọi khoảnh khắc.</p><button className="home-about-link" onClick={() => onNavigate('blog')}>Khám phá câu chuyện Foury <i className="fa-solid fa-arrow-right" /></button></div>
-                <div className="home-about-art"><span className="home-about-art-word">FOURY</span><span className="home-about-art-note">Designed for your everyday.</span></div>
+            <section
+                id="home-about"
+                className="home-about-section page-container home-reveal"
+            >
+                <div className="home-about-copy">
+                    <h2>Less drama,<br /><em>More fashion.</em></h2>
+                    <p>
+                        Foury tin rằng phong cách đẹp bắt đầu từ những lựa chọn vừa vặn với chính bạn.
+                        Tinh giản trong thiết kế, chỉn chu trong từng chi tiết và tự tin trong mọi khoảnh khắc.
+                    </p>
+                    <button className="home-about-link" onClick={() => onNavigate('blog')}>
+                        Khám phá câu chuyện Foury <i className="fa-solid fa-arrow-right" />
+                    </button>
+                </div>
+                <div className="home-about-art">
+                    <span className="home-about-art-word">FOURY</span>
+                    <span className="home-about-art-note">Designed for your everyday.</span>
+                </div>
             </section>
 
-            <div className="home-reveal"><HomeFaq /></div>
+            <div className="home-reveal">
+                <HomeFaq />
+            </div>
         </main>
     )
 }
