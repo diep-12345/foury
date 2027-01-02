@@ -1,4 +1,4 @@
-﻿name: FOURY CD
+name: FOURY CD
 
 on:
   workflow_run:
@@ -56,14 +56,12 @@ jobs:
             > "foury-front-${IMAGE_TAG}.tar.gz.sha256"
 
       - name: Upload frontend artifact
-        uses: appleboy/scp-action@v1.0.1
+        uses: appleboy/scp-action@v1.0.0
         with:
           host: ${{ secrets.VM1_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          source: |
-            foury-front-${{ env.IMAGE_TAG }}.tar.gz
-            foury-front-${{ env.IMAGE_TAG }}.tar.gz.sha256
+          source: "foury-front-${{ env.IMAGE_TAG }}.tar.gz,foury-front-${{ env.IMAGE_TAG }}.tar.gz.sha256"
           target: ${{ secrets.VM1_DEPLOY_DIR }}
 
       - name: Deploy frontend to VM1
