@@ -10,6 +10,8 @@ from app.schemas.review import (
     ReviewListResponse,
     PendingReviewListResponse,
     PendingReviewItemResponse,
+    MyReviewItemResponse,
+    MyReviewListResponse,
 )
 
 
@@ -26,7 +28,6 @@ def _build_review_response(review: Review):
         rating=review.rating,
         content=review.comment,
         status=review.status,
-        created_at=review.created_at,
         images=[
             ReviewImageResponse(
                 image_id=image.image_id,
@@ -302,3 +303,28 @@ def delete_my_review(
         )
 
     review_repository.hide_review(db, review)
+
+def get_my_reviews(db: Session, user_id: int):
+    reviews = review_repository.get_my_reviews(db=db, user_id=user_id)
+    return MyReviewListResponse(
+        items=[
+            MyReviewItemResponse(
+                review_id=review.review_id,
+                product_id=review.product_id,
+                order_item_id=review.order_item_id,
+                product_name=review.order_item.product_name,
+                variant_info=review.order_item.variant_info,
+                image_url=review.order_item.image_url,
+                quantity=review.order_item.quantity,
+                rating=review.rating,
+                content=review.comment,
+                status=review.status,
+                images=[
+                    ReviewImageResponse(image_id=image.image_id, image_url=image.image_url)
+                    for image in review.images
+                ]
+            )
+            for review in reviews
+        ],
+        total=len(reviews)
+    )
