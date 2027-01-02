@@ -6,15 +6,18 @@ export default function ForgotPasswordForm({ email, onRequested }) {
     const { forgotPassword } = useAuth()
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
+    const [sent, setSent] = useState(false)
 
     async function handleSubmit(event) {
         event.preventDefault()
         setError('')
+        setSent(false)
         setLoading(true)
 
         try {
             const response = await forgotPassword(email)
 
+            setSent(true)
             onRequested(
                 response?.message ||
                 response?.data?.message ||
@@ -33,17 +36,33 @@ export default function ForgotPasswordForm({ email, onRequested }) {
     }
 
     return (
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} className="auth-form foury-forgot-form">
             {error && <p className="form-error">{error}</p>}
 
-            <Button
-                type="submit"
-                loading={loading}
-                loadingText="Đang gửi..."
-                className="full-button"
-            >
-                Gửi yêu cầu
-            </Button>
+            <div className="foury-forgot-action">
+                <Button
+                    type="submit"
+                    loading={loading}
+                    loadingText="Đang gửi..."
+                    className={`full-button foury-forgot-button${sent ? ' is-sent' : ''}`}
+                    disabled={sent}
+                >
+                    {sent ? (
+                        <span className="foury-forgot-sent-label">
+                            <i className="fa-regular fa-envelope-open" aria-hidden="true" />
+                            Đã gửi thư khôi phục
+                        </span>
+                    ) : (
+                        'Gửi yêu cầu'
+                    )}
+                </Button>
+
+                {sent && (
+                    <span className="foury-mail-fly" aria-hidden="true">
+                        <span className="foury-mail-fly-flap" />
+                    </span>
+                )}
+            </div>
         </form>
     )
 }
