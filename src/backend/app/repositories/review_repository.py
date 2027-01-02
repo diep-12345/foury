@@ -194,3 +194,11 @@ def hide_review(db: Session, review: Review):
     review.status = "hidden"
 
     db.commit()
+
+def get_my_reviews(db: Session, user_id: int):
+    return db.query(Review).options(
+        joinedload(Review.user),
+        joinedload(Review.order_item)
+    ).filter(
+        Review.user_id == user_id
+    ).order_by(Review.created_at.desc()).all()
