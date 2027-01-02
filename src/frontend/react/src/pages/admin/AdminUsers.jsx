@@ -642,13 +642,13 @@ export default function AdminUsers() {
                 )}
               </div>
               <div style={{ fontSize: 12, color: '#7b6b6e' }}>
-                Tải file ảnh mới (JPEG, PNG, WEBP — tối đa 5MB) hoặc dán đường dẫn URL ảnh đại diện.
+                Tải file ảnh mới (JPEG, JPG, PNG — tối đa 5MB) hoặc dán đường dẫn URL ảnh đại diện.
               </div>
             </div>
 
             <label>
               Tải ảnh từ máy tính
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarFileChange} />
+              <input type="file" accept="image/jpeg,image/jpg,image/png" onChange={handleAvatarFileChange} />
             </label>
 
             <label>
