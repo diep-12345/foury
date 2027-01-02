@@ -101,7 +101,7 @@ jobs:
       github.event.workflow_run.repository.full_name == github.repository &&
       github.event.workflow_run.name == 'FOURY CI'
 
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, foury-vm2]
 
     concurrency:
       group: foury-backend-production
@@ -148,7 +148,6 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Deploy backend to VM2
-        uses: appleboy/ssh-action@v1.2.2
         env:
           DEPLOY_DIR: ${{ secrets.VM2_DEPLOY_DIR }}
           IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
@@ -156,22 +155,17 @@ jobs:
           DEPLOYMENT_ID: ${{ env.DEPLOYMENT_ID }}
           GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
-        with:
-          host: ${{ secrets.VM2_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: DEPLOY_DIR,IMAGE_PREFIX,IMAGE_TAG,DEPLOYMENT_ID,GHCR_USERNAME,GHCR_TOKEN
-          script: |
-            set -eu
-            cd "$DEPLOY_DIR"
+        run: |
+          set -eu
+          cd "$DEPLOY_DIR"
 
-            git fetch --prune origin main
-            REMOTE_MAIN=$(git rev-parse FETCH_HEAD)
+          git fetch --prune origin main
+          REMOTE_MAIN=$(git rev-parse FETCH_HEAD)
 
-            if [ "$REMOTE_MAIN" != "$IMAGE_TAG" ]; then
-              echo "Refusing stale deployment: main has moved to $REMOTE_MAIN" >&2
-              exit 1
-            fi
+          if [ "$REMOTE_MAIN" != "$IMAGE_TAG" ]; then
+            echo "Refusing stale deployment: main has moved to $REMOTE_MAIN" >&2
+            exit 1
+          fi
 
-            git checkout --detach "$IMAGE_TAG"
-            sh deploy/deploy-vm2.sh
+          git checkout --detach "$IMAGE_TAG"
+          sh deploy/deploy-vm2.sh
