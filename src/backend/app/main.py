@@ -11,6 +11,7 @@ from app.routers.users import router as users_router
 from app.middleware.error_handler import register_exception_handlers
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.routers import admin
+from app.routers import reports
 from app.routers import categories
 from app.routers import products
 from app.routers import product_interactions
@@ -81,6 +82,7 @@ register_exception_handlers(app)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(admin.router)
+app.include_router(reports.router)
 app.include_router(categories.router)
 app.include_router(product_interactions.router)
 app.include_router(products.router)

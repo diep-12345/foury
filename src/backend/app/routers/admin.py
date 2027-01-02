@@ -284,18 +284,11 @@ def get_admin_logs_api(
     response_model=AdminDashboardResponse,
 )
 def get_admin_dashboard_api(
-    date_from: date | None = Query(default=None, alias="from"),
-    date_to: date | None = Query(default=None, alias="to"),
-    group_by: Literal["day", "month", "year"] = Query(default="month"),
     current_admin=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return get_admin_dashboard(
-        db=db,
-        date_from=date_from,
-        date_to=date_to,
-        group_by=group_by,
-    )
+    return get_admin_dashboard(db=db)
+
 
 
 @router.post("/membership/review")

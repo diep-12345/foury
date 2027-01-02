@@ -9,6 +9,11 @@ CREATE INDEX IF NOT EXISTS idx_orders_voucher_id
 CREATE INDEX IF NOT EXISTS idx_order_status_history_order_created
     ON order_status_history(order_id, created_at DESC);
 
+-- Tối ưu tìm thời điểm giao hàng thành công đầu tiên (Dashboard, v_order_item_sales, báo cáo doanh thu)
+CREATE INDEX IF NOT EXISTS idx_order_status_history_delivered
+    ON order_status_history(order_id, created_at ASC)
+    WHERE new_status = 'delivered';
+
 -- Tìm các mã giảm giá đang kích hoạt và còn hạn sử dụng lúc Checkout
 CREATE INDEX IF NOT EXISTS idx_vouchers_active_dates
     ON vouchers(is_active, start_at, end_at)
