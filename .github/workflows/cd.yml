@@ -57,7 +57,7 @@ jobs:
             > "foury-front-${IMAGE_TAG}.tar.gz.sha256"
 
       - name: Upload frontend artifact
-        uses: appleboy/scp-action@v1.0.1
+        uses: appleboy/scp-action@v1.0.0
         with:
           host: ${{ secrets.VM1_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
