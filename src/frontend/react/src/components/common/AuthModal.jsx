@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import ForgotPasswordForm from '../shop/auth/ForgotPasswordForm.jsx'
+import AuthCat from './AuthCat.jsx'
 import '../../styles/Auth.css'
 
 export default function AuthModal({ open, onClose }) {
@@ -14,16 +15,54 @@ export default function AuthModal({ open, onClose }) {
     const [firstName, setFirstName] = useState('')
     const [phone, setPhone] = useState('')
     const [error, setError] = useState('')
+    const [shaking, setShaking] = useState(false)
     const [notice, setNotice] = useState('')
     const [loading, setLoading] = useState(false)
     const [showPassword, setShowPassword] = useState(false)
     const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+    const [sealed, setSealed] = useState(false)
+    const [focusedField, setFocusedField] = useState('idle')
+    const [lookLength, setLookLength] = useState(0)
 
     const backdropPointerDown = useRef(false)
+    const closeTimerRef = useRef(null)
+    const shakeTimerRef = useRef(null)
+
+    useEffect(() => {
+        return () => {
+            if (closeTimerRef.current) {
+                window.clearTimeout(closeTimerRef.current)
+            }
+            if (shakeTimerRef.current) {
+                window.clearTimeout(shakeTimerRef.current)
+            }
+        }
+    }, [])
 
     if (!open) return null
 
+    function triggerError(message) {
+        setError(message)
+        setShaking(false)
+        if (shakeTimerRef.current) {
+            window.clearTimeout(shakeTimerRef.current)
+        }
+        window.requestAnimationFrame(() => {
+            setShaking(true)
+            shakeTimerRef.current = window.setTimeout(() => {
+                setShaking(false)
+            }, 420)
+        })
+    }
+
     function closeModal() {
+        if (closeTimerRef.current) {
+            window.clearTimeout(closeTimerRef.current)
+            closeTimerRef.current = null
+        }
+        setSealed(false)
+        setFocusedField('idle')
+        setLookLength(0)
         setMode('login')
         setError('')
         setNotice('')
@@ -43,7 +82,21 @@ export default function AuthModal({ open, onClose }) {
         setConfirmPassword('')
         setShowPassword(false)
         setShowConfirmPassword(false)
+        setFocusedField('idle')
+        setLookLength(0)
     }
+
+    const catState = (() => {
+        if (sealed || (notice && mode === 'register')) return 'happy'
+        if (error) return 'error'
+        if (focusedField === 'password') return showPassword ? 'peek' : 'cover'
+        if (focusedField === 'confirm') return showConfirmPassword ? 'peek' : 'cover'
+        if ((showPassword || showConfirmPassword) && mode !== 'forgot') return 'peek'
+        if (focusedField === 'text') return 'watching'
+        return 'idle'
+    })()
+
+    const lookOffset = -4.2 + Math.min(lookLength, 28) * 0.3
 
     function handleBackdropPointerDown(e) {
         backdropPointerDown.current = e.target === e.currentTarget
@@ -67,12 +120,12 @@ export default function AuthModal({ open, onClose }) {
 
         if (mode === 'register') {
             if (password.length < 8) {
-                setError('Mật khẩu phải có ít nhất 8 ký tự.')
+                triggerError('Mật khẩu phải có ít nhất 8 ký tự.')
                 return
             }
 
             if (password !== confirmPassword) {
-                setError('Mật khẩu xác nhận không khớp.')
+                triggerError('Mật khẩu xác nhận không khớp.')
                 return
             }
         }
@@ -84,8 +137,10 @@ export default function AuthModal({ open, onClose }) {
                 await login({ email, password })
                 setEmail('')
                 setPassword('')
-                alert('Đăng nhập thành công!')
-                closeModal()
+                setSealed(true)
+                closeTimerRef.current = window.setTimeout(() => {
+                    closeModal()
+                }, 950)
             } else if (mode === 'register') {
                 await register({
                     full_name: `${lastName.trim()} ${firstName.trim()}`.trim(),
@@ -103,7 +158,7 @@ export default function AuthModal({ open, onClose }) {
                 ? 'Đăng nhập thất bại'
                 : 'Đăng ký thất bại'
 
-            setError(
+            triggerError(
                 err.response?.data?.detail ||
                 err.response?.data?.message ||
                 err.message ||
@@ -114,9 +169,15 @@ export default function AuthModal({ open, onClose }) {
         }
     }
 
+    const ambientMode = catState === 'cover'
+        ? 'is-dimmed'
+        : catState === 'peek'
+            ? 'is-brightened'
+            : ''
+
     return (
         <div
-            className="foury-auth-backdrop"
+            className={`foury-auth-backdrop${ambientMode ? ` ${ambientMode}` : ''}`}
             onPointerDown={handleBackdropPointerDown}
             onPointerUp={handleBackdropPointerUp}
             onPointerCancel={() => {
@@ -144,6 +205,7 @@ export default function AuthModal({ open, onClose }) {
                     <span />
                 </div>
 
+                <div key={mode} className="foury-auth-stage">
                 <div className="foury-auth-heading">
                     <p className="foury-auth-overline">
                         {mode === 'login'
@@ -177,7 +239,15 @@ export default function AuthModal({ open, onClose }) {
                             <input
                                 type="email"
                                 value={email}
-                                onChange={e => setEmail(e.target.value)}
+                                onFocus={() => {
+                                    setFocusedField('text')
+                                    setLookLength(email.length)
+                                }}
+                                onBlur={() => setFocusedField('idle')}
+                                onChange={e => {
+                                    setEmail(e.target.value)
+                                    setLookLength(e.target.value.length)
+                                }}
                                 placeholder="example@email.com"
                                 required
                                 autoComplete="email"
@@ -199,7 +269,10 @@ export default function AuthModal({ open, onClose }) {
                         )}
                     </div>
                 ) : (
-                    <form className="foury-auth-form" onSubmit={handleSubmit}>
+                    <form
+                        className={`foury-auth-form${shaking ? ' has-error-shake' : ''}`}
+                        onSubmit={handleSubmit}
+                    >
                         {mode === 'register' && (
                             <div className="foury-auth-row">
                                 <label className="foury-auth-field">
@@ -233,7 +306,15 @@ export default function AuthModal({ open, onClose }) {
                             <input
                                 type="email"
                                 value={email}
-                                onChange={e => setEmail(e.target.value)}
+                                onFocus={() => {
+                                    setFocusedField('text')
+                                    setLookLength(email.length)
+                                }}
+                                onBlur={() => setFocusedField('idle')}
+                                onChange={e => {
+                                    setEmail(e.target.value)
+                                    setLookLength(e.target.value.length)
+                                }}
                                 placeholder="example@email.com"
                                 required
                                 autoComplete="email"
@@ -256,12 +337,16 @@ export default function AuthModal({ open, onClose }) {
                             </label>
                         )}
 
-                        <label className="foury-auth-field foury-auth-password">
-                            <span>Mật khẩu</span>
-                            <div className="foury-auth-input-wrap">
+                        <div className="foury-auth-field foury-auth-password">
+                            <label htmlFor="foury-auth-password-input">Mật khẩu</label>
+                            <div className="foury-auth-input-wrap foury-auth-password-bar">
+                                <AuthCat state={catState} lookOffset={lookOffset} />
                                 <input
+                                    id="foury-auth-password-input"
                                     type={showPassword ? 'text' : 'password'}
                                     value={password}
+                                    onFocus={() => setFocusedField('password')}
+                                    onBlur={() => setFocusedField('idle')}
                                     onChange={e => setPassword(e.target.value)}
                                     placeholder="Nhập mật khẩu"
                                     minLength={mode === 'register' ? 8 : undefined}
@@ -273,6 +358,7 @@ export default function AuthModal({ open, onClose }) {
 
                                 <button
                                     type="button"
+                                    onMouseDown={e => e.preventDefault()}
                                     onClick={() => setShowPassword(v => !v)}
                                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                                 >
@@ -281,7 +367,7 @@ export default function AuthModal({ open, onClose }) {
                                         : 'fa-solid fa-eye'} />
                                 </button>
                             </div>
-                        </label>
+                        </div>
 
                         {mode === 'register' && (
                             <>
@@ -295,12 +381,15 @@ export default function AuthModal({ open, onClose }) {
                         )}
 
                         {mode === 'register' && (
-                            <label className="foury-auth-field foury-auth-password">
-                                <span>Xác nhận mật khẩu</span>
+                            <div className="foury-auth-field foury-auth-password">
+                                <label htmlFor="foury-auth-confirm-password-input">Xác nhận mật khẩu</label>
                                 <div className="foury-auth-input-wrap">
                                     <input
+                                        id="foury-auth-confirm-password-input"
                                         type={showConfirmPassword ? 'text' : 'password'}
                                         value={confirmPassword}
+                                        onFocus={() => setFocusedField('confirm')}
+                                        onBlur={() => setFocusedField('idle')}
                                         onChange={e => setConfirmPassword(e.target.value)}
                                         placeholder="Nhập lại mật khẩu"
                                         required
@@ -309,6 +398,7 @@ export default function AuthModal({ open, onClose }) {
 
                                     <button
                                         type="button"
+                                        onMouseDown={e => e.preventDefault()}
                                         onClick={() => setShowConfirmPassword(v => !v)}
                                         aria-label={showConfirmPassword
                                             ? 'Ẩn mật khẩu'
@@ -319,7 +409,7 @@ export default function AuthModal({ open, onClose }) {
                                             : 'fa-solid fa-eye'} />
                                     </button>
                                 </div>
-                            </label>
+                            </div>
                         )}
 
                         {mode === 'login' && (
@@ -357,6 +447,18 @@ export default function AuthModal({ open, onClose }) {
                                     : 'Tạo tài khoản'}
                         </button>
                     </form>
+                )}
+
+                </div>
+
+                {sealed && (
+                    <div className="foury-auth-seal-overlay" role="status" aria-live="polite">
+                        <div className="foury-auth-seal-stamp">
+                            <span>FOURY</span>
+                            <small>CHÀO MỪNG</small>
+                        </div>
+                        <p>Đăng nhập thành công</p>
+                    </div>
                 )}
 
                 <div className="foury-auth-switch">
