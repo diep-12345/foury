@@ -20,7 +20,7 @@ function extractProduct(response) {
     )
 }
 
-export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow }) {
+export default function ProductDetail({ productId, reviewOrderItemId, onBack, onOpenCart, onBuyNow }) {
     const [product, setProduct] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -602,7 +602,7 @@ export default function ProductDetail({ productId, onBack, onOpenCart, onBuyNow 
                 </section>
             </div>
 
-            <ReviewList productId={productId} />
+            <ReviewList productId={productId} initialOrderItemId={reviewOrderItemId} />
         </main>
     )
 }
