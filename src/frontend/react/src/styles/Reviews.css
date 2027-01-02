@@ -27,7 +27,7 @@
 .my-reviews-header h2 {
     margin: 0 0 5px;
     color: #382b2b;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(25px, 2.4vw, 34px);
     font-weight: 700;
 }
@@ -95,7 +95,7 @@
 .my-reviews-empty h3 {
     margin: 0 0 9px;
     color: #49383a;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: 21px;
 }
 

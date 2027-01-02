@@ -203,3 +203,90 @@
         font-size: 9px;
     }
 }
+
+
+/* Floating homepage section navigator */
+.home-section-nav {
+    position: fixed;
+    left: 14px;
+    z-index: 90;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+.home-section-nav:active { cursor: grabbing; }
+
+.home-section-nav-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 43px;
+    min-height: 54px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .72);
+    border-radius: 30px;
+    background: rgba(255, 250, 249, .34);
+    box-shadow: 0 4px 18px rgba(86, 59, 50, .07);
+    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(13px);
+    transition: width .24s ease, background .24s ease, box-shadow .24s ease;
+}
+
+.home-section-nav-dots {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.home-section-nav-dot {
+    width: 5px;
+    height: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(151, 105, 111, .55);
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.home-section-nav-dot.is-active {
+    background: #9b5968;
+    transform: scale(1.25);
+}
+
+.home-section-nav-label {
+    display: none;
+    color: #704b4b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    white-space: nowrap;
+}
+
+.home-section-nav:hover .home-section-nav-pill,
+.home-section-nav:focus-within .home-section-nav-pill {
+    width: 139px;
+    background: rgba(255, 250, 249, .94);
+    box-shadow: 0 7px 24px rgba(86, 59, 50, .16);
+}
+
+.home-section-nav:hover .home-section-nav-dots,
+.home-section-nav:focus-within .home-section-nav-dots { display: none; }
+
+.home-section-nav:hover .home-section-nav-label,
+.home-section-nav:focus-within .home-section-nav-label { display: block; }
+
+#home-intro, #home-benefits, #home-categories, #home-newest { scroll-margin-top: 88px; }
+
+@media (max-width: 760px) {
+    .home-section-nav { left: 7px; }
+    .home-section-nav-pill { width: 35px; min-height: 47px; padding-inline: 9px; }
+    .home-section-nav:hover .home-section-nav-pill,
+    .home-section-nav:focus-within .home-section-nav-pill { width: 112px; }
+    .home-section-nav-label { font-size: 9px; letter-spacing: 1.2px; }
+}

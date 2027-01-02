@@ -73,7 +73,7 @@
 .product-discount { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 4px 8px; border-radius: 6px; background: var(--solea-rose); color: white; font-size: 10px; font-weight: 700; }
 .product-sale-percent { padding: 2px 6px; border-radius: 4px; background: #fdeceb; color: var(--solea-rose); font-size: 9px; font-weight: 700; }
 .product-info { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; }
-.product-info h3 { min-height: 34px; margin: 0; color: var(--foury-brown); font-family: Inter, sans-serif; font-size: 12px; font-weight: 700; line-height: 1.5; }
+.product-info h3 { min-height: 34px; margin: 0; color: var(--foury-brown); font-family: var(--font-heading); font-size: 12px; font-weight: 700; line-height: 1.5; }
 .product-name { margin: 0; font-size: 1rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(1.35em * 2); }
 .product-prices { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .product-prices strong { color: var(--foury-rose); font-size: 1.05rem; }
@@ -335,7 +335,7 @@ td select { padding: 7px; border: 1px solid var(--foury-200); border-radius: 7px
 .blog-card-image img { display: block; width: 100%; height: 100%; min-height: 300px; object-fit: cover; }
 .blog-card-content { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 30px 36px; }
 .blog-card-eyebrow { margin-bottom: 12px; color: var(--foury-rose); font-size: 11px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
-.blog-card-content h2 { margin: 0 0 12px; color: var(--foury-brown); font-family: 'Roboto Slab', Georgia, serif; font-size: 30px; font-weight: 500; line-height: 1.25; overflow-wrap: break-word; }
+.blog-card-content h2 { margin: 0 0 12px; color: var(--foury-brown); font-family: var(--font-heading); font-size: 30px; font-weight: 500; line-height: 1.25; overflow-wrap: break-word; }
 .blog-card-description { margin: 0 0 22px; color: var(--foury-muted); font-size: 13px; line-height: 1.8; }
 .blog-card-meta { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 22px; color: var(--foury-muted); font-size: 12px; }
 .blog-card-meta span + span { padding-left: 12px; border-left: 1px solid var(--foury-200); }
@@ -597,7 +597,7 @@ td select { padding: 7px; border: 1px solid var(--foury-200); border-radius: 7px
 /* Favorites */
 .favorites-page { position: relative; overflow: hidden; min-height: 75vh; padding-bottom: 80px; }
 .favorites-title { text-align: center; padding: 12px 0 48px; }
-.favorites-title h1 { font-family: Georgia, serif; }
+.favorites-title h1 { font-family: var(--font-heading); }
 .title-heart { color: #a95f55; display: inline-block; transition: transform 0.3s ease; }
 .favorites-title h1:hover .title-heart { transform: scale(1.2); }
 .favorites-decoration { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; color: #bd8b7e; }
@@ -628,7 +628,7 @@ td select { padding: 7px; border: 1px solid var(--foury-200); border-radius: 7px
 .favorite-heart.is-removing .favorite-heart-icon { animation: heartRemove 0.35s ease forwards; }
 .favorite-heart.is-removing::after { content: "✦"; position: absolute; color: #c58d7e; font-size: 17px; pointer-events: none; animation: heartSparkle 0.55s ease forwards; }
 .favorites-card-info { display: flex; flex-direction: column; gap: 9px; padding: 15px 16px 20px; }
-.favorites-product-name { padding: 0; border: 0; background: none; color: var(--foury-text, #563b32); text-align: left; font-family: Georgia, serif; font-size: 17px; font-weight: 600; cursor: pointer; }
+.favorites-product-name { padding: 0; border: 0; background: none; color: var(--foury-text, #563b32); text-align: left; font-family: var(--font-body); font-size: 17px; font-weight: 600; cursor: pointer; }
 .favorites-product-price { color: #a95f55; font-size: 16px; font-weight: 600; }
 .favorites-add-cart { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; margin-top: 3px; border: 0; border-radius: 999px; background: var(--foury-300, #a65f66); color: white; font-size: 11px; font-weight: 700; }
 .favorites-add-cart:disabled { cursor: wait; opacity: .65; }

@@ -62,7 +62,7 @@
     z-index: 1;
     margin: 0;
     color: #422b20;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(36px, 4.5vw, 55px);
     font-weight: 400;
     line-height: 1.15;
@@ -132,7 +132,7 @@
 .od-panel h2 {
     margin: 0;
     color: #432b22;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: 19px;
     font-weight: 600;
 }
@@ -364,7 +364,7 @@
     height: 100%;
     place-items: center;
     color: #a27a6d;
-    font-family: Georgia, serif;
+    font-family: var(--font-body);
     font-size: 30px;
 }
 
@@ -440,7 +440,7 @@
     padding-top: 15px;
     border-top: 1px solid #eadfdb;
     color: #432b22;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-body);
     font-size: 18px;
     font-weight: 700;
 }

@@ -29,7 +29,7 @@
 .checkout-page .store-title h1 {
     margin: 8px 0;
     color: #49352d;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-size: clamp(34px, 4vw, 48px);
     font-weight: 400;
 }
@@ -80,7 +80,7 @@
 .checkout-page .order-success h1 {
     margin: 0 0 15px;
     color: #49352d;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-heading);
     font-weight: 600;
 }
 
