@@ -168,3 +168,60 @@
 .my-review-status.pending { background: #fff5e6; color: #ad792e; }
 .my-reviews-error button { margin-top: 14px; padding: 9px 18px; border: 1px solid #b77f8c; border-radius: 22px; background: #b77f8c; color: white; cursor: pointer; }
 @media (max-width: 560px) { .my-review-card { gap: 12px; padding: 12px; } .my-review-card > img { width: 78px; height: 96px; flex-basis: 78px; } .my-review-card-content h3 { font-size: 16px; } }
+
+.my-review-card.is-editable { cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.my-review-card.is-editable:hover, .my-review-card.is-editable:focus-visible { border-color: #c58b99; box-shadow: 0 8px 24px rgba(155, 105, 119, .12); outline: none; transform: translateY(-1px); }
+.my-review-edit-hint { display: block; margin-top: 10px; color: #b27c89; font-size: 12px; }
+.my-review-open-icon { display: flex; align-self: center; flex: 0 0 auto; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid #eadadd; border-radius: 50%; color: #b77f8c; transition: .2s ease; }
+.my-review-card.is-editable:hover .my-review-open-icon, .my-review-card.is-editable:focus-visible .my-review-open-icon { background: #b77f8c; color: #fff; }
+
+.review-edit-images {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.review-edit-existing-image,
+.review-edit-new-image {
+    position: relative;
+    flex: 0 0 88px;
+    width: 88px;
+    height: 88px;
+}
+
+.review-edit-existing-image img,
+.review-edit-new-image img {
+    display: block;
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border: 1px solid #ead8dc;
+    border-radius: 10px;
+}
+
+.review-edit-existing-image button,
+.review-edit-new-image button {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    padding: 0;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: #b77f8c;
+    color: #fff;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+}
+
+.review-edit-existing-image button:hover,
+.review-edit-new-image button:hover {
+    background: #965f6e;
+}
