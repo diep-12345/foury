@@ -4,6 +4,7 @@ import {
   createAdminCategory,
   deleteAdminCategory,
   fetchAdminCategories,
+  fetchAdminProducts,
   updateAdminCategory,
 } from '../../services/admin/adminService.js'
 import { formatNumber, formatTimeStamp } from '../../utils/adminLogMapper.js'
@@ -29,8 +30,28 @@ export default function AdminCategories() {
     setLoading(true)
     setError('')
     try {
-      const data = await fetchAdminCategories()
-      setRows(Array.isArray(data) ? data : [])
+      const [catData, prodRes] = await Promise.all([
+        fetchAdminCategories(),
+        fetchAdminProducts({ page: 1, limit: 100 }).catch(() => null),
+      ])
+      const list = Array.isArray(catData) ? catData : catData?.items || []
+      const products = Array.isArray(prodRes?.items) ? prodRes.items : []
+      const countByCategory = new Map()
+      for (const p of products) {
+        const cid = p.category_id ?? p.category?.category_id ?? p.category?.id
+        if (cid != null) {
+          countByCategory.set(cid, (countByCategory.get(cid) || 0) + 1)
+        }
+      }
+      const merged = list.map((row) => ({
+        ...row,
+        product_count:
+          row.product_count ??
+          row.products_count ??
+          countByCategory.get(row.category_id) ??
+          0,
+      }))
+      setRows(merged)
       setLastUpdated(formatTimeStamp())
     } catch (err) {
       setError(err.message)
@@ -131,6 +152,12 @@ export default function AdminCategories() {
 
   const activeCount = rows.filter((r) => r.is_active).length
   const inactiveCount = rows.length - activeCount
+  const totalProductsInCategories = rows.reduce(
+    (sum, r) => sum + Number(r.product_count || 0),
+    0
+  )
+
+
 
   return (
     <div className="admin-page">
@@ -163,6 +190,25 @@ export default function AdminCategories() {
           <button onClick={() => setError('')}>×</button>
         </div>
       )}
+
+      <div className="admin-stat-grid">
+        <article className="admin-stat-card">
+          <div className="stat-card-top"><span>Tổng danh mục</span></div>
+          <strong>{formatNumber(rows.length)}</strong>
+        </article>
+        <article className="admin-stat-card">
+          <div className="stat-card-top"><span>Đang hiển thị</span></div>
+          <strong>{formatNumber(activeCount)}</strong>
+        </article>
+        <article className="admin-stat-card">
+          <div className="stat-card-top"><span>Đang ẩn</span></div>
+          <strong>{formatNumber(inactiveCount)}</strong>
+        </article>
+        <article className="admin-stat-card">
+          <div className="stat-card-top"><span>Tổng sản phẩm</span></div>
+          <strong>{formatNumber(totalProductsInCategories)}</strong>
+        </article>
+      </div>
 
       <section className="admin-panel">
         <div className="admin-filter-pills">
@@ -264,9 +310,6 @@ export default function AdminCategories() {
           </table>
         </div>
 
-        <div className="admin-table-foot">
-          Đã kết nối đầy đủ API quản trị danh mục (<code>GET/POST/PATCH/DELETE /api/admin/categories</code>).
-        </div>
       </section>
 
       {modalOpen && (

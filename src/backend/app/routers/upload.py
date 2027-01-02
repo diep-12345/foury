@@ -26,6 +26,20 @@ def upload_image(
     current_user=Depends(get_current_user)
 ):
     try:
+        if not file.filename:
+            raise HTTPException(
+                status_code=422,
+                detail="Tên file không hợp lệ",
+            )
+
+        extension = file.filename.rsplit(".", 1)[-1].lower() \
+            if "." in file.filename else ""
+        if extension not in {"jpg", "jpeg", "png"}:
+            raise HTTPException(
+                status_code=415,
+                detail="Chỉ hỗ trợ file JPG hoặc PNG",
+            )
+
         if folder == "products" and current_user.role != "admin":
             raise HTTPException(
                 status_code=403,

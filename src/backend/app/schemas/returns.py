@@ -115,6 +115,11 @@ class ReturnRequestResponse(BaseModel):
     decided_at: datetime | None = None
     created_at: datetime
 
+    customer_name: str | None = None
+    customer_phone: str | None = None
+    item_count: int = 0
+    refund_amount: Decimal | None = None
+    
     model_config = ConfigDict(from_attributes=True)
 
 

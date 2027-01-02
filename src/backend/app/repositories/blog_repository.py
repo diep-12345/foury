@@ -10,6 +10,7 @@ from app.models.user import User
 from app.utils.search import (
     normalize_search_text,
     normalized_text_column,
+    ilike_contains,
 )
 
 
@@ -28,28 +29,38 @@ def get_blog_by_id(db: Session, blog_id: int):
 
 def get_blogs(
     db: Session,
+    title: str | None = None,
     keyword: str | None = None,
     author_name: str | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
     page: int = 1,
-    limit: int = 10
+    limit: int = 10,
+    include_hidden: bool = False,
 ):
     query = (
         db.query(Blog)
         .join(User, User.user_id == Blog.user_id)
         .options(joinedload(Blog.user))
-        .filter(Blog.status == "published")
     )
+
+    if not include_hidden:
+        query = query.filter(Blog.status == "published")
+
+    if title:
+        normalized_title = normalize_search_text(title)
+        if normalized_title:
+            query = query.filter(
+                ilike_contains(Blog.title, normalized_title)
+            )
 
     if keyword:
         normalized_keyword = normalize_search_text(keyword)
         if normalized_keyword:
-            search = f"%{normalized_keyword}%"
             query = query.filter(
                 or_(
-                    normalized_text_column(Blog.title).ilike(search),
-                    normalized_text_column(Blog.content).ilike(search)
+                    ilike_contains(Blog.title, normalized_keyword),
+                    ilike_contains(Blog.content, normalized_keyword),
                 )
             )
 
@@ -57,9 +68,7 @@ def get_blogs(
         normalized_author_name = normalize_search_text(author_name)
         if normalized_author_name:
             query = query.filter(
-                normalized_text_column(User.full_name).ilike(
-                    f"%{normalized_author_name}%"
-                )
+                ilike_contains(User.full_name, normalized_author_name)
             )
 
     if start_date is not None:
@@ -150,6 +159,13 @@ def get_blog_like(db: Session, blog_id: int, user_id: int):
     )
 
 
+def is_blog_liked(db: Session, blog_id: int, user_id: int | None):
+    if user_id is None:
+        return False
+
+    return get_blog_like(db, blog_id, user_id) is not None
+
+
 def add_blog_like(db: Session, blog_id: int, user_id: int):
     if get_blog_like(db, blog_id, user_id):
         return False
@@ -221,13 +237,17 @@ def get_blog_comments(
     blog_id: int,
     page: int = 1,
     limit: int = 10,
-    sort: str = "newest"
+    sort: str = "newest",
+    include_hidden: bool = False,
 ):
     query = (
         db.query(BlogComment)
         .options(joinedload(BlogComment.user))
         .filter(BlogComment.blog_id == blog_id)
     )
+
+    if not include_hidden:
+        query = query.filter(BlogComment.status == "visible")
 
     total = query.count()
 
@@ -289,6 +309,32 @@ def update_blog_comment(
 
         return get_comment_by_id(db, comment.comment_id)
 
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_blog_status(db: Session, blog: Blog, new_status: str):
+    try:
+        blog.status = new_status
+        db.commit()
+        db.refresh(blog)
+        return get_blog_by_id(db, blog.blog_id)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_comment_status(
+    db: Session,
+    comment: BlogComment,
+    new_status: str,
+):
+    try:
+        comment.status = new_status
+        db.commit()
+        db.refresh(comment)
+        return get_comment_by_id(db, comment.comment_id)
     except Exception:
         db.rollback()
         raise

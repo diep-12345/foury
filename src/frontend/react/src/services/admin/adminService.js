@@ -6,7 +6,37 @@ const notSupported = (msg) => Promise.reject(new Error(msg))
 // ==========================================
 // 1. UPLOAD ẢNH DÙNG CHUNG
 // ==========================================
-export const uploadAdminImage = (folder, file) => {
+async function validateImageFile(file) {
+  if (!(file instanceof File)) {
+    throw new Error('Vui lòng chọn một tệp ảnh hợp lệ.')
+  }
+
+  const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const isJpeg = signature[0] === 0xff
+    && signature[1] === 0xd8
+    && signature[2] === 0xff
+  const isPng = signature[0] === 0x89
+    && signature[1] === 0x50
+    && signature[2] === 0x4e
+    && signature[3] === 0x47
+    && signature[4] === 0x0d
+    && signature[5] === 0x0a
+    && signature[6] === 0x1a
+    && signature[7] === 0x0a
+
+  if (!isJpeg && !isPng) {
+    throw new Error('Tệp không phải ảnh JPEG hoặc PNG hợp lệ.')
+  }
+
+  try {
+    await createImageBitmap(file)
+  } catch {
+    throw new Error('Nội dung tệp ảnh không hợp lệ.')
+  }
+}
+
+export const uploadAdminImage = async (folder, file) => {
+  await validateImageFile(file)
   const formData = new FormData()
   formData.append('file', file)
   return upload(`/api/upload/image?folder=${encodeURIComponent(folder)}`, formData)
@@ -19,6 +49,7 @@ export const fetchAdminDashboard = (params = {}) =>
   get('/api/admin/dashboard', {
     ...(params.from ? { from: params.from } : {}),
     ...(params.to ? { to: params.to } : {}),
+    ...(params.group_by ? { group_by: params.group_by } : {}),
   })
 
 export const fetchAdminLogs = (params = {}) =>
@@ -35,23 +66,19 @@ export const fetchAdminLogs = (params = {}) =>
 // 3. SẢN PHẨM (PRODUCTS)
 // ==========================================
 export async function fetchAdminProducts(params = {}) {
-  const res = await get('/api/products', {
+  const res = await get('/api/admin/products', {
     page: params.page || 1,
     limit: Math.min(Number(params.limit || 20), 100),
     sort: params.sort || 'newest',
+    status: params.status || 'all',
     ...(params.keyword ? { keyword: params.keyword } : {}),
     ...(params.category_id ? { category_id: params.category_id } : {}),
   })
 
-  let items = toList(res).map((p) => ({
+  const items = toList(res).map((p) => ({
     ...p,
     product_name: p.product_name ?? p.name ?? '',
   }))
-
-  // Lọc trạng thái tại client nếu backend chỉ trả danh sách chung
-  if (params.status && params.status !== 'all') {
-    items = items.filter((p) => p.status === params.status)
-  }
 
   return {
     items,
@@ -60,6 +87,7 @@ export async function fetchAdminProducts(params = {}) {
     limit: Number(res?.limit ?? params.limit ?? 20),
   }
 }
+
 
 export const createAdminProduct = (payload) =>
   post('/api/products', {
@@ -115,43 +143,113 @@ export const addAdminProductImage = (id, payload) =>
 // 4. DANH MỤC (CATEGORIES)
 // ==========================================
 export const fetchAdminCategories = (params = {}) =>
-  get('/api/categories', { active: params.active ?? true })
+  get('/api/admin/categories', {
+    ...(params.active !== undefined ? { active: params.active } : {}),
+  })
 
-export const createAdminCategory = () =>
-  notSupported('Backend hiện chưa mở API POST /api/categories cho Admin.')
-export const updateAdminCategory = () =>
-  notSupported('Backend hiện chưa mở API PATCH /api/categories cho Admin.')
-export const deleteAdminCategory = () =>
-  notSupported('Backend hiện chưa mở API DELETE /api/categories cho Admin.')
+export const createAdminCategory = (payload) =>
+  post('/api/admin/categories', {
+    name: payload.name,
+    slug: payload.slug,
+  })
+export const updateAdminCategory = (id, payload) =>
+  patch(`/api/admin/categories/${id}`, payload)
+export const deleteAdminCategory = (id) =>
+  remove(`/api/admin/categories/${id}`)
 
 // ==========================================
 // 5. NGƯỜI DÙNG & HẠNG THÀNH VIÊN (USERS)
 // ==========================================
 export const fetchAdminUsers = (params = {}) =>
   get('/api/admin/users', {
-    skip: params.skip ?? 0,
-    limit: Math.min(Number(params.limit ?? 100), 100),
+    skip: Math.max(0, Number(params.skip ?? 0)),
+    limit: Math.min(Math.max(1, Number(params.limit ?? 100)), 100),
+    ...(params.rank ? { rank: params.rank } : {}),
   })
 
+export const fetchAdminMembershipTiers = () =>
+  get('/api/admin/membership/tiers')
+
+export const createAdminMembershipTier = (payload) =>
+  post('/api/admin/membership/tiers', payload)
+
+export const updateAdminMembershipTier = (tierId, payload) =>
+  patch(`/api/admin/membership/tiers/${tierId}`, payload)
+
+export const deleteAdminMembershipTier = (tierId) =>
+  remove(`/api/admin/membership/tiers/${tierId}`)
+
+let _usersCache = null
+let _usersCacheAt = 0
+let _usersInFlight = null
+const USERS_CACHE_TTL = 30_000
+
+export function invalidateAdminUsersCache() {
+  _usersCache = null
+  _usersCacheAt = 0
+  _usersInFlight = null
+}
+
+async function loadAllUsersCached() {
+  const now = Date.now()
+  if (_usersCache && now - _usersCacheAt < USERS_CACHE_TTL) {
+    return _usersCache
+  }
+  if (_usersInFlight) {
+    return _usersInFlight
+  }
+
+  _usersInFlight = (async () => {
+    const BATCH = 100
+    const MAX_PAGES = 200
+    const rawAll = []
+
+    for (let i = 0; i < MAX_PAGES; i++) {
+      const res = await get('/api/admin/users', {
+        skip: i * BATCH,
+        limit: BATCH,
+      })
+      const chunk = toList(res)
+      rawAll.push(...chunk)
+      if (chunk.length < BATCH) break
+    }
+
+    const mapped = rawAll.map((u) => {
+      const tierCode = (u.membership_tier?.code || u.tier_code || '').toLowerCase()
+      const tierName = u.membership_tier?.name || u.tier_name || 'Đồng'
+      return {
+        ...u,
+        is_active: u.is_active ?? true,
+        is_vip: Boolean(u.is_vip || tierCode === 'gold' || tierCode === 'diamond'),
+        tier_code: tierCode || 'bronze',
+        tier_name: tierName,
+        total_spent: Number(u.total_spent ?? 0),
+        completed_orders_count: Number(u.completed_orders_count ?? 0),
+        order_count: Number(u.order_count ?? 0),
+      }
+    })
+
+    _usersCache = mapped
+    _usersCacheAt = Date.now()
+    return mapped
+  })().finally(() => {
+    _usersInFlight = null
+  })
+
+  return _usersInFlight
+}
+
 export async function fetchAdminUsersManage(params = {}) {
-  const res = await get('/api/admin/users', { skip: 0, limit: 100 })
-  const all = toList(res).map((u) => ({
-    ...u,
-    is_active: u.is_active ?? true,
-    is_vip: Boolean(u.is_vip),
-    tier_name: u.tier_name ?? 'Đồng',
-    total_spent: Number(u.total_spent ?? 0),
-    completed_orders_count: Number(u.completed_orders_count ?? 0),
-    order_count: Number(u.order_count ?? 0),
-  }))
+  const all = await loadAllUsersCached()
 
   const q = (params.keyword || '').trim().toLowerCase()
+  const rankFilter = (params.rank || '').trim().toLowerCase()
+
   let filtered = all.filter((u) => {
     if (params.role && params.role !== 'all' && u.role !== params.role) return false
     if (params.status === 'active' && u.is_active === false) return false
     if (params.status === 'blocked' && u.is_active !== false) return false
-    if (params.vip === 'vip' && !u.is_vip) return false
-    if (params.vip === 'regular' && u.is_vip) return false
+    if (rankFilter && rankFilter !== 'all' && u.tier_code !== rankFilter) return false
     if (q) {
       const hay = `${u.full_name || ''} ${u.email || ''} ${u.phone || ''} ${u.user_id || ''}`.toLowerCase()
       if (!hay.includes(q)) return false
@@ -167,8 +265,8 @@ export async function fetchAdminUsersManage(params = {}) {
     filtered = [...filtered].sort((a, b) => b.completed_orders_count - a.completed_orders_count)
   }
 
-  const page = Number(params.page || 1)
-  const limit = Number(params.limit || 20)
+  const page = Math.max(1, Number(params.page || 1))
+  const limit = Math.min(100, Math.max(1, Number(params.limit || 20)))
   const start = (page - 1) * limit
 
   return {
@@ -178,44 +276,93 @@ export async function fetchAdminUsersManage(params = {}) {
       total_users: all.length,
       customer_count: all.filter((u) => u.role === 'user').length,
       admin_count: all.filter((u) => u.role === 'admin').length,
-      vip_count: all.filter((u) => u.is_vip).length,
       blocked_count: all.filter((u) => u.is_active === false).length,
     },
   }
 }
 
 export const updateAdminUserRole = (id, role) =>
-  patch(`/api/admin/users/${id}/role`, { role })
+  patch(`/api/admin/users/${id}/role`, { role }).then((res) => {
+    invalidateAdminUsersCache()
+    return res
+  })
 
-export const reviewMembershipTiers = () => post('/api/admin/membership/review')
+export const reviewMembershipTiers = () =>
+  post('/api/admin/membership/review').then((res) => {
+    invalidateAdminUsersCache()
+    return res
+  })
 
-export const updateAdminUserStatus = () =>
-  notSupported('Backend hiện chưa có API khóa/mở khóa tài khoản.')
+export const updateAdminUserStatus = (id, isActive) =>
+  patch(`/api/admin/users/${id}/status`, { is_active: isActive }).then((res) => {
+    invalidateAdminUsersCache()
+    return res
+  })
+
 export const updateAdminUserAvatarUrl = () =>
   notSupported('Backend hiện chưa có API cập nhật avatar cho Admin.')
+
 export const uploadAdminUserAvatar = () =>
   notSupported('Backend hiện chưa có API upload avatar cho Admin.')
-export const deleteAdminUser = () =>
-  notSupported('Backend hiện chưa có API xóa tài khoản.')
+
+export const deleteAdminUser = (id) =>
+  remove(`/api/admin/users/${id}`).then((res) => {
+    invalidateAdminUsersCache()
+    return res
+  })
 
 // ==========================================
 // 6. ĐƠN HÀNG (ORDERS)
 // ==========================================
-export const fetchAdminOrders = (params = {}) =>
-  get('/api/admin/orders', {
-    page: params.page || 1,
-    limit: params.limit || 20,
-    ...(params.status && params.status !== 'all' ? { status: params.status } : {}),
+const ORDER_STATUS_KEYS = [
+  'pending',
+  'confirmed',
+  'shipping',
+  'delivered',
+  'cancelled',
+  'returned',
+]
+
+export async function fetchAdminOrders(params = {}) {
+  const baseQuery = {
     ...(params.payment_status && params.payment_status !== 'all'
       ? { payment_status: params.payment_status }
       : {}),
     ...(params.keyword ? { keyword: params.keyword } : {}),
     ...(params.from ? { from: params.from } : {}),
     ...(params.to ? { to: params.to } : {}),
+  }
+
+  const [listRes, allRes, ...statusResList] = await Promise.all([
+    get('/api/admin/orders', {
+      page: params.page || 1,
+      limit: params.limit || 20,
+      ...(params.status && params.status !== 'all' ? { status: params.status } : {}),
+      ...baseQuery,
+    }),
+    get('/api/admin/orders', { page: 1, limit: 1, ...baseQuery }).catch(() => null),
+    ...ORDER_STATUS_KEYS.map((status) =>
+      get('/api/admin/orders', { page: 1, limit: 1, status, ...baseQuery }).catch(() => null)
+    ),
+  ])
+
+  const status_counts = {
+    all: Number(allRes?.total ?? listRes?.total ?? 0),
+  }
+  ORDER_STATUS_KEYS.forEach((status, idx) => {
+    status_counts[status] = Number(statusResList[idx]?.total ?? 0)
   })
 
-// Router orders.py dùng prefix "/orders" (không có /api)
-export const fetchAdminOrderDetail = (orderId) => get(`/orders/${orderId}`)
+  return {
+    ...(typeof listRes === 'object' && listRes !== null ? listRes : {}),
+    items: toList(listRes),
+    total: Number(listRes?.total ?? toList(listRes).length),
+    status_counts,
+  }
+}
+
+
+export const fetchAdminOrderDetail = (orderId) => get(`/api/admin/orders/${orderId}`)
 
 export const updateAdminOrderStatus = (orderId, payload) =>
   patch(`/api/admin/orders/${orderId}/status`, payload)
@@ -224,7 +371,7 @@ export const updateAdminOrderStatus = (orderId, payload) =>
 // 7. HOÀN TRẢ & HOÀN TIỀN (RETURNS)
 // ==========================================
 export const fetchAdminReturns = (params = {}) =>
-  get('/api/admin/returns', {
+  get('/admin/returns', {
     page: params.page || 1,
     limit: params.limit || 20,
     ...(params.status && params.status !== 'all' ? { status: params.status } : {}),
@@ -236,8 +383,7 @@ export const fetchAdminReturns = (params = {}) =>
     ...(params.to ? { to: params.to } : {}),
   })
 
-// Router returns.py dùng "/returns/{id}" và "/admin/returns/..." (không có /api)
-export const fetchAdminReturnDetail = (returnId) => get(`/returns/${returnId}`)
+export const fetchAdminReturnDetail = (returnId) => get(`/admin/returns/${returnId}`)
 export const decideAdminReturn = (returnId, payload) =>
   patch(`/admin/returns/${returnId}/decision`, payload)
 export const updateAdminReturnStatus = (returnId, payload) =>
@@ -252,6 +398,7 @@ export async function fetchAdminBlogs(params = {}) {
   const res = await get('/blogs', {
     page: params.page || 1,
     limit: Math.min(Number(params.limit || 20), 100),
+    ...(params.title ? { title: params.title } : {}),
     ...(params.keyword ? { keyword: params.keyword } : {}),
     ...(params.from ? { start_date: params.from } : {}),
     ...(params.to ? { end_date: params.to } : {}),
@@ -319,10 +466,19 @@ export async function updateAdminBlog(blogId, { title, content, coverImageFile, 
   })
 }
 
-export const updateAdminBlogStatus = () =>
-  notSupported('Backend hiện chưa có API duyệt/từ chối trạng thái bài viết.')
+export const updateAdminBlogStatus = (blogId, status) =>
+  patch(`/api/admin/blogs/${blogId}/status`, { status })
 
 export const deleteAdminBlog = (blogId) => remove(`/blogs/${blogId}`)
+
+export const fetchAdminBlogComments = (blogId, params = {}) =>
+  get(`/blogs/${blogId}/comments`, {
+    page: params.page || 1,
+    limit: params.limit || 50,
+  })
+
+export const deleteAdminBlogComment = (commentId) =>
+  remove(`/blogs/comments/${commentId}`)
 
 // ==========================================
 // 9. ĐÁNH GIÁ (REVIEWS - Gộp từ /products/{id}/reviews)
@@ -337,6 +493,8 @@ export async function fetchAdminReviews(params = {}) {
       page,
       limit: Math.min(limit, 100),
       ...(params.rating ? { rating: params.rating } : {}),
+      ...(params.from ? { from: params.from } : {}),
+      ...(params.to ? { to: params.to } : {}),
       sort: 'newest',
     })
     const items = toList(res).map((r) => ({
@@ -387,6 +545,17 @@ export async function fetchAdminReviews(params = {}) {
     )
   }
 
+  if (params.from || params.to) {
+    allReviews = allReviews.filter((r) => {
+      const raw = r.created_at ?? r.createdAt ?? r.reviewed_at ?? r.published_at
+      if (!raw) return false
+      const day = String(raw).slice(0, 10)
+      if (params.from && day < params.from) return false
+      if (params.to && day > params.to) return false
+      return true
+    })
+  }
+
   const start = (page - 1) * limit
   return {
     items: allReviews.slice(start, start + limit),
@@ -412,9 +581,49 @@ export const updateAdminReviewStatus = (reviewId, status) => {
 export const deleteAdminReview = (reviewId) => remove(`/reviews/${reviewId}`)
 
 // ==========================================
-// 10. VOUCHERS (Đã có đủ CRUD ở backend)
+// 10. MÃ GIẢM GIÁ (VOUCHERS)
 // ==========================================
-export const fetchAdminVouchers = () => get('/api/admin/vouchers')
-export const createAdminVoucher = (payload) => post('/api/admin/vouchers', payload)
-export const updateAdminVoucher = (id, payload) => put(`/api/admin/vouchers/${id}`, payload)
-export const deleteAdminVoucher = (id) => remove(`/api/admin/vouchers/${id}`)
+export const fetchAdminVouchers = (params = {}) =>
+  get('/api/admin/vouchers', params)
+
+export const fetchAdminVoucherDetail = (voucherId) =>
+  get(`/api/admin/vouchers/${voucherId}`)
+
+export const createAdminVoucher = (payload) =>
+  post('/api/admin/vouchers', payload)
+
+export const updateAdminVoucher = (voucherId, payload) =>
+  put(`/api/admin/vouchers/${voucherId}`, payload)
+
+export const deleteAdminVoucher = (voucherId) =>
+  remove(`/api/admin/vouchers/${voucherId}`)
+
+export const fetchAdminVoucherUsers = (voucherId) =>
+  get(`/api/admin/vouchers/${voucherId}/users`)
+
+export const assignAdminVoucherUsers = (voucherId, payload) =>
+  post(`/api/admin/vouchers/${voucherId}/assign`, payload)
+
+
+export const updateAdminMyAvatar = async (file, currentUser) => {
+  const uploaded = await uploadAdminImage('avatars', file)
+  const avatarUrl = uploaded?.image_url || uploaded?.url
+  if (!avatarUrl) {
+    throw new Error('Không lấy được đường dẫn ảnh sau khi tải lên.')
+  }
+
+  const profile = currentUser?.full_name && currentUser?.phone
+    ? currentUser
+    : await get('/api/users/me')
+
+  return put('/api/users/me', {
+    full_name: profile.full_name,
+    phone: profile.phone,
+    avatar_url: avatarUrl,
+  })
+}
+
+export const changeAdminMyPassword = ({ old_password, new_password }) =>
+  put('/api/users/change-password', { old_password, new_password })
+
+export const fetchMyAdminProfile = () => get('/api/users/me')

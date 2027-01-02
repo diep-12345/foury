@@ -8,6 +8,7 @@ from app.models.product import Product
 from app.utils.search import (
     normalize_search_text,
     normalized_text_column,
+    ilike_contains,
 )
 
 
@@ -109,9 +110,7 @@ def search_active_products(
         normalized_keyword = normalize_search_text(keyword)
         if normalized_keyword:
             query = query.filter(
-                normalized_text_column(Product.name).ilike(
-                    f"%{normalized_keyword}%"
-                )
+                ilike_contains(Product.name, normalized_keyword)
             )
 
     return (

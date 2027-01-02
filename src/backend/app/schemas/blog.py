@@ -1,5 +1,6 @@
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -28,6 +29,7 @@ class BlogResponse(BaseModel):
     content: str
     thumbnail_url: str | None
     status: str | None
+    is_liked: bool = False
     created_at: datetime
     author: BlogAuthorResponse
 
@@ -53,8 +55,17 @@ class BlogCommentResponse(BaseModel):
     user_id: int
     parent_id: int | None
     content: str
+    status: str
     created_at: datetime
     author: BlogAuthorResponse
+
+
+class BlogStatusUpdate(BaseModel):
+    status: Literal["published", "hidden"]
+
+
+class BlogCommentStatusUpdate(BaseModel):
+    status: Literal["visible", "hidden"]
 
 
 class BlogCommentListResponse(BaseModel):
@@ -70,3 +81,4 @@ class BlogStatsResponse(BaseModel):
     blog_id: int
     like_count: int
     comment_count: int
+    is_liked: bool = False

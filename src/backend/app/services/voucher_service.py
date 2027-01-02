@@ -10,7 +10,7 @@ from app.models.membership_tier import MembershipTier
 from app.models.user import User
 from app.schemas.voucher import VoucherCreate, VoucherUpdate
 from app.repositories import voucher_repository as repo
-
+from app.models.user_voucher import UserVoucher
 
 # =========================
 # VOUCHER CRUD
@@ -376,3 +376,101 @@ def restore_user_voucher_for_order(
         voucher.used_count -= 1
 
     return True
+
+def get_voucher_users(db: Session, voucher_id: int):
+    voucher = repo.get_voucher_by_id(db, voucher_id)
+    if not voucher:
+        raise HTTPException(404, "Không tìm thấy voucher.")
+
+    rows = (
+        db.query(UserVoucher, User, MembershipTier)
+        .join(User, User.user_id == UserVoucher.user_id)
+        .outerjoin(MembershipTier, MembershipTier.tier_id == User.tier_id)
+        .filter(UserVoucher.voucher_id == voucher_id)
+        .order_by(UserVoucher.user_voucher_id.desc())
+        .all()
+    )
+
+    return [
+        {
+            "user_voucher_id": uv.user_voucher_id,
+            "user_id": u.user_id,
+            "full_name": u.full_name,
+            "email": u.email,
+            "tier_name": tier.name if tier else None,
+            "status": uv.status,
+            "used_at": uv.used_at,
+            "order_id": uv.order_id,
+        }
+        for uv, u, tier in rows
+    ]
+
+
+def assign_voucher_to_users(
+    db: Session,
+    voucher_id: int,
+    user_ids: list[int] | None = None,
+    all_eligible_users: bool = False,
+):
+    voucher = repo.get_voucher_by_id(db, voucher_id)
+    if not voucher:
+        raise HTTPException(404, "Không tìm thấy voucher.")
+
+    required_tier = (
+        db.get(MembershipTier, voucher.min_tier_id)
+        if voucher.min_tier_id is not None
+        else None
+    )
+
+    if all_eligible_users:
+        q = db.query(User).outerjoin(MembershipTier, MembershipTier.tier_id == User.tier_id)
+        if required_tier is not None:
+            q = q.filter(
+                User.tier_id.isnot(None),
+                MembershipTier.tier_level >= required_tier.tier_level,
+            )
+        candidates = q.all()
+    else:
+        ids = list(dict.fromkeys(user_ids or []))
+        if not ids:
+            raise HTTPException(422, "Vui lòng chọn ít nhất một người dùng.")
+        candidates = db.query(User).filter(User.user_id.in_(ids)).all()
+        if required_tier is not None:
+            for u in candidates:
+                user_tier = db.get(MembershipTier, u.tier_id) if u.tier_id else None
+                if not user_tier or user_tier.tier_level < required_tier.tier_level:
+                    raise HTTPException(
+                        403,
+                        f"Người dùng #{u.user_id} chưa đạt hạng {required_tier.name} trở lên.",
+                    )
+
+    existing_user_ids = {
+        row[0]
+        for row in db.query(UserVoucher.user_id)
+        .filter(UserVoucher.voucher_id == voucher_id)
+        .all()
+    }
+
+    created_count = 0
+    for u in candidates:
+        if u.user_id in existing_user_ids:
+            continue
+        db.add(
+            UserVoucher(
+                user_id=u.user_id,
+                voucher_id=voucher_id,
+                status="available",
+            )
+        )
+        created_count += 1
+
+    try:
+        db.commit()
+        return {
+            "voucher_id": voucher_id,
+            "assigned_count": created_count,
+            "skipped_count": len(candidates) - created_count,
+        }
+    except Exception:
+        db.rollback()
+        raise

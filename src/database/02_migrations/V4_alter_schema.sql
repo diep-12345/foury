@@ -78,7 +78,7 @@ ALTER TABLE vouchers
     ADD COLUMN IF NOT EXISTS min_tier_id INT REFERENCES membership_tiers(tier_id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS title VARCHAR(150),
     ADD COLUMN IF NOT EXISTS description TEXT,
-    ADD COLUMN IF NOT EXISTS per_user_limit INT NOT NULL DEFAULT 1 CHECK (per_user_limit > 0);
+    ADD COLUMN IF NOT EXISTS per_user_limit INT NOT NULL DEFAULT 1 CHECK (per_user_limit = 1);
 
 -- Gán hạng mặc định 'Đồng' cho các voucher đã có trước khi chạy V4
 UPDATE vouchers
@@ -344,17 +344,24 @@ BEGIN
         IF NEW.status = 'delivered' THEN
             PERFORM fn_recalculate_user_tier(NEW.user_id, CURRENT_TIMESTAMP);
         END IF;
+        RETURN NEW;
     ELSIF TG_OP = 'UPDATE' THEN
         IF NEW.status = 'delivered' OR OLD.status = 'delivered' THEN
             PERFORM fn_recalculate_user_tier(NEW.user_id, CURRENT_TIMESTAMP);
         END IF;
+        RETURN NEW;
+    ELSIF TG_OP = 'DELETE' THEN
+        IF OLD.status = 'delivered' THEN
+            PERFORM fn_recalculate_user_tier(OLD.user_id, CURRENT_TIMESTAMP);
+        END IF;
+        RETURN OLD;
     END IF;
-    RETURN NEW;
+    RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE TRIGGER trg_orders_update_user_tier
-    AFTER INSERT OR UPDATE OF status, total_amount ON orders
+    AFTER INSERT OR UPDATE OF status, total_amount OR DELETE ON orders
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_orders_update_user_tier();
 
@@ -450,11 +457,12 @@ CREATE TABLE IF NOT EXISTS user_product_interactions (
     CONSTRAINT ck_interactions_type CHECK (
         interaction_type IN (
             'view', 'favorite', 'unfavorite',
-            'add_to_cart', 'remove_from_cart', 'purchase'
+            'add_to_cart', 'remove_from_cart', 'purchase',
+            'purchase_intent', 'search', 'category'
         )
     ),
     CONSTRAINT ck_interactions_order_id CHECK (
-        interaction_type = 'purchase' OR order_id IS NULL
+        interaction_type IN ('purchase', 'purchase_intent') OR order_id IS NULL
     )
 );
 

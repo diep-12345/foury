@@ -2,8 +2,23 @@ import { useEffect, useState } from 'react'
 import {
   fetchAdminProducts,
   fetchAdminReviews,
-  updateAdminReviewStatus,
+  deleteAdminReview,
 } from '../../services/admin/adminService.js'
+import AdminPagination from '../../components/admin/AdminPagination.jsx'
+
+function formatReviewDate(rev) {
+  const raw =
+    rev?.created_at ??
+    rev?.createdAt ??
+    rev?.reviewed_at ??
+    rev?.published_at ??
+    rev?.updated_at
+
+  if (!raw) return '—'
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('vi-VN')
+}
 
 export default function AdminReviews() {
   const [products, setProducts] = useState([])
@@ -11,10 +26,11 @@ export default function AdminReviews() {
   const [reviews, setReviews] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const limit = 20
+  const [limit, setLimit] = useState(20)
 
   const [ratingFilter, setRatingFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('')
+  const [keywordInput, setKeywordInput] = useState('')
   const [keyword, setKeyword] = useState('')
 
   const [loading, setLoading] = useState(true)
@@ -54,24 +70,20 @@ export default function AdminReviews() {
 
   useEffect(() => {
     loadReviews()
-  }, [page, selectedProductId, ratingFilter, dateFilter, keyword])
+  }, [page, limit, selectedProductId, ratingFilter, dateFilter, keyword])
 
-  async function handleToggleReviewStatus(rev) {
-    const nextStatus = rev.status === 'hidden' ? 'visible' : 'hidden'
-    const actionLabel = nextStatus === 'hidden' ? 'ẩn' : 'hiện lại'
-    if (!window.confirm(`Bạn chắc chắn muốn ${actionLabel} đánh giá #${rev.review_id}?`)) return
+  async function handleDeleteReview(rev) {
+    if (!window.confirm(`Bạn chắc chắn muốn XÓA VĨNH VIỄN đánh giá #${rev.review_id}?`)) return
     setError('')
     setNotice('')
     try {
-      await updateAdminReviewStatus(rev.review_id, nextStatus)
-      setNotice(`Đã ${actionLabel} đánh giá #${rev.review_id}.`)
+      await deleteAdminReview(rev.review_id)
+      setNotice(`Đã xóa đánh giá #${rev.review_id}.`)
       await loadReviews()
     } catch (err) {
-      setError(err.message || 'Không cập nhật được trạng thái đánh giá.')
+      setError(err.message || 'Không xóa được đánh giá.')
     }
   }
-
-  const totalPages = Math.max(1, Math.ceil(total / limit))
 
   return (
     <section className="admin-page">
@@ -100,7 +112,26 @@ export default function AdminReviews() {
       )}
 
       <article className="admin-panel">
-        <div className="admin-toolbar" style={{ flexWrap: 'wrap' }}>
+        <form
+          className="admin-toolbar"
+          style={{ flexWrap: 'wrap' }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            setPage(1)
+            setKeyword(keywordInput.trim())
+          }}
+        >
+          <label className="admin-search">
+            <span>⌕</span>
+            <input
+              type="text"
+              placeholder="Tìm nội dung, khách hàng, sản phẩm..."
+              value={keywordInput}
+              onChange={(e) => setKeywordInput(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="admin-primary-button" disabled={loading}>Tìm</button>
+
           <select
             style={{ minWidth: 210 }}
             value={selectedProductId}
@@ -150,6 +181,7 @@ export default function AdminReviews() {
                 setSelectedProductId('')
                 setRatingFilter('')
                 setDateFilter('')
+                setKeywordInput('')
                 setKeyword('')
                 setPage(1)
               }}
@@ -161,7 +193,7 @@ export default function AdminReviews() {
           <span className="admin-result-count">
             Tổng: {total.toLocaleString('vi-VN')} đánh giá
           </span>
-        </div>
+        </form>
 
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -184,9 +216,8 @@ export default function AdminReviews() {
               )}
               {!loading && reviews.map((rev) => {
                 const stars = Math.max(0, Math.min(5, Number(rev.rating || 0)))
-                const isHidden = rev.status === 'hidden'
                 return (
-                  <tr key={rev.review_id} style={{ opacity: isHidden ? 0.6 : 1 }}>
+                  <tr key={rev.review_id}>
                     <td>
                       <b>{rev.user_name || rev.full_name || `Người dùng #${rev.user_id}`}</b>
                       <small>ID #{rev.review_id}</small>
@@ -194,23 +225,20 @@ export default function AdminReviews() {
                     <td>
                       <b>{rev.product_name || `SP #${rev.product_id}`}</b>
                     </td>
-                    <td>
-                      <span style={{ color: '#f59e0b', fontSize: 14, letterSpacing: '1.5px' }}>
-                        {'★'.repeat(stars)}
-                      </span>
-                      <span style={{ color: '#e2dadb', fontSize: 14, letterSpacing: '1.5px' }}>
-                        {'★'.repeat(5 - stars)}
-                      </span>
+                    <td style={{ whiteSpace: 'nowrap', fontSize: 14, letterSpacing: '1.5px' }}>
+                      <span style={{ color: '#f59e0b' }}>{'★'.repeat(stars)}</span>
+                      <span style={{ color: '#e2dadb' }}>{'★'.repeat(5 - stars)}</span>
                     </td>
                     <td style={{ maxWidth: 340 }}>{rev.comment || '—'}</td>
-                    <td>{rev.created_at ? new Date(rev.created_at).toLocaleString('vi-VN') : '—'}</td>
+                    <td>{formatReviewDate(rev)}</td>
                     <td>
                       <div className="table-actions">
                         <button
-                          className={isHidden ? 'success-link' : 'danger-link'}
-                          onClick={() => handleToggleReviewStatus(rev)}
+                          type="button"
+                          className="danger-link"
+                          onClick={() => handleDeleteReview(rev)}
                         >
-                          {isHidden ? 'Hiện lại' : 'Ẩn đánh giá'}
+                          Xóa đánh giá
                         </button>
                       </div>
                     </td>
@@ -221,17 +249,17 @@ export default function AdminReviews() {
           </table>
         </div>
 
-        <div className="admin-table-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>Trang {page} / {totalPages}</span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="admin-outline-button" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
-              ← Trước
-            </button>
-            <button className="admin-outline-button" disabled={loading || page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-              Sau →
-            </button>
-          </div>
-        </div>
+        <AdminPagination
+          page={page}
+          limit={limit}
+          total={total}
+          pageSizeOptions={[10, 20, 50, 100]}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit)
+            setPage(1)
+          }}
+        />
       </article>
     </section>
   )

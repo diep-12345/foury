@@ -1,5 +1,6 @@
+from decimal import Decimal
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.order import Order
@@ -96,6 +97,30 @@ def get_active_returned_quantity(
     )
 
     return int(result or 0)
+
+
+def get_refunded_quantity(db: Session, order_item_id: int) -> int:
+    """Số lượng của một dòng hàng thuộc các yêu cầu đã hoàn tiền."""
+    result = db.scalar(
+        select(func.coalesce(func.sum(ReturnItem.quantity), 0))
+        .join(Refund, Refund.return_id == ReturnItem.return_id)
+        .where(ReturnItem.order_item_id == order_item_id)
+    )
+
+    return int(result or 0)
+
+
+def get_order_refunded_amount(db: Session, order_id: int) -> Decimal:
+    result = db.scalar(
+        select(func.coalesce(func.sum(Refund.amount), 0))
+        .join(
+            ReturnRequest,
+            ReturnRequest.return_id == Refund.return_id,
+        )
+        .where(ReturnRequest.order_id == order_id)
+    )
+
+    return Decimal(result or 0)
 
 
 def get_completed_returned_quantities(
@@ -268,6 +293,66 @@ def get_user_returns(
 
     items = db.scalars(
         query
+        .order_by(ReturnRequest.created_at.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all()
+
+    return items, total
+
+
+def get_all_returns(
+    db: Session,
+    status: str | None = None,
+    refund_status: str | None = None,
+    keyword: str | None = None,
+    date_from=None,
+    date_to=None,
+    page: int = 1,
+    limit: int = 20,
+):
+    query = select(ReturnRequest)
+    count_query = select(func.count(ReturnRequest.return_id))
+
+    if status:
+        query = query.where(ReturnRequest.status == status)
+        count_query = count_query.where(ReturnRequest.status == status)
+
+    if refund_status:
+        query = query.where(ReturnRequest.refund_status == refund_status)
+        count_query = count_query.where(
+            ReturnRequest.refund_status == refund_status
+        )
+
+    if keyword:
+        normalized_keyword = f"%{keyword.strip()}%"
+        keyword_filter = or_(
+            ReturnRequest.reason.ilike(normalized_keyword),
+            ReturnRequest.description.ilike(normalized_keyword),
+            ReturnRequest.bank_account_name.ilike(normalized_keyword),
+            ReturnRequest.bank_account_number.ilike(normalized_keyword),
+        )
+        query = query.where(keyword_filter)
+        count_query = count_query.where(keyword_filter)
+
+    if date_from:
+        query = query.where(ReturnRequest.created_at >= date_from)
+        count_query = count_query.where(
+            ReturnRequest.created_at >= date_from
+        )
+
+    if date_to:
+        query = query.where(ReturnRequest.created_at <= date_to)
+        count_query = count_query.where(ReturnRequest.created_at <= date_to)
+
+    total = db.scalar(count_query) or 0
+    items = db.scalars(
+        query
+        .options(
+            selectinload(ReturnRequest.order).selectinload(Order.user),
+            selectinload(ReturnRequest.items).selectinload(ReturnItem.order_item),
+            selectinload(ReturnRequest.refund),
+        )
         .order_by(ReturnRequest.created_at.desc())
         .offset((page - 1) * limit)
         .limit(limit)

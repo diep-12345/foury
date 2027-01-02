@@ -27,3 +27,24 @@ def get_category_by_slug(db: Session, slug: str):
         .filter(Category.slug == slug)
         .first()
     )
+
+
+def create_category(db: Session, name: str, slug: str):
+    category = Category(name=name, slug=slug)
+    db.add(category)
+    db.commit()
+    db.refresh(category)
+    return category
+
+
+def update_category(db: Session, category: Category, data: dict):
+    for key, value in data.items():
+        setattr(category, key, value)
+    db.commit()
+    db.refresh(category)
+    return category
+
+
+def delete_category(db: Session, category: Category):
+    db.delete(category)
+    db.commit()

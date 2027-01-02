@@ -26,6 +26,7 @@ def _build_review_response(review: Review):
         rating=review.rating,
         content=review.comment,
         status=review.status,
+        created_at=review.created_at,
         images=[
             ReviewImageResponse(
                 image_id=image.image_id,

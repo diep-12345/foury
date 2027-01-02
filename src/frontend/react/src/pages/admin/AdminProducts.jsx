@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import AdminPagination from '../../components/admin/AdminPagination.jsx'
 import {
   fetchAdminProducts,
   fetchAdminCategories,
@@ -8,8 +9,18 @@ import {
   deleteAdminProduct,
   createAdminVariant,
 } from '../../services/admin/adminService.js'
+import { resolveMediaUrl } from '../../services/apiClient.js'
 
 const formatMoney = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`
+const formatPriceInput = (value) => {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits ? Number(digits).toLocaleString('vi-VN') : ''
+}
+
+const parsePriceInput = (value) => {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits ? Number(digits) : 0
+}
 
 const EMPTY_FORM = {
   product_name: '',
@@ -40,6 +51,8 @@ export default function AdminProducts() {
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
 
+  const [viewingProduct, setViewingProduct] = useState(null)
+
   const [variantProduct, setVariantProduct] = useState(null)
   const [variantForm, setVariantForm] = useState({ size: '', color: '', sku: '', stock_quantity: 0 })
 
@@ -54,7 +67,7 @@ export default function AdminProducts() {
           keyword: targetKeyword || undefined,
           status: targetStatus,
         }),
-        fetchAdminCategories().catch(() => []),
+        fetchAdminCategories({ active: undefined }).catch(() => []),
       ])
       setProducts(Array.isArray(prodRes?.items) ? prodRes.items : [])
       setTotal(Number(prodRes?.total || 0))
@@ -93,8 +106,8 @@ export default function AdminProducts() {
     setForm({
       product_name: product.product_name || '',
       category_id: product.category_id ?? '',
-      base_price: product.base_price ?? '',
-      sale_price: product.sale_price ?? '',
+      base_price: product.base_price != null ? formatPriceInput(product.base_price) : '',
+      sale_price: product.sale_price != null ? formatPriceInput(product.sale_price) : '',
       description: product.description || '',
       status: product.status === 'active' ? 'active' : 'hidden',
     })
@@ -126,11 +139,12 @@ export default function AdminProducts() {
       const payload = {
         product_name: form.product_name.trim(),
         category_id: Number(form.category_id),
-        base_price: Number(form.base_price),
-        sale_price: form.sale_price === '' ? null : Number(form.sale_price),
+        base_price: parsePriceInput(form.base_price),
+        sale_price: String(form.sale_price).trim() === '' ? null : parsePriceInput(form.sale_price),
         description: form.description,
         status: form.status,
       }
+
       if (editing) {
         await updateAdminProduct(editing.product_id, payload)
         if (editing.status !== form.status) {
@@ -188,14 +202,15 @@ export default function AdminProducts() {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / limit))
+  const viewingImages = Array.isArray(viewingProduct?.images) ? viewingProduct.images : []
+  const viewingVariants = Array.isArray(viewingProduct?.variants) ? viewingProduct.variants : []
 
   return (
     <section className="admin-page">
       <div className="admin-page-heading">
         <div>
           <p className="admin-eyebrow">QUẢN LÝ CỬA HÀNG</p>
-          <h1>Sản phẩm <span>Soléa</span></h1>
+          <h1>Sản phẩm <span>Foury</span></h1>
           <p className="admin-subtitle">Quản lý danh mục, giá bán, biến thể tồn kho và trạng thái hiển thị trên website.</p>
         </div>
         <button className="admin-primary-button" onClick={openCreate}>+ Thêm sản phẩm</button>
@@ -249,6 +264,7 @@ export default function AdminProducts() {
           <table className="admin-table">
             <thead>
               <tr>
+                <th style={{ width: 92 }}>MÃ SP</th>
                 <th>SẢN PHẨM</th>
                 <th>DANH MỤC</th>
                 <th>GIÁ BÁN</th>
@@ -258,8 +274,8 @@ export default function AdminProducts() {
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan="6" className="table-message">Đang tải danh sách sản phẩm...</td></tr>}
-              {!loading && products.length === 0 && <tr><td colSpan="6" className="table-message">Không tìm thấy sản phẩm phù hợp.</td></tr>}
+              {loading && <tr><td colSpan="7" className="table-message">Đang tải danh sách sản phẩm...</td></tr>}
+              {!loading && products.length === 0 && <tr><td colSpan="7" className="table-message">Không tìm thấy sản phẩm phù hợp.</td></tr>}
               {!loading && products.map((p) => {
                 const variants = Array.isArray(p.variants) ? p.variants : []
                 const totalStock = variants.length > 0
@@ -269,14 +285,17 @@ export default function AdminProducts() {
                 const isSelling = p.status === 'active'
                 return (
                   <tr key={p.product_id}>
+                    <td><b>#{p.product_id}</b></td>
                     <td>
                       <div className="product-cell">
                         <div className="product-thumb">
-                          {imgUrl ? <img src={imgUrl} alt={p.product_name} /> : (p.product_name || 'S').charAt(0)}
+                          {imgUrl ? <img src={resolveMediaUrl(imgUrl)} alt={p.product_name} /> : (p.product_name || 'S').charAt(0)}
                         </div>
                         <div>
-                          <b>{p.product_name}</b>
-                          <small>Mã #{p.product_id} · {variants.length} biến thể</small>
+                          <button type="button" className="link-button" onClick={() => openEdit(p)}>
+                            <b>{p.product_name}</b>
+                          </button>
+                          <small>{variants.length} biến thể</small>
                         </div>
                       </div>
                     </td>
@@ -298,9 +317,10 @@ export default function AdminProducts() {
                     </td>
                     <td>
                       <div className="table-actions">
-                        <button onClick={() => openEdit(p)}>Sửa</button>
-                        <button onClick={() => setVariantProduct(p)}>+ Biến thể</button>
-                        <button className="danger-link" onClick={() => handleDeleteProduct(p)}>Xóa</button>
+                        <button type="button" onClick={() => setViewingProduct(p)}>Xem</button>
+                        <button type="button" onClick={() => openEdit(p)}>Sửa</button>
+                        <button type="button" onClick={() => setVariantProduct(p)}>+ Biến thể</button>
+                        <button type="button" className="danger-link" onClick={() => handleDeleteProduct(p)}>Xóa</button>
                       </div>
                     </td>
                   </tr>
@@ -310,18 +330,87 @@ export default function AdminProducts() {
           </table>
         </div>
 
-        <div className="admin-table-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>Trang {page} / {totalPages}</span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="admin-outline-button" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
-              ← Trước
-            </button>
-            <button className="admin-outline-button" disabled={loading || page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-              Sau →
-            </button>
+        <AdminPagination
+          page={page}
+          limit={limit}
+          total={total}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          label="sản phẩm"
+        />
+      </article>
+
+      {viewingProduct && (
+        <div className="admin-modal-backdrop" onClick={() => setViewingProduct(null)}>
+          <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-heading">
+              <h2>Chi tiết sản phẩm #{viewingProduct.product_id}</h2>
+              <button type="button" className="modal-close" onClick={() => setViewingProduct(null)}>×</button>
+            </div>
+            <div className="admin-detail-body">
+              <p><b>Tên sản phẩm:</b> {viewingProduct.product_name}</p>
+              <p><b>Danh mục:</b> {getCategoryName(viewingProduct)}</p>
+              <p><b>Trạng thái:</b> {viewingProduct.status === 'active' ? 'Đang bán' : 'Không bán (ẩn)'}</p>
+              <p>
+                <b>Giá:</b> {formatMoney(viewingProduct.sale_price ?? viewingProduct.base_price)}
+                {viewingProduct.sale_price != null && ` (giá gốc: ${formatMoney(viewingProduct.base_price)})`}
+              </p>
+              <p><b>Mô tả:</b> {viewingProduct.description || 'Chưa có mô tả.'}</p>
+
+              {viewingImages.length > 0 && (
+                <div className="admin-detail-images">
+                  {viewingImages.map((img, idx) => (
+                    <img
+                      key={img.image_id ?? idx}
+                      src={resolveMediaUrl(img.image_url)}
+                      alt={viewingProduct.product_name}
+                      style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 6 }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {viewingVariants.length > 0 && (
+                <table className="admin-table" style={{ marginTop: 12 }}>
+                  <thead>
+                    <tr>
+                      <th>SKU</th>
+                      <th>Size</th>
+                      <th>Màu</th>
+                      <th>Tồn kho</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {viewingVariants.map((v, idx) => (
+                      <tr key={v.variant_id ?? v.sku ?? idx}>
+                        <td>{v.sku || '-'}</td>
+                        <td>{v.size || '-'}</td>
+                        <td>{v.color || '-'}</td>
+                        <td>{Number(v.stock_quantity || 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-outline-button"
+                onClick={() => {
+                  const target = viewingProduct
+                  setViewingProduct(null)
+                  openEdit(target)
+                }}
+              >
+                Chỉnh sửa
+              </button>
+              <button type="button" className="admin-primary-button" onClick={() => setViewingProduct(null)}>
+                Đóng
+              </button>
+            </div>
           </div>
         </div>
-      </article>
+      )}
 
       {modalOpen && (
         <div className="admin-modal-backdrop" onClick={() => setModalOpen(false)}>
@@ -352,10 +441,23 @@ export default function AdminProducts() {
               </div>
               <div className="admin-form-row">
                 <label>Giá gốc (VNĐ)
-                  <input required type="number" min="0" value={form.base_price} onChange={(e) => setForm({ ...form, base_price: e.target.value })} />
+                  <input
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="VD: 200.000"
+                    value={form.base_price}
+                    onChange={(e) => setForm({ ...form, base_price: formatPriceInput(e.target.value) })}
+                  />
                 </label>
                 <label>Giá khuyến mãi (VNĐ)
-                  <input type="number" min="0" value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="VD: 150.000"
+                    value={form.sale_price}
+                    onChange={(e) => setForm({ ...form, sale_price: formatPriceInput(e.target.value) })}
+                  />
                 </label>
               </div>
               <label>Mô tả
